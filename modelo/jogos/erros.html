@@ -6,14 +6,14 @@
 // JOGO DOS 7 ERROS: duas cenas de box (A em cima, B embaixo) com 7 diferenças.
 const W=1000,H=600, AX=40, AY=262, BY=902;
 // diferenças: [nome falado, x, y, raio] em coordenadas da cena
-const D=[
- ['A placa mudou de cor!',190,85,150],
+const D=[ // da mais fácil pra mais difícil (é a ordem da revelação)
  ['O relógio mudou!',850,85,105],
- ['A anilha ficou azul!',455,300,75],
- ['Sumiu a corda!',700,270,85],
- ['A caixa virou 30!',200,395,110],
- ['Sumiu o kettlebell!',800,520,75],
- ['A wall ball mudou de cor!',930,525,70],
+ ['A caixa virou 20!',200,380,95],
+ ['A corda ficou mais curta!',600,370,85],
+ ['Sumiu um halter!',195,555,70],
+ ['Sumiu a anilha pequena!',702,298,62],
+ ['O kettlebell perdeu a etiqueta!',800,515,62],
+ ['Tá escrito CROSFIT!',190,72,140],
 ];
 const T0=3.2, FIND=20, RV=1.6, T_R=T0+FIND, T_CTA=T_R+RV*D.length+1.2, T_END=T_CTA+6.5;
 
@@ -25,7 +25,7 @@ function scene(ox,oy,B){ // B = true desenha a versão com diferenças
   g.fillStyle='#1b1714';g.fillRect(0,450,W,150);
   g.fillStyle='rgba(255,255,255,.04)';for(let x=0;x<W;x+=100)g.fillRect(x,450,3,150);
   // placa
-  g.fillStyle=B?'#2f6db5':OR;rr(60,40,260,90,14);g.fill();txt('CROSSFIT',190,72,40,'#14110f',900);txt('BOX',190,108,28,'#14110f',900);
+  g.fillStyle=OR;rr(60,40,260,90,14);g.fill();txt(B?'CROSFIT':'CROSSFIT',190,72,40,'#14110f',900);txt('BOX',190,108,28,'#14110f',900);
   // relógio digital
   g.fillStyle='#111';rr(760,45,180,80,12);g.fill();g.strokeStyle='#444';g.lineWidth=4;g.stroke();
   txt(B?'12:08':'12:00',850,87,46,'#ff3b2f',800);
@@ -33,30 +33,30 @@ function scene(ox,oy,B){ // B = true desenha a versão com diferenças
   g.fillStyle='#3d3d3d';g.fillRect(380,150,22,300);g.fillRect(780,150,22,300);g.fillRect(370,140,442,22);
   g.fillStyle='#777';g.fillRect(402,200,378,8); // barra de pull-up
   // corda de escalada
-  if(!B){g.strokeStyle='#c9a46a';g.lineWidth=14;g.beginPath();g.moveTo(700,162);g.bezierCurveTo(690,250,712,330,700,410);g.stroke();
-    g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=3;for(let y=180;y<400;y+=22){g.beginPath();g.moveTo(694,y);g.lineTo(706,y+10);g.stroke();}}
+  {const e=B?340:410;g.strokeStyle='#c9a46a';g.lineWidth=14;g.beginPath();g.moveTo(600,162);g.bezierCurveTo(590,250,612,e-80,600,e);g.stroke();
+    g.strokeStyle='rgba(0,0,0,.2)';g.lineWidth=3;for(let y=180;y<e-10;y+=22){g.beginPath();g.moveTo(594,y);g.lineTo(606,y+10);g.stroke();}}
   // barra no suporte com anilhas
   g.fillStyle='#555';g.fillRect(392,292,22,26);g.fillRect(768,292,22,26);
   g.fillStyle='#bbb';g.fillRect(400,296,380,10);
   const pl=(x,col)=>{g.fillStyle=col;rr(x-14,236,28,124,8);g.fill();g.fillStyle='rgba(0,0,0,.25)';g.fillRect(x-2,236,4,124);};
-  pl(455,B?'#2f6db5':'#c4321f');pl(725,'#c4321f');
+  pl(455,'#c4321f');pl(725,'#c4321f');const sp=(x)=>{g.fillStyle='#e0e0e0';rr(x-6,266,12,64,4);g.fill();};sp(478);if(!B)sp(702);
   // caixa de salto
   g.fillStyle='#e0a86b';g.beginPath();g.moveTo(90,330);g.lineTo(112,312);g.lineTo(332,312);g.lineTo(310,330);g.closePath();g.fill();
   g.fillStyle='#9c6634';g.beginPath();g.moveTo(310,330);g.lineTo(332,312);g.lineTo(332,432);g.lineTo(310,450);g.closePath();g.fill();
   g.fillStyle='#c98c50';g.fillRect(90,330,220,120);g.fillStyle=OR;g.fillRect(90,420,220,30);
-  txt(B?'30':'24',200,378,56,'#14110f',900);
+  txt(B?'20':'24',200,378,56,'#14110f',900);
   // remo no chão
   g.fillStyle='#2b2b2b';rr(360,520,330,22,10);g.fill();g.beginPath();g.arc(395,505,38,0,7);g.fill();g.fillStyle='#555';g.beginPath();g.arc(395,505,16,0,7);g.fill();
   g.fillStyle='#222';rr(560,498,60,22,6);g.fill();g.fillStyle='#444';g.fillRect(640,540,14,30);g.fillRect(380,540,14,30);
   // kettlebell
-  if(!B){g.lineWidth=11;g.strokeStyle='#2b2b2b';g.beginPath();g.arc(800,488,26,Math.PI*1.02,Math.PI*1.98);g.stroke();
-    g.fillStyle='#2b2b2b';g.beginPath();g.arc(800,525,36,0,7);g.fill();g.fillStyle=OR;rr(782,514,36,20,5);g.fill();}
+  g.lineWidth=11;g.strokeStyle='#2b2b2b';g.beginPath();g.arc(800,488,26,Math.PI*1.02,Math.PI*1.98);g.stroke();
+  g.fillStyle='#2b2b2b';g.beginPath();g.arc(800,525,36,0,7);g.fill();if(!B){g.fillStyle=OR;rr(782,514,36,20,5);g.fill();}
   // wall ball
-  g.fillStyle=B?'#3c8d4f':'#e0b23a';g.beginPath();g.arc(930,525,40,0,7);g.fill();
+  g.fillStyle='#e0b23a';g.beginPath();g.arc(930,525,40,0,7);g.fill();
   g.strokeStyle='rgba(0,0,0,.3)';g.lineWidth=4;g.beginPath();g.moveTo(890,525);g.lineTo(970,525);g.stroke();g.beginPath();g.ellipse(930,525,14,40,0,0,7);g.stroke();
   // halteres (iguais nas duas)
   g.fillStyle='#303030';g.fillRect(60,540,70,14);g.fillRect(50,528,22,38);g.fillRect(118,528,22,38);
-  g.fillRect(160,555,70,14);g.fillRect(150,543,22,38);g.fillRect(218,543,22,38);
+  if(!B){g.fillRect(160,555,70,14);g.fillRect(150,543,22,38);g.fillRect(218,543,22,38);}
   g.restore();
   g.strokeStyle='rgba(255,106,19,.6)';g.lineWidth=4;rr(0,0,W,H,24);g.stroke();
   g.fillStyle=OR;rr(-10,-20,70,48,24);g.fill();txt(B?'B':'A',25,4,32,'#14110f',900);
@@ -95,7 +95,7 @@ function draw(t){
       txt('Pausa o vídeo se precisar 😉',430,1655,42,FG,800);
     }
   }
-  if(t>=T_CTA) cta(t,T_CTA,{l1:'Quantas você achou?',l2:'Comenta o número 👇',b2:'e descobre quem acha as 7',b3:'(o relógio engana muita gente 😅)',foot:'Toda semana tem jogo novo. Me segue.'});
+  if(t>=T_CTA) cta(t,T_CTA,{l1:'Quantas você achou?',l2:'Comenta o número 👇',b2:'e descobre quem acha as 7',b3:'(a última quase ninguém acha 😅)',foot:'Toda semana tem jogo novo. Me segue.'});
   txt('@thiagotiefaldi',540,1906,22,MUT,600);
 }
 window.draw=draw;window.T_END=T_END;

@@ -5,13 +5,14 @@
 <script>
 // ENCONTRE O KETTLEBELL: 3 rodadas, prateleira de box cheia de equipamento, 1 kettlebell escondido.
 const SX=30, SY=270, SW=1020, SH=1230; // área da cena
-const ROUNDS=[ // linhas, escala, semente, [linha, posição] do kettlebell, etiqueta laranja visível
-  {rows:4,s:1.0,seed:11,kb:[2,4],label:true},
-  {rows:5,s:.82,seed:37,kb:[1,6],label:false},
-  {rows:6,s:.68,seed:83,kb:[4,3],label:false},
+const ROUNDS=[ // dificuldade sobe a cada rodada: mais linhas, menor, mais itens parecidos, menos tempo
+  {rows:5,s:.78,seed:11,kb:[3,5],label:false,find:7,pool:'mix'},
+  {rows:7,s:.6,seed:37,kb:[2,9],label:false,find:6,pool:'escuro'},
+  {rows:8,s:.5,seed:83,kb:[5,7],label:false,find:5,pool:'bolas'},
 ];
-const T0=3.0, FIND=7, SHOW=2.6, RD=FIND+SHOW;
-const T_CTA=T0+RD*ROUNDS.length+.3, T_END=T_CTA+6.5;
+const T0=3.0, SHOW=2.6;
+const S=[];{let x=T0;for(const R of ROUNDS){S.push(x);x+=R.find+SHOW;}}
+const T_CTA=S[S.length-1]+ROUNDS[ROUNDS.length-1].find+SHOW+.3, T_END=T_CTA+6.5;
 
 // --- equipamentos (x centro, y = tábua da prateleira, s escala). Retornam largura.
 const MED=['#c4321f','#2f6db5','#e0b23a','#3c8d4f'];
@@ -36,7 +37,9 @@ function sand(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#55603a
   g.fillStyle='#3f4829';rr(-26,-72,52,16,8);g.fill();g.restore();return 124*s;}
 function bottle(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#d9d4cc';rr(-16,-80,32,80,10);g.fill();g.fillStyle=OR;rr(-12,-94,24,16,4);g.fill();g.restore();return 44*s;}
 function abmat(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#2f6db5';g.beginPath();g.moveTo(-60,0);g.quadraticCurveTo(-20,-56,60,-34);g.lineTo(60,0);g.closePath();g.fill();g.restore();return 130*s;}
-const POOL=['slam','slam','med','plate','db','rope','sand','bottle','abmat','slam','med','plate'];
+const POOLS={mix:['slam','slam','med','plate','db','rope','sand','bottle','abmat','slam','med','plate'],
+ escuro:['slam','slam','slam','db','db','plate','rope','sand','slam','med','plate','db'],
+ bolas:['slam','slam','slam','slam','db','plate','slam','rope','slam','db','plate','slam']};
 
 function shelfScene(R){
   const r=rng(R.seed);
@@ -50,7 +53,7 @@ function shelfScene(R){
     // itens
     let x=SX+40, k=0;
     while(true){
-      let kind = (i===R.kb[0]&&k===R.kb[1])?'kb':POOL[Math.floor(r()*POOL.length)];
+      let kind = (i===R.kb[0]&&k===R.kb[1])?'kb':POOLS[R.pool][Math.floor(r()*POOLS[R.pool].length)];
       const est={kb:90,slam:90,med:100,plate:104,db:130,rope:120,sand:124,bottle:44,abmat:130}[kind]*R.s;
       if(x+est>SX+SW-40){ if(i===R.kb[0]&&!kbPos){kind='kb';} else break; }
       const cx=x+est/2;
@@ -79,22 +82,22 @@ function shelfScene(R){
 const KBP=ROUNDS.map(R=>shelfScene(R));
 
 const LINES=[[0.2,T0-.05,'Bora ver se você acha o kettlebell escondido?',5.5]];
-ROUNDS.forEach((R,i)=>{const s0=T0+i*RD;
-  LINES.push([s0+.05,s0+2.6,['Rodada 1: ache o kettlebell na prateleira!','Rodada 2: agora ficou mais difícil!','Última rodada: só atleta acha essa!'][i],6]);
+ROUNDS.forEach((R,i)=>{const s0=S[i],FIND=R.find,RD=R.find+SHOW;
+  LINES.push([s0+.05,s0+2.6,['Rodada 1: sete segundos. Valendo!','Rodada 2: menor e só seis segundos!','Última: cinco segundos. Só atleta acha!'][i],6]);
   LINES.push([s0+FIND,s0+RD,['Achou? Tava aqui!','Tava aqui, ó!','Achou essa? Tava aqui!'][i],7]);
 });
 
 function draw(t){
   bg();
   header('Encontre o kettlebell','Ache o kettlebell antes do tempo acabar 🔎');
-  const ri=cl(Math.floor((t-T0)/RD),0,ROUNDS.length-1), rt=(t-T0)-ri*RD;
-  const R=ROUNDS[ri];
+  let ri=0;for(let i=0;i<S.length;i++)if(t>=S[i])ri=i;
+  const R=ROUNDS[ri], FIND=R.find, rt=t-S[ri];
   shelfScene(R);
   if(t<T0){ // intro: véu sobre a cena
     g.fillStyle='rgba(20,17,15,.82)';rr(SX,SY,SW,SH,26);g.fill();
     txt('3 rodadas',540,700,84,FG,900);
     txt('cada vez mais difícil',540,800,52,OR2,800);
-    txt('7 segundos pra achar',540,900,44,MUT,700);
+    txt('7, 6 e 5 segundos pra achar',540,900,44,MUT,700);
   } else {
     // pílula da rodada
     g.fillStyle=OR;rr(SX+20,SY-26,250,52,26);g.fill();txt(`RODADA ${ri+1}/3`,SX+145,SY,30,'#14110f',900);
@@ -115,7 +118,7 @@ function draw(t){
   txt('@thiagotiefaldi',540,1906,22,MUT,600);
 }
 window.draw=draw;window.T_END=T_END;
-window.DINGS=ROUNDS.map((_,i)=>+(T0+i*RD+FIND).toFixed(2));
-window.TICKS=ROUNDS.flatMap((_,i)=>Array.from({length:FIND},(_,k)=>+(T0+i*RD+k).toFixed(2)));
+window.DINGS=ROUNDS.map((R,i)=>+(S[i]+R.find).toFixed(2));
+window.TICKS=ROUNDS.flatMap((R,i)=>Array.from({length:R.find},(_,k)=>+(S[i]+k).toFixed(2)));
 draw(0);
 </script></body></html>

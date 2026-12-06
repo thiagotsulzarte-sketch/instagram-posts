@@ -56,7 +56,14 @@ Como fazer: copie o modelo de `modelo/jogos/` (`prova.html` para provas, `desafi
 Final sempre: "Quantas você acertou? Comenta o número" (ou "Comenta ACERTEI"), "Manda pra 3 amigos do box e descobre quem acerta", botão Seguir sendo tocado virando "Seguindo ✓", @thiagotiefaldi e "Me segue".
 Gerar: `node modelo/jogos/rec.js <html> <mudo.mp4> 30`, trilha `python3 modelo/jogos/musica.py trilha.wav <duração> <tempos dos dings> <tempos dos tiques>` (kettlebell.html e erros.html já expõem `window.DINGS` e `window.TICKS`) e junte com ffmpeg (`-map 0:v -map 1:a -c:v copy -c:a aac -shortest`). Confira 4 a 6 quadros (contact sheet): nada cortado ou sobreposto, resposta certa. Máximo 90 s.
 Conteúdo: SÓ perguntas com resposta que você tem certeza absoluta. Nada de estatística inventada no gancho.
-Postar: commit + push do mp4 e uma capa jpg, `createScheduledPost` com `instagramData: {"type":"REEL","showReelOnFeed":true}`, `videoThumbnailUrl` = capa. Legenda curta: gancho, "pausa se precisar", pergunta pra comentar, "manda pra 3 amigos", "me segue", 4 a 5 hashtags. Depois apague a pasta, commit + push e registre no log com o pilar "Jogo" e o formato.
+Dificuldade (pedido do Thiago 06/12: "tava bem fácil"): SEMPRE crescente. Dentro do vídeo, da mais fácil pra mais difícil (perguntas, rodadas e erros nessa ordem; menos tempo nas últimas). E cada nova edição de um formato tem que ser mais difícil que a anterior: anote no log o nível usado (ex.: "nível 2") e suba. Provas: iniciante → intermediário → avançado → nível Games. Kettlebell: mais linhas, itens menores, mais itens escuros parecidos, menos segundos. 7 erros: diferenças cada vez menores (letra trocada, número, etiqueta, peça que some), nada de trocar cor de objeto grande.
+Postar: commit + push do mp4 e uma capa jpg, `createScheduledPost` com `instagramData: {"type":"REEL","showReelOnFeed":true}`, `videoThumbnailUrl` = capa. Legenda SEMPRE com CTA (pedido do Thiago), curta, até 600 caracteres, neste esqueleto:
+  1. Gancho desafiando ("Só 1 em cada... " NÃO, nada de número inventado; use "Duvido você achar a última 👀", "A rodada 3 é pra quem treina de verdade").
+  2. Regra rápida do jogo e "pausa o vídeo se precisar".
+  3. CTA de comentário com palavra ou número ("Comenta ACHEI", "Comenta quantas você achou").
+  4. CTA de envio: "Marca ou manda pra 3 amigos do box e vê quem acha mais rápido".
+  5. CTA de seguir: "Me segue que a cada 3 dias tem jogo novo de CrossFit" (ou HYROX).
+  6. 4 a 5 hashtags (#crossfit #crossfitbrasil + 2 ou 3 do tema). Depois apague a pasta, commit + push e registre no log com o pilar "Jogo" e o formato.
 
 ## Pilares (alternar na semana)
 - Ensinar (40%): progressões, técnica, erros comuns, testes, mobilidade. Série "Destravando" um movimento por semana (pull-up feito; próximos: toes to bar, double under, handstand, agachamento, kipping, muscle-up, wall ball, snatch, clean).
