@@ -13,7 +13,7 @@ Publicar 1 carrossel por dia às 12:00 (America/Sao_Paulo), em publicação auto
 1. `git checkout posts && git pull`.
 2. Leia `log.md` para não repetir tema dos últimos 30 dias.
 3. Metricool (connector Métrica), brandId/blogId `8626688`:
-   - Veja `getScheduledPosts` do dia: se já existe post de Instagram agendado para hoje entre 11:00 e 13:00, NÃO crie outro; só registre no log e termine.
+   - Veja `getScheduledPosts` do dia: se já existe post de Instagram tipo POST (carrossel) agendado para hoje entre 11:00 e 13:00, NÃO crie outro; só registre no log e termine.
    - Às segundas, puxe métricas dos últimos 7 dias (Reels IGRE01/IGRE23/IGRE12/IGRE21, posts IGPO01/IGPO28/IGPO15/IGPO27, evolução IGEV01/IGEV43/IGEV44) e use para escolher os temas da semana. Anote o aprendizado em `log.md`.
 4. Escolha o tema seguindo a rotação de pilares (veja abaixo).
 5. Escreva o carrossel em HTML copiando a estrutura e o CSS de `modelo/exemplo-pullup.html` (mesmas classes, cores, fontes, rodapé). Salve em `AAAA-MM-DD-tema/slides.html`.
@@ -21,6 +21,7 @@ Publicar 1 carrossel por dia às 12:00 (America/Sao_Paulo), em publicação auto
 7. Apague a pasta do post anterior (imagens já ficam salvas no Metricool depois de agendadas), faça commit da pasta nova e `git push origin posts`.
 8. Agende no Metricool com `createScheduledPost`: data de hoje 12:00, `publicationDate.timezone` = `America/Sao_Paulo`, `autoPublish: true`, `draft: false`, `instagramData: {"type":"POST"}`, `media` = URLs `https://raw.githubusercontent.com/thiagotsulzarte-sketch/instagram-posts/posts/<pasta>/<arquivo>.jpg` na ordem.
    Se já passou de 11:45, agende para amanhã 12:00 em vez de hoje.
+8b. Reels de teste (Trial Reel) do mesmo carrossel, pedido do Thiago: rode `node modelo/reel.js AAAA-MM-DD-tema/slides.html AAAA-MM-DD-tema tema "<título curto do tema>" "<chamada curta, ex.: Salva pra fazer no treino>"`. Confira 2 quadros do vídeo (ffmpeg -ss 1 e -ss 9, -frames:v 1) antes de subir. Faça commit + push do `tema_reel.mp4` e `tema_reel_capa.jpg` junto com os slides. Agende com `createScheduledPost` hoje 12:15 (mesmo dia do carrossel), `instagramData: {"type":"TRIAL_REEL","showReelOnFeed":true}`, `media` = URL raw do mp4, `videoThumbnailUrl` = URL raw da capa, autoPublish true. Legenda própria e curta (máx. 1.000 caracteres): gancho diferente do carrossel ("Pausa o vídeo em cada passo"), um bônus que não está nos slides, pergunta, "salva" e "manda pro...", 4 a 5 hashtags. Sem música por enquanto (o Instagram dele não está ligado a uma Página do Facebook; quando estiver, use `audioConfiguration` com uma instrumental animada). Se o Reels falhar, o carrossel sai normal: só registre o erro.
 9. Depois de agendado com sucesso, apague a pasta do post do repositório e faça commit + push (as imagens já estão no Metricool).
 10. Registre em `log.md`: data, tema, pilar, gancho da capa, link do planner (`plannerUrl`). Commit + push.
 Se algo falhar (Metricool recusar, render quebrar), NÃO publique algo mal feito: registre o erro no `log.md` e termine.
