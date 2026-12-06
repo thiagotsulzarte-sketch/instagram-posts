@@ -1,0 +1,292 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=block" rel="stylesheet">
+<style>
+:root{--bg:#14110f;--fg:#f6f2ec;--or:#ff6a13;--or2:#ff8a3d;--mut:#9b948c;--card:rgba(255,255,255,.055);--bd:rgba(255,255,255,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#222}
+.s{width:1080px;height:1350px;position:relative;overflow:hidden;color:var(--fg);font-family:Inter,sans-serif;padding:76px 76px 0;
+ background:
+  radial-gradient(circle at 1px 1px,rgba(255,255,255,.07) 1.2px,transparent 1.6px) 0 0/30px 30px,
+  radial-gradient(ellipse 620px 520px at var(--gx,95%) var(--gy,0%),rgba(255,106,19,.42),transparent 70%),
+  radial-gradient(ellipse 520px 460px at var(--hx,100%) var(--hy,100%),rgba(255,106,19,.30),transparent 70%),
+  var(--bg)}
+.pill{display:inline-flex;align-items:center;gap:16px;padding:20px 32px;border:2px solid var(--bd);border-radius:999px;background:rgba(255,255,255,.04);font-weight:800;font-size:30px;letter-spacing:5px;text-transform:uppercase}
+.pill i{width:16px;height:16px;border-radius:50%;background:var(--or);display:block}
+.h{font-weight:900;letter-spacing:-3px;line-height:1.02}
+.hl{background:var(--or);color:#0d0b0a;padding:0 12px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.or{color:var(--or2)}
+.p{font-size:42px;line-height:1.32;font-weight:500}
+.sub{font-size:34px;color:#cfc8bf;font-weight:500}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:34px;padding:34px 40px}
+.cta{font-size:42px;font-weight:800;color:var(--or2)}
+.foot{position:absolute;left:76px;right:56px;bottom:46px;display:flex;justify-content:space-between;font-size:30px;font-weight:500;color:var(--mut)}
+.q{display:flex;gap:26px;align-items:flex-start;font-size:40px;font-weight:600;line-height:1.3}
+.q b{color:var(--or);font-size:64px;line-height:.9;font-weight:900}
+/* exercise */
+.ex .tag{font-size:32px;font-weight:800;color:var(--or);letter-spacing:1px;text-transform:uppercase}
+.ex .t{font-size:84px;font-weight:800;letter-spacing:-2px;margin-top:14px}
+.ex .cor{display:inline-block;background:var(--or);color:#0d0b0a;font-weight:800;font-size:31px;border-radius:999px;padding:14px 30px;margin-top:20px}
+.draw{margin-top:30px;height:380px;background:rgba(255,255,255,.045);border:2px solid rgba(255,255,255,.06);border-radius:34px}
+.steps{margin-top:30px;display:flex;flex-direction:column;gap:20px}
+.st{display:flex;gap:26px;align-items:flex-start;font-size:34px;line-height:1.3;font-weight:500}
+.st span{flex:none;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.07);color:var(--or);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:28px;margin-top:-4px}
+.dose{position:absolute;left:76px;right:76px;bottom:120px;display:grid;grid-template-columns:1fr 1fr;gap:30px;background:rgba(255,255,255,.055);border-radius:30px;padding:30px 40px}
+.dose .k{font-size:26px;font-weight:800;color:var(--or);letter-spacing:1px}
+.dose .v{font-size:34px;font-weight:800;margin-top:6px;line-height:1.2}
+.dose .a{font-size:29px;color:var(--mut);margin-top:6px;line-height:1.3}
+svg text{font-family:Inter,sans-serif}
+</style></head><body>
+
+<!-- 1 CAPA -->
+<div class="s" id="s1" style="--gx:0%;--gy:10%;--hx:100%;--hy:95%">
+  <div class="pill"><i></i>Série Destravando</div>
+  <svg style="position:absolute;right:40px;top:150px" width="470" height="520" viewBox="0 0 470 520">
+    <line x1="40" y1="50" x2="440" y2="50" stroke="#d9d3cb" stroke-width="12" stroke-linecap="round"/>
+    <g stroke="#f6f2ec" stroke-width="11" stroke-linecap="round" fill="none">
+      <line x1="200" y1="50" x2="215" y2="170"/><line x1="290" y1="50" x2="275" y2="170"/>
+      <line x1="215" y1="170" x2="275" y2="170"/>
+      <line x1="245" y1="170" x2="245" y2="300"/>
+      <line x1="245" y1="300" x2="220" y2="380"/><line x1="245" y1="300" x2="270" y2="380"/>
+    </g>
+    <circle cx="245" cy="132" r="26" fill="#f6f2ec"/>
+    <rect x="150" y="380" width="190" height="120" rx="10" fill="rgba(255,106,19,.18)" stroke="#ff6a13" stroke-width="6"/>
+    <text x="245" y="452" text-anchor="middle" fill="#ff8a3d" font-size="34" font-weight="800">A CAIXA</text>
+  </svg>
+  <div class="h" style="position:absolute;left:76px;right:76px;top:640px;font-size:118px">1 ano de box e ainda faz barra na <span class="hl">caixa</span>?</div>
+  <div class="p" style="position:absolute;left:76px;right:90px;top:1050px">Não é falta de força no braço. É que ninguém te mostrou os degraus.</div>
+  <div class="cta" style="position:absolute;left:76px;top:1200px">Arrasta que eu te mostro →</div>
+  <div class="foot"><span>1/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 2 CENA -->
+<div class="s" id="s2" style="--gx:100%;--gy:0%;--hx:0%;--hy:100%">
+  <div class="pill"><i></i>Papo de box</div>
+  <div class="h" style="font-size:92px;margin-top:44px">Ontem um aluno me falou no <span class="hl">box</span>:</div>
+  <div class="card q" style="margin-top:44px"><b>"</b><span>Thiago, eu treino quase todo dia e não sai uma barra.</span></div>
+  <div class="sub" style="margin:34px 0 18px">E eu perguntei:</div>
+  <div class="card q" style="border-color:var(--or);background:rgba(255,106,19,.12)"><b>"</b><span>E o que você fez de diferente pra chegar nela?</span></div>
+  <div class="p" style="margin-top:44px">Silêncio. A caixa virou <span class="or" style="font-weight:800">muleta</span>. Você completa a repetição, mas não constrói força de puxada.</div>
+  <div class="cta" style="margin-top:40px">Então bora pro que funciona →</div>
+  <div class="foot"><span>2/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 3 ESCADA -->
+<div class="s" id="s3" style="--gx:100%;--gy:100%;--hx:0%;--hy:0%">
+  <div class="pill"><i></i>Pensa numa escada</div>
+  <div class="h" style="font-size:92px;margin-top:44px">Ninguém pula do chão pro <span class="hl">último degrau</span>.</div>
+  <div class="sub" style="margin-top:26px">Mas é isso que você faz tentando a barra direto.</div>
+  <svg style="margin-top:50px" width="928" height="470" viewBox="0 0 928 470">
+    <g font-weight="800">
+      <rect x="0"   y="370" width="176" height="100" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.18)" stroke-width="3"/>
+      <rect x="180" y="300" width="176" height="170" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.18)" stroke-width="3"/>
+      <rect x="360" y="230" width="176" height="240" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.18)" stroke-width="3"/>
+      <rect x="540" y="160" width="176" height="310" fill="rgba(255,255,255,.06)" stroke="rgba(255,255,255,.18)" stroke-width="3"/>
+      <rect x="720" y="90"  width="176" height="380" fill="rgba(255,106,19,.22)" stroke="#ff6a13" stroke-width="4"/>
+      <text x="88"  y="420" text-anchor="middle" fill="#ff8a3d" font-size="44">1</text><text x="88"  y="455" text-anchor="middle" fill="#f6f2ec" font-size="25">Pendurar</text>
+      <text x="268" y="350" text-anchor="middle" fill="#ff8a3d" font-size="44">2</text><text x="268" y="385" text-anchor="middle" fill="#f6f2ec" font-size="25">Escápula</text>
+      <text x="448" y="280" text-anchor="middle" fill="#ff8a3d" font-size="44">3</text><text x="448" y="315" text-anchor="middle" fill="#f6f2ec" font-size="25">Remada TRX</text>
+      <text x="628" y="210" text-anchor="middle" fill="#ff8a3d" font-size="44">4</text><text x="628" y="245" text-anchor="middle" fill="#f6f2ec" font-size="25">Negativa</text>
+      <text x="808" y="140" text-anchor="middle" fill="#ff8a3d" font-size="44">5</text><text x="808" y="175" text-anchor="middle" fill="#f6f2ec" font-size="25">Segurar</text><text x="808" y="205" text-anchor="middle" fill="#f6f2ec" font-size="25">no topo</text>
+      <text x="808" y="60" text-anchor="middle" fill="#f6f2ec" font-size="30">🏆 1ª barra</text>
+    </g>
+  </svg>
+  <div class="cta" style="margin-top:40px">Degrau 1 →</div>
+  <div class="foot"><span>3/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 4 EX1 DEAD HANG -->
+<div class="s ex" id="s4" style="--gx:100%;--gy:30%;--hx:0%;--hy:110%">
+  <div class="tag">Exercício 1 de 5</div>
+  <div class="t">Dead hang</div>
+  <div class="cor">Corrige: pegada fraca e ombro solto</div>
+  <svg class="draw" width="928" height="380" viewBox="0 0 928 380">
+    <line x1="300" y1="48" x2="628" y2="48" stroke="#8a847d" stroke-width="10" stroke-linecap="round"/>
+    <g stroke="#f6f2ec" stroke-width="11" stroke-linecap="round" fill="none">
+      <line x1="420" y1="48" x2="436" y2="140"/><line x1="508" y1="48" x2="492" y2="140"/>
+      <line x1="436" y1="140" x2="492" y2="140" stroke="#ff6a13"/>
+      <line x1="464" y1="140" x2="464" y2="262"/>
+      <line x1="464" y1="262" x2="446" y2="350"/><line x1="464" y1="262" x2="482" y2="350"/>
+    </g>
+    <circle cx="464" cy="108" r="24" fill="#f6f2ec"/>
+    <text x="300" y="150" text-anchor="end" fill="#ff8a3d" font-size="30" font-weight="600">ombro longe</text>
+    <text x="300" y="186" text-anchor="end" fill="#ff8a3d" font-size="30" font-weight="600">da orelha</text>
+    <line x1="312" y1="156" x2="420" y2="142" stroke="#ff6a13" stroke-width="4"/><polygon points="424,141 410,134 412,150" fill="#ff6a13"/>
+    <text x="640" y="56" fill="#9b948c" font-size="30">pegada firme</text>
+    <text x="560" y="300" fill="#9b948c" font-size="30">corpo parado,</text>
+    <text x="560" y="336" fill="#9b948c" font-size="30">sem balançar</text>
+  </svg>
+  <div class="steps">
+    <div class="st"><span>1</span>Pega a barra na largura dos ombros.</div>
+    <div class="st"><span>2</span>Tira os pés do chão e fica parado.</div>
+    <div class="st"><span>3</span>Puxa os ombros pra longe da orelha.</div>
+    <div class="st"><span>4</span>Respira e segura. Não deixa o corpo afundar.</div>
+  </div>
+  <div class="dose"><div><div class="k">DOSE</div><div class="v">3 séries de 20 a 40 segundos</div></div><div><div class="k">ATENÇÃO</div><div class="a">Doeu o ombro? Para e me chama.</div></div></div>
+  <div class="foot"><span>4/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 5 EX2 ESCAPULAR -->
+<div class="s ex" id="s5" style="--gx:0%;--gy:30%;--hx:100%;--hy:110%">
+  <div class="tag">Exercício 2 de 5</div>
+  <div class="t">Pull-up escapular</div>
+  <div class="cor">Corrige: puxada que começa no braço</div>
+  <svg class="draw" width="928" height="380" viewBox="0 0 928 380">
+    <line x1="300" y1="48" x2="628" y2="48" stroke="#8a847d" stroke-width="10" stroke-linecap="round"/>
+    <g stroke="#4a4541" stroke-width="11" stroke-linecap="round" fill="none">
+      <line x1="420" y1="48" x2="436" y2="150"/><line x1="508" y1="48" x2="492" y2="150"/>
+      <line x1="436" y1="150" x2="492" y2="150"/><line x1="464" y1="150" x2="464" y2="272"/>
+      <line x1="464" y1="272" x2="446" y2="358"/><line x1="464" y1="272" x2="482" y2="358"/>
+    </g>
+    <g stroke="#f6f2ec" stroke-width="11" stroke-linecap="round" fill="none">
+      <line x1="420" y1="48" x2="436" y2="118"/><line x1="508" y1="48" x2="492" y2="118"/>
+      <line x1="436" y1="118" x2="492" y2="118" stroke="#ff6a13"/><line x1="464" y1="118" x2="464" y2="240"/>
+      <line x1="464" y1="240" x2="446" y2="326"/><line x1="464" y1="240" x2="482" y2="326"/>
+    </g>
+    <circle cx="464" cy="88" r="24" fill="#f6f2ec"/>
+    <line x1="600" y1="300" x2="600" y2="190" stroke="#ff6a13" stroke-width="5"/><polygon points="600,176 588,198 612,198" fill="#ff6a13"/>
+    <text x="630" y="240" fill="#ff8a3d" font-size="30" font-weight="600">sobe só uns</text>
+    <text x="630" y="276" fill="#ff8a3d" font-size="30" font-weight="600">5 centímetros</text>
+    <text x="320" y="200" text-anchor="end" fill="#9b948c" font-size="30">cotovelo</text>
+    <text x="320" y="236" text-anchor="end" fill="#9b948c" font-size="30">esticado</text>
+  </svg>
+  <div class="steps">
+    <div class="st"><span>1</span>Fica pendurado com o braço esticado.</div>
+    <div class="st"><span>2</span>Sem dobrar o cotovelo, empurra os ombros pra baixo.</div>
+    <div class="st"><span>3</span>O corpo sobe um pouquinho. Segura 2 segundos.</div>
+    <div class="st"><span>4</span>Volta devagar e repete.</div>
+  </div>
+  <div class="dose"><div><div class="k">DOSE</div><div class="v">3 séries de 8 repetições</div></div><div><div class="k">ATENÇÃO</div><div class="a">Dobrou o cotovelo? Aí virou outro exercício.</div></div></div>
+  <div class="foot"><span>5/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 6 EX3 TRX -->
+<div class="s ex" id="s6" style="--gx:100%;--gy:30%;--hx:0%;--hy:110%">
+  <div class="tag">Exercício 3 de 5</div>
+  <div class="t">Remada no TRX lenta</div>
+  <div class="cor">Corrige: costas fracas e quadril caindo</div>
+  <svg class="draw" width="928" height="380" viewBox="0 0 928 380">
+    <line x1="60" y1="350" x2="868" y2="350" stroke="#3d3935" stroke-width="5"/>
+    <circle cx="300" cy="14" r="9" fill="#8a847d"/>
+    <line x1="300" y1="14" x2="372" y2="140" stroke="#d9d3cb" stroke-width="7"/>
+    <rect x="360" y="138" width="34" height="14" rx="5" fill="#ff6a13"/>
+    <g stroke-width="11" stroke-linecap="round" fill="none">
+      <line x1="405" y1="190" x2="440" y2="150" stroke="#f6f2ec"/><line x1="440" y1="150" x2="390" y2="146" stroke="#f6f2ec"/>
+      <line x1="405" y1="190" x2="600" y2="268" stroke="#ff6a13"/>
+      <line x1="600" y1="268" x2="800" y2="344" stroke="#f6f2ec"/>
+    </g>
+    <circle cx="360" cy="196" r="24" fill="#f6f2ec"/>
+    <text x="640" y="200" text-anchor="middle" fill="#ff8a3d" font-size="30" font-weight="600">corpo reto como prancha</text>
+    <line x1="620" y1="214" x2="575" y2="250" stroke="#ff6a13" stroke-width="4"/>
+    <text x="60" y="250" fill="#9b948c" font-size="30">sobe em 1 s</text>
+    <text x="60" y="290" fill="#ff8a3d" font-size="30" font-weight="700">desce em 3 s</text>
+  </svg>
+  <div class="steps">
+    <div class="st"><span>1</span>Segura as alças e anda com os pés pra frente.</div>
+    <div class="st"><span>2</span>Corpo reto, glúteo e abdômen firmes.</div>
+    <div class="st"><span>3</span>Puxa em 1 segundo até o peito chegar nas alças.</div>
+    <div class="st"><span>4</span>Desce devagar, contando até 3.</div>
+  </div>
+  <div class="dose"><div><div class="k">DOSE</div><div class="v">4 séries de 8 a 12</div></div><div><div class="k">ATENÇÃO</div><div class="a">Ficou fácil? Anda os pés mais pra frente.</div></div></div>
+  <div class="foot"><span>6/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 7 EX4 NEGATIVA -->
+<div class="s ex" id="s7" style="--gx:0%;--gy:30%;--hx:100%;--hy:110%">
+  <div class="tag">Exercício 4 de 5</div>
+  <div class="t">Negativa</div>
+  <div class="cor">Corrige: falta de força pra subir</div>
+  <svg class="draw" width="928" height="380" viewBox="0 0 928 380">
+    <line x1="120" y1="70" x2="808" y2="70" stroke="#8a847d" stroke-width="10" stroke-linecap="round"/>
+    <!-- em cima -->
+    <g stroke="#ff6a13" stroke-width="11" stroke-linecap="round" fill="none">
+      <line x1="230" y1="70" x2="214" y2="124"/><line x1="214" y1="124" x2="250" y2="112"/>
+      <line x1="310" y1="70" x2="326" y2="124"/><line x1="326" y1="124" x2="290" y2="112"/>
+      <line x1="250" y1="112" x2="290" y2="112"/><line x1="270" y1="112" x2="270" y2="222"/>
+      <line x1="270" y1="222" x2="254" y2="300"/><line x1="270" y1="222" x2="286" y2="300"/>
+    </g>
+    <circle cx="270" cy="44" r="24" fill="#ff6a13"/>
+    <text x="270" y="350" text-anchor="middle" fill="#ff8a3d" font-size="28" font-weight="700">começa aqui</text>
+    <!-- embaixo -->
+    <g stroke="#f6f2ec" stroke-width="11" stroke-linecap="round" fill="none">
+      <line x1="620" y1="70" x2="636" y2="160"/><line x1="708" y1="70" x2="692" y2="160"/>
+      <line x1="636" y1="160" x2="692" y2="160"/><line x1="664" y1="160" x2="664" y2="270"/>
+      <line x1="664" y1="270" x2="648" y2="345"/><line x1="664" y1="270" x2="680" y2="345"/>
+    </g>
+    <circle cx="664" cy="128" r="24" fill="#f6f2ec"/>
+    <path d="M370 130 Q 470 110 560 190" stroke="#ff6a13" stroke-width="5" fill="none" stroke-dasharray="12 10"/>
+    <polygon points="566,198 548,190 562,176" fill="#ff6a13"/>
+    <text x="465" y="240" text-anchor="middle" fill="#f6f2ec" font-size="34" font-weight="800">5 segundos</text>
+    <text x="465" y="278" text-anchor="middle" fill="#9b948c" font-size="28">descendo</text>
+  </svg>
+  <div class="steps">
+    <div class="st"><span>1</span>Sobe na caixa até o queixo passar da barra.</div>
+    <div class="st"><span>2</span>Tira os pés da caixa e segura firme.</div>
+    <div class="st"><span>3</span>Desce bem devagar, contando até 5.</div>
+    <div class="st"><span>4</span>Volta pra caixa e repete.</div>
+  </div>
+  <div class="dose"><div><div class="k">DOSE</div><div class="v">4 séries de 3 a 5</div></div><div><div class="k">ATENÇÃO</div><div class="a">Desceu rápido? Não conta. Aqui o segredo é o controle.</div></div></div>
+  <div class="foot"><span>7/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 8 EX5 ISOMETRIA -->
+<div class="s ex" id="s8" style="--gx:100%;--gy:30%;--hx:0%;--hy:110%">
+  <div class="tag">Exercício 5 de 5</div>
+  <div class="t">Segurar no topo</div>
+  <div class="cor">Corrige: travar no meio do caminho</div>
+  <svg class="draw" width="928" height="380" viewBox="0 0 928 380">
+    <line x1="300" y1="90" x2="628" y2="90" stroke="#8a847d" stroke-width="10" stroke-linecap="round"/>
+    <g stroke="#f6f2ec" stroke-width="11" stroke-linecap="round" fill="none">
+      <line x1="424" y1="90" x2="404" y2="150" stroke="#ff6a13"/><line x1="404" y1="150" x2="444" y2="136" stroke="#ff6a13"/>
+      <line x1="504" y1="90" x2="524" y2="150" stroke="#ff6a13"/><line x1="524" y1="150" x2="484" y2="136" stroke="#ff6a13"/>
+      <line x1="444" y1="136" x2="484" y2="136"/><line x1="464" y1="136" x2="464" y2="250"/>
+      <line x1="464" y1="250" x2="448" y2="330"/><line x1="464" y1="250" x2="480" y2="330"/>
+    </g>
+    <circle cx="464" cy="62" r="24" fill="#f6f2ec"/>
+    <text x="250" y="60" text-anchor="end" fill="#9b948c" font-size="30">queixo acima</text>
+    <text x="250" y="96" text-anchor="end" fill="#9b948c" font-size="30">da barra</text>
+    <text x="580" y="180" fill="#ff8a3d" font-size="30" font-weight="600">cotovelo fechado,</text>
+    <text x="580" y="216" fill="#ff8a3d" font-size="30" font-weight="600">colado no corpo</text>
+    <line x1="574" y1="178" x2="534" y2="156" stroke="#ff6a13" stroke-width="4"/>
+  </svg>
+  <div class="steps">
+    <div class="st"><span>1</span>Sobe com a caixa até o queixo passar da barra.</div>
+    <div class="st"><span>2</span>Tira os pés e segura lá em cima.</div>
+    <div class="st"><span>3</span>Peito perto da barra, cotovelo colado.</div>
+    <div class="st"><span>4</span>Cansou? Desce devagar, sem despencar.</div>
+  </div>
+  <div class="dose"><div><div class="k">DOSE</div><div class="v">3 séries de 10 a 20 segundos</div></div><div><div class="k">ATENÇÃO</div><div class="a">Ombro subindo na orelha? Desce e descansa.</div></div></div>
+  <div class="foot"><span>8/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 9 ROTINA -->
+<div class="s" id="s9" style="--gx:0%;--gy:0%;--hx:100%;--hy:100%">
+  <div class="pill"><i></i>Como encaixar</div>
+  <div class="h" style="font-size:96px;margin-top:44px">15 minutos antes do <span class="hl">WOD</span>.</div>
+  <div class="sub" style="margin-top:22px">Faz os 5 degraus, 3 vezes por semana:</div>
+  <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:14px;margin-top:40px">
+    <div class="card" style="padding:26px 0;text-align:center;border-color:var(--or);background:rgba(255,106,19,.16)"><div style="font-size:30px;font-weight:800;color:var(--or2)">SEG</div><div style="font-size:40px;margin-top:8px">✓</div></div>
+    <div class="card" style="padding:26px 0;text-align:center"><div style="font-size:30px;font-weight:800;color:var(--mut)">TER</div><div style="font-size:40px;margin-top:8px;color:#55504b">·</div></div>
+    <div class="card" style="padding:26px 0;text-align:center;border-color:var(--or);background:rgba(255,106,19,.16)"><div style="font-size:30px;font-weight:800;color:var(--or2)">QUA</div><div style="font-size:40px;margin-top:8px">✓</div></div>
+    <div class="card" style="padding:26px 0;text-align:center"><div style="font-size:30px;font-weight:800;color:var(--mut)">QUI</div><div style="font-size:40px;margin-top:8px;color:#55504b">·</div></div>
+    <div class="card" style="padding:26px 0;text-align:center;border-color:var(--or);background:rgba(255,106,19,.16)"><div style="font-size:30px;font-weight:800;color:var(--or2)">SEX</div><div style="font-size:40px;margin-top:8px">✓</div></div>
+    <div class="card" style="padding:26px 0;text-align:center"><div style="font-size:30px;font-weight:800;color:var(--mut)">SÁB</div><div style="font-size:40px;margin-top:8px;color:#55504b">·</div></div>
+    <div class="card" style="padding:26px 0;text-align:center"><div style="font-size:30px;font-weight:800;color:var(--mut)">DOM</div><div style="font-size:40px;margin-top:8px;color:#55504b">·</div></div>
+  </div>
+  <div class="card" style="margin-top:40px"><div class="p"><span class="or" style="font-weight:800">A cada 2 semanas:</span> tenta 1 barra sem caixa. Saiu? A próxima meta é 3 seguidas.</div></div>
+  <div class="card" style="margin-top:30px"><div class="p">Eu sempre falo pros meus alunos: força é igual <span class="or" style="font-weight:800">poupança</span>. Pouquinho todo mês rende mais que muito de vez em quando.</div></div>
+  <div class="foot"><span>9/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+<!-- 10 CTA -->
+<div class="s" id="s10" style="--gx:100%;--gy:0%;--hx:0%;--hy:100%">
+  <div class="pill"><i></i>Sua vez</div>
+  <div class="h" style="font-size:112px;margin-top:60px">E você, em qual <span class="hl">degrau</span> tá hoje?</div>
+  <div class="card" style="margin-top:60px;border-color:var(--or);background:rgba(255,106,19,.12)"><div class="p">Comenta <span class="or" style="font-weight:900">BARRA</span> que eu te mando como montar sua progressão.</div></div>
+  <div class="p" style="margin-top:50px">💾 Salva pra fazer no próximo treino.</div>
+  <div class="p" style="margin-top:22px">📲 Manda pro parceiro de box que ainda vive na caixa.</div>
+  <div class="p" style="margin-top:22px">➕ Me segue. Toda semana tem um movimento novo na série <b>Destravando</b>.</div>
+  <div class="foot"><span>10/10</span><span>@thiagotiefaldi</span></div>
+</div>
+
+</body></html>
