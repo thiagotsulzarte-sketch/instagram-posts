@@ -34,6 +34,14 @@ O programa de notícias do Thiago é montado toda manhã (07:40) por outra rotin
 5. Commit + push da pasta, `createScheduledPost` hoje 18:00 America/Sao_Paulo (mesmos campos do carrossel: autoPublish true, draft false, type POST, URLs raw na ordem dos slides). Se já passou de 17:45, não agende (notícia velha não vale): registre e siga.
 6. Depois de agendado, apague a pasta, commit + push e registre no `log.md` com o pilar "News".
 
+## Limpeza do Gmail (todo dia, depois dos posts)
+Pedido do Thiago: apagar propaganda sem pedir autorização, mas LER antes.
+1. `search_threads` com `category:promotions` (até 50 por página, até umas 150 conversas por dia, das mais antigas para as mais novas para ir zerando o acumulado; use `older_than:` ou paginação).
+2. Leia assunto, remetente e trecho de cada uma. Se tiver qualquer dúvida, abra com `get_thread`.
+3. NUNCA apague: código de acesso, senha, verificação ou login; chave de ativação; código de rastreio, pedido, entrega, compra, nota fiscal, recibo, boleto, fatura, pagamento, Pix; banco, cartão, imposto, governo; segurança da conta; contrato, convite, parceria, aluno, box, CrossFit/HYROX (inscrição, resultado); qualquer coisa escrita por uma pessoa pra ele.
+4. O resto (ofertas, newsletters, cupons, "black friday", "últimas horas") vai pra lixeira com `trash_thread` (fica 30 dias recuperável).
+5. Anote em `log.md`: "Gmail: X promoções na lixeira, Y mantidas (motivo)".
+
 ## Pilares (alternar na semana)
 - Ensinar (40%): progressões, técnica, erros comuns, testes, mobilidade. Série "Destravando" um movimento por semana (pull-up feito; próximos: toes to bar, double under, handstand, agachamento, kipping, muscle-up, wall ball, snatch, clean).
 - Opinião de coach (25%): temas que geram debate saudável (frequência de treino, ego x adaptação, HYROX x CrossFit, descanso).
