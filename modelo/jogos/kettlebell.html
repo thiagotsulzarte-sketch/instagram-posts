@@ -1,0 +1,121 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="comum.js"></script>
+<script>
+// ENCONTRE O KETTLEBELL: 3 rodadas, prateleira de box cheia de equipamento, 1 kettlebell escondido.
+const SX=30, SY=270, SW=1020, SH=1230; // área da cena
+const ROUNDS=[ // linhas, escala, semente, [linha, posição] do kettlebell, etiqueta laranja visível
+  {rows:4,s:1.0,seed:11,kb:[2,4],label:true},
+  {rows:5,s:.82,seed:37,kb:[1,6],label:false},
+  {rows:6,s:.68,seed:83,kb:[4,3],label:false},
+];
+const T0=3.0, FIND=7, SHOW=2.6, RD=FIND+SHOW;
+const T_CTA=T0+RD*ROUNDS.length+.3, T_END=T_CTA+6.5;
+
+// --- equipamentos (x centro, y = tábua da prateleira, s escala). Retornam largura.
+const MED=['#c4321f','#2f6db5','#e0b23a','#3c8d4f'];
+function kb(x,y,s,label){g.save();g.translate(x,y);g.scale(s,s);
+  g.lineWidth=13;g.strokeStyle='#2b2b2b';g.beginPath();g.arc(0,-78,30,Math.PI*1.02,Math.PI*1.98);g.stroke();
+  g.fillStyle='#2b2b2b';g.beginPath();g.arc(0,-38,40,0,7);g.fill();
+  if(label){g.fillStyle=OR;rr(-20,-50,40,22,5);g.fill();}
+  g.fillStyle='rgba(255,255,255,.1)';g.beginPath();g.arc(-14,-50,10,0,7);g.fill();g.restore();return 90*s;}
+function slam(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#262626';g.beginPath();g.arc(0,-40,40,0,7);g.fill();
+  g.strokeStyle='rgba(255,255,255,.12)';g.lineWidth=3;g.beginPath();g.arc(0,-40,40,-.4,.4);g.stroke();g.beginPath();g.arc(0,-40,40,Math.PI-.4,Math.PI+.4);g.stroke();
+  g.fillStyle='rgba(255,255,255,.08)';g.beginPath();g.arc(-14,-54,9,0,7);g.fill();g.restore();return 90*s;}
+function med(x,y,s,col){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle=col;g.beginPath();g.arc(0,-46,46,0,7);g.fill();
+  g.strokeStyle='rgba(0,0,0,.35)';g.lineWidth=4;g.beginPath();g.moveTo(-46,-46);g.lineTo(46,-46);g.stroke();g.beginPath();g.ellipse(0,-46,16,46,0,0,7);g.stroke();g.restore();return 100*s;}
+function plateS(x,y,s,col){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#1d1d1d';g.beginPath();g.arc(0,-50,50,0,7);g.fill();
+  g.strokeStyle=col;g.lineWidth=8;g.beginPath();g.arc(0,-50,40,0,7);g.stroke();g.fillStyle='#444';g.beginPath();g.arc(0,-50,11,0,7);g.fill();g.restore();return 104*s;}
+function db(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#303030';
+  const hex=(cx)=>{g.beginPath();for(let i=0;i<6;i++){const a=Math.PI/6+i*Math.PI/3;g.lineTo(cx+26*Math.cos(a),-26+26*Math.sin(a));}g.closePath();g.fill();};
+  hex(-38);hex(38);g.fillStyle='#8a8a8a';g.fillRect(-14,-31,28,10);g.restore();return 130*s;}
+function rope(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.strokeStyle='#2f6db5';g.lineWidth=5;
+  for(let i=0;i<4;i++){g.beginPath();g.ellipse(0,-24-i*4,40,14,0,0,7);g.stroke();}g.fillStyle='#222';rr(30,-30,30,12,5);g.fill();rr(-62,-26,30,12,5);g.fill();g.restore();return 120*s;}
+function sand(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#55603a';rr(-58,-62,116,62,24);g.fill();
+  g.fillStyle='#3f4829';rr(-26,-72,52,16,8);g.fill();g.restore();return 124*s;}
+function bottle(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#d9d4cc';rr(-16,-80,32,80,10);g.fill();g.fillStyle=OR;rr(-12,-94,24,16,4);g.fill();g.restore();return 44*s;}
+function abmat(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillStyle='#2f6db5';g.beginPath();g.moveTo(-60,0);g.quadraticCurveTo(-20,-56,60,-34);g.lineTo(60,0);g.closePath();g.fill();g.restore();return 130*s;}
+const POOL=['slam','slam','med','plate','db','rope','sand','bottle','abmat','slam','med','plate'];
+
+function shelfScene(R){
+  const r=rng(R.seed);
+  g.fillStyle='#4a3c31';rr(SX,SY,SW,SH,26);g.fill();
+  g.save();rr(SX,SY,SW,SH,26);g.clip();
+  // parede de tijolo apagada
+  g.fillStyle='rgba(255,255,255,.05)';for(let y=SY;y<SY+SH;y+=40)for(let x=SX-((y/40)%2)*40;x<SX+SW;x+=80)g.fillRect(x+3,y+3,74,34);
+  const rowH=(SH-30)/R.rows; let kbPos=null;
+  for(let i=0;i<R.rows;i++){
+    const yb=SY+20+(i+1)*rowH-12;
+    // itens
+    let x=SX+40, k=0;
+    while(true){
+      let kind = (i===R.kb[0]&&k===R.kb[1])?'kb':POOL[Math.floor(r()*POOL.length)];
+      const est={kb:90,slam:90,med:100,plate:104,db:130,rope:120,sand:124,bottle:44,abmat:130}[kind]*R.s;
+      if(x+est>SX+SW-40){ if(i===R.kb[0]&&!kbPos){kind='kb';} else break; }
+      const cx=x+est/2;
+      if(kind==='kb'){kb(cx,yb,R.s,R.label);kbPos=[cx,yb-45*R.s];}
+      else if(kind==='slam')slam(cx,yb,R.s);
+      else if(kind==='med')med(cx,yb,R.s,MED[Math.floor(r()*4)]);
+      else if(kind==='plate')plateS(cx,yb,R.s,MED[Math.floor(r()*4)]);
+      else if(kind==='db')db(cx,yb,R.s);
+      else if(kind==='rope')rope(cx,yb,R.s);
+      else if(kind==='sand')sand(cx,yb,R.s);
+      else if(kind==='bottle')bottle(cx,yb,R.s);
+      else abmat(cx,yb,R.s);
+      x+=est+(10+r()*14)*R.s; k++;
+      if(kind==='kb'&&x>SX+SW-40)break;
+    }
+    // tábua
+    g.fillStyle='#7a5532';g.fillRect(SX,yb,SW,16);g.fillStyle='rgba(0,0,0,.35)';g.fillRect(SX,yb+16,SW,10);
+  }
+  // colunas da estante
+  g.fillStyle='#3a3a3a';g.fillRect(SX,SY,18,SH);g.fillRect(SX+SW-18,SY,18,SH);
+  g.restore();
+  g.strokeStyle='rgba(255,106,19,.6)';g.lineWidth=4;rr(SX,SY,SW,SH,26);g.stroke();
+  return kbPos;
+}
+// posição do kettlebell de cada rodada (calculada uma vez desenhando fora da tela)
+const KBP=ROUNDS.map(R=>shelfScene(R));
+
+const LINES=[[0.2,T0-.05,'Bora ver se você acha o kettlebell escondido?',5.5]];
+ROUNDS.forEach((R,i)=>{const s0=T0+i*RD;
+  LINES.push([s0+.05,s0+2.6,['Rodada 1: ache o kettlebell na prateleira!','Rodada 2: agora ficou mais difícil!','Última rodada: só atleta acha essa!'][i],6]);
+  LINES.push([s0+FIND,s0+RD,['Achou? Tava aqui!','Tava aqui, ó!','Achou essa? Tava aqui!'][i],7]);
+});
+
+function draw(t){
+  bg();
+  header('Encontre o kettlebell','Ache o kettlebell antes do tempo acabar 🔎');
+  const ri=cl(Math.floor((t-T0)/RD),0,ROUNDS.length-1), rt=(t-T0)-ri*RD;
+  const R=ROUNDS[ri];
+  shelfScene(R);
+  if(t<T0){ // intro: véu sobre a cena
+    g.fillStyle='rgba(20,17,15,.82)';rr(SX,SY,SW,SH,26);g.fill();
+    txt('3 rodadas',540,700,84,FG,900);
+    txt('cada vez mais difícil',540,800,52,OR2,800);
+    txt('7 segundos pra achar',540,900,44,MUT,700);
+  } else {
+    // pílula da rodada
+    g.fillStyle=OR;rr(SX+20,SY-26,250,52,26);g.fill();txt(`RODADA ${ri+1}/3`,SX+145,SY,30,'#14110f',900);
+    if(rt<FIND){ countdown(SX+SW-80,SY+10,Math.ceil(FIND-rt),rt/FIND); }
+    else { // revelação
+      const p=(rt-FIND)/.6, [kx,ky]=KBP[ri], rad=95*R.s+20;
+      g.save();g.fillStyle=`rgba(0,0,0,${.6*cl(p,0,1)})`;g.beginPath();g.rect(SX,SY,SW,SH);g.moveTo(kx+rad,ky);g.arc(kx,ky,rad,0,Math.PI*2,true);g.fill('evenodd');g.restore();
+      ring(kx,ky,rad,p);
+      const a=cl(p,0,1);g.globalAlpha=a;const ly=ky-rad-50<SY+40?ky+rad+50:ky-rad-50;
+      g.fillStyle=OR;rr(kx-150,ly-34,300,68,34);g.fill();txt('Achou? ✅',kx,ly,36,'#14110f',900);g.globalAlpha=1;
+    }
+  }
+  const talk=LINES.some(l=>t>=l[0]&&t<l[1])?t:0;
+  const happy=(t>=T0&&rt>=FIND)||t>=T_CTA;
+  coach(960,1905,.52,talk,happy,happy&&t<T_CTA);
+  if(t<T_CTA) bubble(t,LINES,{x:30,yb:1880,w:800});
+  if(t>=T_CTA) cta(t,T_CTA,{l1:'Achou os 3?',l2:'Comenta ACHEI 👇',b2:'e descobre quem acha os 3',b3:'(a rodada 3 pega muita gente 😅)',foot:'Toda semana tem jogo novo. Me segue.'});
+  txt('@thiagotiefaldi',540,1906,22,MUT,600);
+}
+window.draw=draw;window.T_END=T_END;
+window.DINGS=ROUNDS.map((_,i)=>+(T0+i*RD+FIND).toFixed(2));
+window.TICKS=ROUNDS.flatMap((_,i)=>Array.from({length:FIND},(_,k)=>+(T0+i*RD+k).toFixed(2)));
+draw(0);
+</script></body></html>
