@@ -25,6 +25,15 @@ Publicar 1 carrossel por dia às 12:00 (America/Sao_Paulo), em publicação auto
 10. Registre em `log.md`: data, tema, pilar, gancho da capa, link do planner (`plannerUrl`). Commit + push.
 Se algo falhar (Metricool recusar, render quebrar), NÃO publique algo mal feito: registre o erro no `log.md` e termine.
 
+## MyCross News (2º post do dia, 18:00)
+O programa de notícias do Thiago é montado toda manhã (07:40) por outra rotina, que publica os slides e a legenda na página https://claude.ai/artifact/8Wbr9QUTH1uaU4xx2xf1Wm. Aqui você só pega o que ficou pronto e agenda. NÃO reescreva as notícias.
+1. Artifact `read` dessa url com paths `["edicao.json"]`. Se o campo `data` não for hoje (America/Sao_Paulo), ou se `carrossel.imagens` estiver vazio ou ausente, NÃO poste: registre no `log.md` "News: edição de hoje não ficou pronta" e siga.
+2. `getScheduledPosts` do dia: se já existe post de Instagram entre 17:00 e 19:00, não crie outro.
+3. Artifact `read` com `paths` = cada caminho de `carrossel.imagens` (na ordem) e `out_dir` = a pasta `AAAA-MM-DD-news` do repositório. Confira que são 1080x1350 e abra a capa e o último slide pra ver se não estão quebrados.
+4. Legenda = `carrossel.legenda` exatamente como está (troque só travessão por vírgula, se houver). Máximo 2.200 caracteres.
+5. Commit + push da pasta, `createScheduledPost` hoje 18:00 America/Sao_Paulo (mesmos campos do carrossel: autoPublish true, draft false, type POST, URLs raw na ordem dos slides). Se já passou de 17:45, não agende (notícia velha não vale): registre e siga.
+6. Depois de agendado, apague a pasta, commit + push e registre no `log.md` com o pilar "News".
+
 ## Pilares (alternar na semana)
 - Ensinar (40%): progressões, técnica, erros comuns, testes, mobilidade. Série "Destravando" um movimento por semana (pull-up feito; próximos: toes to bar, double under, handstand, agachamento, kipping, muscle-up, wall ball, snatch, clean).
 - Opinião de coach (25%): temas que geram debate saudável (frequência de treino, ego x adaptação, HYROX x CrossFit, descanso).
