@@ -1,0 +1,154 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+const OR='#ff6a13',OR2='#ff8a3d',FG='#f6f2ec',BG='#14110f',MUT='#9b948c';
+const SLOTS=[210,540,870];
+const F='Inter, sans-serif';
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+// --- roteiro dos embaralhamentos (início, slotA, slotB, duração)
+function schedule(seed,start,end,offs){
+  const out=[];let t=start+offs,d=.62,s=seed;
+  const rnd=()=>{s=(s*9301+49297)%233280;return s/233280};
+  while(t+d<end){const a=Math.floor(rnd()*3);let b=(a+1+Math.floor(rnd()*2))%3;out.push([t,a,b,d]);t+=d+.06;d=Math.max(.34,d*.94);}
+  return out;
+}
+const games=[
+  {cy:900,obj:'kb',start:1,swaps:schedule(7,2.6,13.6,0)},
+  {cy:1660,obj:'plate',start:2,swaps:schedule(23,2.6,13.6,.27)}
+];
+// estado de cada jogo no tempo t: posição x,y de cada caixa (caixa i começa no slot i)
+function state(game,t){
+  const slotOf=[0,1,2]; // slotOf[caixa]=slot
+  let anim=null;
+  for(const [st,a,b,d] of game.swaps){
+    if(t>=st+d){const ia=slotOf.indexOf(a),ib=slotOf.indexOf(b);slotOf[ia]=b;slotOf[ib]=a;}
+    else if(t>=st){anim=[st,a,b,d];break;}
+  }
+  const pos=slotOf.map(s=>({x:SLOTS[s],y:0}));
+  if(anim){const [st,a,b,d]=anim,p=ease((t-st)/d);const ia=slotOf.indexOf(a),ib=slotOf.indexOf(b);
+    const dx=SLOTS[b]-SLOTS[a];pos[ia].x=SLOTS[a]+dx*p;pos[ib].x=SLOTS[b]-dx*p;
+    const arc=Math.sin(p*Math.PI)*55;pos[ia].y=-arc;pos[ib].y=arc*.5;}
+  return {pos,slotOf};
+}
+function finalSlot(game){return state(game,99).slotOf[game.start];}
+
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function txt(s,x,y,size,color,weight=900,align='center'){g.font=`${weight} ${size}px ${F}`;g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y);}
+function txtStroke(s,x,y,size,color,weight=900){g.font=`${weight} ${size}px ${F}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=10;g.strokeStyle='rgba(0,0,0,.55)';g.strokeText(s,x,y);g.fillStyle=color;g.fillText(s,x,y);}
+
+function kettlebell(x,y){ // y = chão
+  g.save();g.translate(x,y);
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(0,0,80,14,0,0,7);g.fill();
+  g.lineWidth=20;g.strokeStyle='#2b2b2b';g.beginPath();g.arc(0,-125,48,Math.PI*1.05,Math.PI*1.95);g.stroke();
+  g.fillStyle='#2b2b2b';g.beginPath();g.arc(0,-62,66,0,7);g.fill();
+  g.fillStyle=OR;rr(-34,-80,68,34,8);g.fill();txt('16',0,-62,26,'#14110f');
+  g.fillStyle='rgba(255,255,255,.12)';g.beginPath();g.arc(-22,-82,18,0,7);g.fill();
+  g.restore();
+}
+function plate(x,y){
+  g.save();g.translate(x,y);
+  g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(0,0,80,14,0,0,7);g.fill();
+  g.fillStyle='#1d1d1d';g.beginPath();g.arc(0,-72,72,0,7);g.fill();
+  g.lineWidth=10;g.strokeStyle=OR;g.beginPath();g.arc(0,-72,58,0,7);g.stroke();
+  g.fillStyle='#3a3a3a';g.beginPath();g.arc(0,-72,16,0,7);g.fill();
+  txt('20',0,-110,22,FG,800);txt('KG',0,-36,18,FG,800);
+  g.restore();
+}
+function box(x,y,lift,label){ // caixa de salto de madeira, y = chão
+  const w=230,h=200,top=26;
+  g.save();g.translate(x,y-lift);
+  g.fillStyle='rgba(0,0,0,.4)';g.beginPath();g.ellipse(0,lift+4,w*.55,18,0,0,7);g.fill();
+  // tampa
+  g.fillStyle='#e0a86b';g.beginPath();g.moveTo(-w/2,-h);g.lineTo(-w/2+24,-h-top);g.lineTo(w/2+24,-h-top);g.lineTo(w/2,-h);g.closePath();g.fill();
+  // lateral
+  g.fillStyle='#9c6634';g.beginPath();g.moveTo(w/2,-h);g.lineTo(w/2+24,-h-top);g.lineTo(w/2+24,-top);g.lineTo(w/2,0);g.closePath();g.fill();
+  // frente
+  g.fillStyle='#c98c50';g.fillRect(-w/2,-h,w,h);
+  g.strokeStyle='rgba(0,0,0,.18)';g.lineWidth=3;for(let i=1;i<4;i++){g.beginPath();g.moveTo(-w/2,-h+i*h/4);g.lineTo(w/2,-h+i*h/4);g.stroke();}
+  g.fillStyle='#7a4a22';rr(-44,-h+40,88,26,13);g.fill(); // pegada
+  g.fillStyle=OR;rr(-w/2,-34,w,34,0);g.fill();
+  txt(label||'',0,-17,22,'#14110f',900);
+  g.restore();
+}
+
+function bg(){
+  g.fillStyle=BG;g.fillRect(0,0,1080,1920);
+  let r=g.createRadialGradient(0,0,0,0,0,700);r.addColorStop(0,'rgba(255,106,19,.28)');r.addColorStop(1,'rgba(255,106,19,0)');g.fillStyle=r;g.fillRect(0,0,1080,1920);
+  r=g.createRadialGradient(1080,1920,0,1080,1920,800);r.addColorStop(0,'rgba(255,106,19,.25)');r.addColorStop(1,'rgba(255,106,19,0)');g.fillStyle=r;g.fillRect(0,0,1080,1920);
+  g.fillStyle='rgba(255,255,255,.035)';for(let y=20;y<1920;y+=34)for(let x=20;x<1080;x+=34){g.fillRect(x,y,3,3);}
+  // metade de baixo um pouco mais quente
+  g.fillStyle='rgba(255,138,61,.05)';g.fillRect(0,1190,1080,730);
+  g.fillStyle=OR;g.fillRect(0,1188,1080,5);
+}
+
+const T_COVER=[1.2,2.2], T_ASK=13.9, T_REVEAL=17.2, T_CTA=20.2, T_END=26;
+function draw(t){
+  bg();
+  // cabeçalho
+  txtStroke('DESAFIO DO BOX',540,120,92,FG);
+  txt('SIGA O KETTLEBELL E A ANILHA',540,215,44,FG,800);
+  txt('AO MESMO TEMPO',540,268,44,FG,800);
+  g.fillStyle=OR;rr(250,310,580,70,35);g.fill();txt('Acertou os dois? Cérebro de atleta',540,345,30,'#14110f',800);
+
+  for(const game of games){
+    const st=state(game,t);
+    // levantar caixas: no começo e na revelação
+    let lift=0;
+    if(t<T_COVER[0])lift=190;else if(t<T_COVER[1])lift=190*(1-ease((t-T_COVER[0])/(T_COVER[1]-T_COVER[0])));
+    const fs=finalSlot(game);
+    let liftWin=0; if(t>=T_REVEAL)liftWin=190*ease(cl((t-T_REVEAL)/.7,0,1));
+    // objeto
+    const objBox=game.start; const ox=st.pos[objBox].x;
+    if(lift>0||liftWin>0){ (game.obj==='kb'?kettlebell:plate)(ox,game.cy); }
+    for(let i=0;i<3;i++){
+      const L = i===objBox? Math.max(lift,liftWin) : (t>=T_REVEAL? liftWin*0.0+lift : lift);
+      box(st.pos[i].x,game.cy+st.pos[i].y,L,'');
+    }
+    // números dos slots na hora da pergunta
+    if(t>=T_ASK){const a=cl((t-T_ASK)/.3,0,1);g.globalAlpha=a;
+      for(let s=0;s<3;s++){g.fillStyle=FG;g.beginPath();g.arc(SLOTS[s],game.cy+70,34,0,7);g.fill();txt(String(s+1),SLOTS[s],game.cy+71,40,'#14110f');}
+      g.globalAlpha=1;}
+    if(t>=T_REVEAL+.6){g.fillStyle=OR;g.beginPath();g.arc(SLOTS[fs],game.cy+70,40,0,7);g.fill();txt(String(fs+1),SLOTS[fs],game.cy+71,44,'#14110f');}
+  }
+  // pergunta + contagem
+  if(t>=T_ASK&&t<T_REVEAL){
+    const n=3-Math.floor((t-T_ASK)/1.1);
+    g.fillStyle='rgba(20,17,15,.9)';rr(290,1125,500,130,65);g.fill();g.strokeStyle=OR;g.lineWidth=5;g.stroke();
+    txt('Onde estão? '+Math.max(n,1),540,1191,54,FG,900);
+  }
+  if(t>=T_REVEAL+.6&&t<T_CTA){
+    const a=games.map(finalSlot);
+    g.fillStyle='rgba(20,17,15,.92)';rr(140,1125,800,130,65);g.fill();g.strokeStyle=OR;g.lineWidth=5;g.stroke();
+    txt(`Kettlebell: ${a[0]+1}   ·   Anilha: ${a[1]+1}`,540,1191,50,FG,900);
+  }
+  // CTA final
+  if(t>=T_CTA){
+    const a=cl((t-T_CTA)/.4,0,1);
+    g.fillStyle=`rgba(20,17,15,${.93*a})`;g.fillRect(0,0,1080,1920);
+    g.globalAlpha=a;
+    txt('Acertou os dois?',540,560,84,FG,900);
+    txt('Comenta ACERTEI 👇',540,670,60,OR2,900);
+    txt('Treino também é foco.',540,820,46,FG,700);
+    txt('No box a gente treina corpo e cabeça.',540,880,46,FG,700);
+    // botão seguir com toque
+    const pt=t-(T_CTA+1.4);const press=pt>0&&pt<.35?1:0;const done=pt>=.35;
+    const bw=620,bh=130,by=1060+(press?8:0);
+    g.fillStyle=done?'#2a2420':OR;rr(540-bw/2,by,bw,bh,65);g.fill();
+    if(done){g.strokeStyle=OR;g.lineWidth=5;g.stroke();}
+    txt(done?'Seguindo ✓':'Seguir',540,by+bh/2,58,done?FG:'#14110f',900);
+    txt('@thiagotiefaldi',540,1290,56,FG,900);
+    txt('Todo dia tem desafio e dica de CrossFit',540,1370,40,MUT,600);
+    // dedinho
+    if(pt>-.6&&pt<1){const fx=640,fy=1200-(pt<0?(-pt)*120:0);g.font=`90px ${F}`;g.textAlign='center';g.fillText('👆',fx,fy);}
+    g.globalAlpha=1;
+  }
+  // rodapé
+  txt('@thiagotiefaldi',540,1868,30,MUT,600);
+}
+window.draw=draw;window.T_END=T_END;
+draw(0);
+</script></body></html>

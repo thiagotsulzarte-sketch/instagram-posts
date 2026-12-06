@@ -1,0 +1,162 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+const c=document.getElementById('c'),g=c.getContext('2d');
+const OR='#ff6a13',OR2='#ff8a3d',FG='#f6f2ec',BG='#14110f',MUT='#9b948c',GOLD='#ffc861';
+const F='Inter, sans-serif';
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2, cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+const TEMA='Nível iniciante';
+const Q=[
+ ['Como se chama o treino do dia no box?','WOD','📋'],
+ ['Máximo de rounds ou repetições num tempo fixo:','AMRAP','⏱️'],
+ ['Uma tarefa no começo de cada minuto:','EMOM','⏰'],
+ ['Quanto pesa a barra olímpica masculina?','20 kg','🏋️'],
+ ['A corda passa duas vezes num salto só:','Double under','🪢'],
+ ['Levantamento olímpico: do chão pra cima da cabeça num movimento só:','Snatch','⚡'],
+ ['O outro levantamento olímpico, em duas partes:','Clean & jerk','🥇'],
+ ['Agachamento frontal + desenvolvimento num movimento:','Thruster','🔥'],
+ ['O famoso treino Fran é thruster e...','Pull-up','💪'],
+ ['Fazer o treino do jeito que está escrito, sem adaptar:','RX','✅'],
+];
+const T0=2.2, QD=6.2, REV=5.0; // cada pergunta: 2.7s pergunta, 0.8s resposta
+const T_CTA=T0+QD*Q.length+.4, T_END=T_CTA+6.5;
+
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
+function txt(s,x,y,size,color,weight=900,align='center'){g.font=`${weight} ${size}px ${F}`;g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';g.fillText(s,x,y);}
+function txtS(s,x,y,size,color,weight=900,align='center',lw=10){g.font=`${weight} ${size}px ${F}`;g.textAlign=align;g.textBaseline='middle';g.lineWidth=lw;g.lineJoin='round';g.strokeStyle='rgba(0,0,0,.7)';g.strokeText(s,x,y);g.fillStyle=color;g.fillText(s,x,y);}
+function wrap(s,maxW,size,weight){g.font=`${weight} ${size}px ${F}`;const w=s.split(' ');const L=[];let l='';for(const x of w){const t=l?l+' '+x:x;if(g.measureText(t).width>maxW&&l){L.push(l);l=x}else l=t}L.push(l);return L;}
+
+// ícones de fundo (bem apagados)
+function icoKB(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.lineWidth=8;g.beginPath();g.arc(0,-40,26,Math.PI*1.05,Math.PI*1.95);g.stroke();g.beginPath();g.arc(0,0,34,0,7);g.fill();g.restore();}
+function icoPlate(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.lineWidth=10;g.beginPath();g.arc(0,0,40,0,7);g.stroke();g.beginPath();g.arc(0,0,10,0,7);g.fill();g.restore();}
+function icoBar(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillRect(-60,-4,120,8);g.fillRect(-56,-26,14,52);g.fillRect(42,-26,14,52);g.restore();}
+function icoBox(x,y,s){g.save();g.translate(x,y);g.scale(s,s);g.fillRect(-40,-30,80,60);g.restore();}
+function bg(){
+  g.fillStyle=BG;g.fillRect(0,0,1080,1920);
+  let r=g.createRadialGradient(0,0,0,0,0,800);r.addColorStop(0,'rgba(255,106,19,.25)');r.addColorStop(1,'rgba(255,106,19,0)');g.fillStyle=r;g.fillRect(0,0,1080,1920);
+  r=g.createRadialGradient(1080,1920,0,1080,1920,900);r.addColorStop(0,'rgba(255,106,19,.22)');r.addColorStop(1,'rgba(255,106,19,0)');g.fillStyle=r;g.fillRect(0,0,1080,1920);
+  g.fillStyle='rgba(255,255,255,.05)';g.strokeStyle='rgba(255,255,255,.05)';
+  const icons=[icoKB,icoPlate,icoBar,icoBox];let k=0;
+  for(let y=120;y<1920;y+=230)for(let x=(y/230%2)*120+90;x<1080;x+=250){icons[k++%4](x,y,1.1);}
+}
+function coach(x,y,talk,happy,point){ // y = pés
+  g.save();g.translate(x,y);
+  // pernas
+  g.fillStyle='#2b2b2b';g.fillRect(-48,-230,40,230);g.fillRect(8,-230,40,230);
+  g.fillStyle='#111';rr(-60,-18,56,22,10);g.fill();rr(4,-18,56,22,10);g.fill();
+  // corpo (camiseta laranja)
+  g.fillStyle=OR;rr(-80,-470,160,250,40);g.fill();
+  txt('THIAGO',0,-380,30,'#14110f',900);
+  // braços
+  g.strokeStyle=OR;g.lineCap='round';g.lineWidth=34;
+  g.beginPath();g.moveTo(-74,-440);g.lineTo(-120,-300);g.stroke();
+  g.beginPath();g.moveTo(74,-440);if(point){g.lineTo(120,-640);}else g.lineTo(120,-300);g.stroke();
+  g.fillStyle='#e8b58a';g.beginPath();g.arc(-122,-290,20,0,7);g.fill();
+  if(point){g.beginPath();g.arc(122,-652,22,0,7);g.fill();}else{g.beginPath();g.arc(122,-290,20,0,7);g.fill();}
+  // apito
+  g.strokeStyle='#ddd';g.lineWidth=4;g.beginPath();g.moveTo(-30,-470);g.lineTo(0,-420);g.lineTo(30,-470);g.stroke();g.fillStyle='#ccc';rr(-12,-428,24,16,4);g.fill();
+  // cabeça
+  g.fillStyle='#e8b58a';g.beginPath();g.arc(0,-560,92,0,7);g.fill();
+  // boné
+  g.fillStyle='#14110f';g.beginPath();g.arc(0,-580,94,Math.PI,0);g.fill();g.fillRect(-10,-590,130,22);
+  g.fillStyle=OR;g.fillRect(-94,-590,188,10);
+  // olhos
+  g.fillStyle='#14110f';
+  if(happy){g.lineWidth=7;g.strokeStyle='#14110f';g.beginPath();g.arc(-34,-555,14,Math.PI*1.1,Math.PI*1.9);g.stroke();g.beginPath();g.arc(34,-555,14,Math.PI*1.1,Math.PI*1.9);g.stroke();}
+  else{g.beginPath();g.arc(-34,-555,9,0,7);g.fill();g.beginPath();g.arc(34,-555,9,0,7);g.fill();}
+  // bochechas
+  g.fillStyle='rgba(255,106,19,.35)';g.beginPath();g.arc(-58,-525,14,0,7);g.fill();g.beginPath();g.arc(58,-525,14,0,7);g.fill();
+  // boca
+  g.fillStyle='#14110f';
+  if(happy){g.beginPath();g.arc(0,-515,30,0,Math.PI);g.fill();g.fillStyle='#fff';g.fillRect(-20,-515,40,8);}
+  else{const o=talk?10+8*Math.abs(Math.sin(talk*14)):4;g.beginPath();g.ellipse(0,-510,20,o,0,0,7);g.fill();}
+  g.restore();
+}
+
+
+const SAY=['WOD!','AMRAP!','EMOM!','20 quilos!','Double under!','Snatch!','Clean and jerk!','Thruster!','Pull-up!','RX!'];
+const LINES=[[0.15,T0-.05,'Bora ver se você acerta as 10?',5]];
+Q.forEach((q,i)=>{const s0=T0+i*QD;LINES.push([s0+.05,s0+REV,'Pergunta '+(i+1)+': '+q[0],6.5]);LINES.push([s0+REV,s0+QD,SAY[i],8]);});
+function bubble(t){
+  const L=LINES.find(l=>t>=l[0]&&t<l[1]); if(!L) return;
+  const words=L[2].split(' '), n=Math.min(words.length,Math.floor((t-L[0])*L[3])+1);
+  const size=46; g.font=`900 ${size}px ${F}`;
+  // monta linhas com todas as palavras (layout fixo), desenha só as já faladas
+  const maxW=700, rows=[[]]; let w=0;
+  for(const wd of words){const ww=g.measureText(wd+' ').width; if(w+ww>maxW&&rows[rows.length-1].length){rows.push([]);w=0;} rows[rows.length-1].push(wd); w+=ww;}
+  const lh=58, h=rows.length*lh+44, x=40, y=1838-h;
+  g.fillStyle='rgba(246,242,236,.97)'; rr(x,y,770,h,34); g.fill();
+  g.beginPath(); g.moveTo(x+700,y+h-30); g.lineTo(x+800,y+h-60); g.lineTo(x+690,y+h-6); g.closePath(); g.fill();
+  let k=0;
+  rows.forEach((r,ri)=>{ let cx=x+34; r.forEach(wd=>{ k++; if(k<=n){ g.fillStyle = k===n ? OR : '#14110f'; g.textAlign='left'; g.textBaseline='middle'; g.fillText(wd,cx,y+22+lh/2+ri*lh);} cx+=g.measureText(wd+' ').width; }); });
+}
+
+function draw(t){
+  bg();
+  // cabeçalho
+  g.fillStyle='#c4321f';rr(150,40,780,120,60);g.fill();g.strokeStyle=FG;g.lineWidth=6;g.stroke();
+  txtS('Prova de CrossFit',540,102,74,FG,900,'center',8);
+  txtS('Tema: '+TEMA+' 🏋️',540,205,44,GOLD,800,'center',8);
+
+  const qi=Math.floor((t-T0)/QD), qt=(t-T0)-qi*QD;
+  // pergunta atual
+  if(t<T0){
+    const a=cl(t/.4,0,1);g.globalAlpha=a;
+    g.fillStyle='rgba(20,17,15,.9)';rr(60,270,960,190,30);g.fill();g.strokeStyle=OR;g.lineWidth=5;g.stroke();
+    txt('Você acerta as 10?',540,335,62,FG,900);
+    txt('Teste de quem treina CrossFit',540,405,40,OR2,700);
+    g.globalAlpha=1;
+  } else if(qi<Q.length){
+    const [q]=Q[qi];
+    g.fillStyle='rgba(20,17,15,.92)';rr(60,270,960,190,30);g.fill();g.strokeStyle=OR;g.lineWidth=5;g.stroke();
+    txt(`PERGUNTA ${qi+1}`,100,302,28,OR2,900,'left');
+    const L=wrap(q,880,42,800);L.forEach((l,i)=>txt(l,100,352+i*50-(L.length-1)*8,42,FG,800,'left'));
+    // barra de tempo
+    const p=cl(qt/REV,0,1);g.fillStyle='rgba(255,255,255,.12)';rr(100,428,880,14,7);g.fill();
+    if(qt<REV){g.fillStyle=OR;rr(100,428,880*(1-p),14,7);g.fill();}
+  }
+  // lista 1 a 10
+  const y0=560, dy=112;
+  for(let i=0;i<Q.length;i++){
+    const y=y0+i*dy;
+    const cur=(i===qi&&t>=T0);
+    if(cur){g.fillStyle='#4a3010';rr(-20,y-48,760,96,30);g.fill();g.strokeStyle=GOLD;g.lineWidth=4;g.stroke();}
+    txtS(`${i+1})`,120,y,64,cur?GOLD:FG,900,'right',10);
+    const shown = i<qi || (i===qi && qt>=REV) || t>=T_CTA-.4;
+    if(shown){
+      const at = i===qi? cl((qt-REV)/.25,0,1):1;
+      g.save();g.globalAlpha=at;const sc=.8+.2*at;g.translate(150,y);g.scale(sc,sc);
+      txtS(Q[i][1]+' '+Q[i][2],0,0,62,FG,900,'left',10);g.restore();
+    }
+  }
+  // coach
+  const talking = t>=T0&&qi<Q.length&&qt<REV ? t : (t<T0? t:0);
+  const happy = (t>=T0&&qi<Q.length&&qt>=REV) || t>=T_CTA;
+  coach(920,1900,talking,happy,happy&&t<T_CTA);
+
+  if(t<T_CTA) bubble(t);
+  // CTA
+  if(t>=T_CTA){
+    const a=cl((t-T_CTA)/.4,0,1);
+    g.fillStyle=`rgba(20,17,15,${.94*a})`;g.fillRect(0,0,1080,1920);g.globalAlpha=a;
+    txt('Quantas você acertou?',540,420,72,FG,900);
+    txt('Comenta o número 👇',540,515,56,OR2,900);
+    g.fillStyle='rgba(255,106,19,.14)';rr(90,620,900,250,36);g.fill();g.strokeStyle=OR;g.lineWidth=5;g.stroke();
+    txt('Manda pra 3 amigos do box',540,700,52,FG,900);
+    txt('e descobre quem acerta as 10',540,770,46,FG,700);
+    txt('(e quem vai errar o Fran 😅)',540,830,40,MUT,600);
+    const pt=t-(T_CTA+2.2);const press=pt>0&&pt<.35;const done=pt>=.35;
+    const bw=620,bh=130,by=980+(press?8:0);
+    g.fillStyle=done?'#2a2420':OR;rr(540-bw/2,by,bw,bh,65);g.fill();if(done){g.strokeStyle=OR;g.lineWidth=5;g.stroke();}
+    txt(done?'Seguindo ✓':'Seguir',540,by+bh/2,58,done?FG:'#14110f',900);
+    if(pt>-.7&&pt<1){g.font=`90px ${F}`;g.textAlign='center';g.fillText('👆',640,1150-(pt<0?(-pt)*120:0));}
+    txt('@thiagotiefaldi',540,1210,56,FG,900);
+    txt('Toda semana tem prova nova. Me segue.',540,1290,40,MUT,600);
+    g.globalAlpha=1;
+  }
+  txt('@thiagotiefaldi',540,1895,24,MUT,600);
+}
+window.draw=draw;window.T_END=T_END;draw(0);
+</script></body></html>

@@ -43,6 +43,21 @@ Pedido do Thiago: apagar propaganda sem pedir autorização, mas LER antes.
 4. O resto (ofertas, newsletters, cupons, "black friday", "últimas horas") vai pra lixeira com `trash_thread` (fica 30 dias recuperável).
 5. Anote em `log.md`: "Gmail: X promoções na lixeira, Y mantidas (motivo)".
 
+## Jogo animado (Reels de teste a cada 3 dias, 19:00)
+Pedido do Thiago: um vídeo de jogo animado a cada 3 dias, postado como Trial Reel (só não seguidores). Sempre CrossFit ou HYROX. Ele adorou a "Prova de CrossFit" de 06/12.
+Quando: se o último "Jogo" no `log.md` foi há 3 dias ou mais, faça um hoje e agende 19:00 America/Sao_Paulo como `TRIAL_REEL`.
+Rodízio de formatos (siga a ordem, veja o último no log):
+1. Prova de CrossFit (temas novos: kettlebell, ginástica, levantamento olímpico, benchmarks/"Girls", siglas do box, certo ou errado, nível Games). Já feito: nível iniciante (06/12).
+2. Desafio do Box (copos trocados: caixas de salto escondendo kettlebell e anilha; varie objetos, esconderijo e velocidade).
+3. Prova de HYROX (8 corridas de 1 km + 8 estações na ordem: SkiErg 1000 m, Sled Push 50 m, Sled Pull 50 m, Burpee Broad Jump 80 m, Remo 1000 m, Farmers Carry 200 m, Sandbag Lunges 100 m, Wall Balls 100 reps; e o que o CrossFit treina pra cada uma).
+4. Encontre o kettlebell (cena de box desenhada cheia de equipamento, um kettlebell escondido, contagem regressiva, círculo na resposta).
+5. Jogo dos 7 erros (duas cenas de box iguais com 7 diferenças, contagem, círculos revelando um por um).
+Como fazer: copie o modelo de `modelo/jogos/` (`prova.html` para provas, `desafio.html` para os copos; formatos novos: crie um HTML no mesmo padrão: canvas 1080x1920, `window.draw(t)` e `window.T_END`). Mesmo visual: fundo #14110f com brilho laranja, ícones apagados de equipamento, coach com camiseta laranja escrito THIAGO e boné, balão de fala com legenda palavra por palavra (palavra atual em laranja), 5 s pra responder cada pergunta com tique por segundo, "ding" na resposta.
+Final sempre: "Quantas você acertou? Comenta o número" (ou "Comenta ACERTEI"), "Manda pra 3 amigos do box e descobre quem acerta", botão Seguir sendo tocado virando "Seguindo ✓", @thiagotiefaldi e "Me segue".
+Gerar: `node modelo/jogos/rec.js <html> <mudo.mp4> 30`, trilha `python3 modelo/jogos/musica.py trilha.wav <duração> <tempos dos dings> <tempos dos tiques>` e junte com ffmpeg (`-map 0:v -map 1:a -c:v copy -c:a aac -shortest`). Confira 4 a 6 quadros (contact sheet): nada cortado ou sobreposto, resposta certa. Máximo 90 s.
+Conteúdo: SÓ perguntas com resposta que você tem certeza absoluta. Nada de estatística inventada no gancho.
+Postar: commit + push do mp4 e uma capa jpg, `createScheduledPost` com `instagramData: {"type":"TRIAL_REEL","showReelOnFeed":true}`, `videoThumbnailUrl` = capa. Legenda curta: gancho, "pausa se precisar", pergunta pra comentar, "manda pra 3 amigos", "me segue", 4 a 5 hashtags. Depois apague a pasta, commit + push e registre no log com o pilar "Jogo" e o formato.
+
 ## Pilares (alternar na semana)
 - Ensinar (40%): progressões, técnica, erros comuns, testes, mobilidade. Série "Destravando" um movimento por semana (pull-up feito; próximos: toes to bar, double under, handstand, agachamento, kipping, muscle-up, wall ball, snatch, clean).
 - Opinião de coach (25%): temas que geram debate saudável (frequência de treino, ego x adaptação, HYROX x CrossFit, descanso).
