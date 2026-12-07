@@ -9,3 +9,5 @@
 
 ## Aprendizados
 - 2026-12-06: últimos 30 dias. Reels rendem ~5x mais que carrossel (mediana 2,4 mil x 486). Mais salvos: conteúdo prático (suplementos 247 salvamentos, double under 79). Melhor horário: qua a sex, 10h e 18h. Temas fora de treino (relacionamento, inveja) viralizam mas trazem público fora do nicho.
+| 2026-12-06 | Jogo: Jogo dos 7 erros, nível 1 (diferenças sutis, da mais fácil à mais difícil; legenda com CTA) | Jogo | "Duvido você achar a número 7" | Reels NORMAL 21:30 (Metricool 456990193) |
+| 2026-12-07 | Jogo: Encontre o kettlebell, nível 1 (3 rodadas: 7, 6 e 5 s; mais difícil a cada rodada) | Jogo | "A rodada 3 é pra quem treina de verdade" | Reels NORMAL 19:00 (Metricool 457015590). Próximo jogo: 10/12, Desafio do Box nível 2 |
