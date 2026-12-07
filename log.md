@@ -6,8 +6,8 @@
 | 2026-12-07 | Destravando o pull-up (5 degraus) | Ensinar | 1 ano de box e ainda faz barra na caixa? | Agendado 12:00 (Metricool post 456730922) |
 | 2026-12-06 | Reels de teste (Trial Reel, só não seguidores): Destravando o pull-up, sem música | Ensinar | Pausa o vídeo em cada degrau | Agendado 19:15 como TRIAL_REEL (Metricool post 456898500). Música recusada: Instagram não está ligado a Página do Facebook |
 | 2026-12-06 | Jogo: Prova de CrossFit, nível iniciante (10 perguntas, legenda falada, trilha própria) | Jogo | Você acerta as 10? | Trial Reel agendado 20:30 (Metricool post 456969101) |
-| 2026-12-06 | Jogo: Jogo dos 7 erros, nível 1 (diferenças sutis, da mais fácil à mais difícil; legenda com CTA) | Jogo | "Duvido você achar a número 7" | Reels NORMAL 21:30 (Metricool 456990193) |
-| 2026-12-07 | Jogo: Encontre o kettlebell, nível 1 (3 rodadas: 7, 6 e 5 s; mais difícil a cada rodada) | Jogo | "A rodada 3 é pra quem treina de verdade" | Reels NORMAL 19:00 (Metricool 457015590). Próximo jogo: 10/12, Desafio do Box nível 2 |
+| 2026-12-07 | Jogo: Encontre o kettlebell, nível 1 (3 rodadas: 7, 6 e 5 s; mais difícil a cada rodada) | Jogo | "A rodada 3 é pra quem treina de verdade" | Reels NORMAL 19:00 (Metricool 457015590). |
+| 2026-12-10 | Jogo: Jogo dos 7 erros, nível 1 (diferenças sutis, da mais fácil à mais difícil; legenda com CTA) | Jogo | "Duvido você achar a número 7" | Reels NORMAL 10/12 19:00 (Metricool 457016821, tirado de 06/12 a pedido do Thiago: um jogo por dia). Próximo jogo: 13/12, Desafio do Box nível 2 |
 
 ## Aprendizados
 - 2026-12-06: últimos 30 dias. Reels rendem ~5x mais que carrossel (mediana 2,4 mil x 486). Mais salvos: conteúdo prático (suplementos 247 salvamentos, double under 79). Melhor horário: qua a sex, 10h e 18h. Temas fora de treino (relacionamento, inveja) viralizam mas trazem público fora do nicho.
