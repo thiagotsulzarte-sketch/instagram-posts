@@ -192,7 +192,7 @@ function buildDemo() {
   class_slots.push({ id: 's6', weekday: 6, time: '09:00', capacity: null });
   const checkins = [];
   const busy = ['07:00', '18:00', '19:10', '08:00', '20:20', '17:00', '09:00'];
-  for (let d = -20; d <= 1; d++) {
+  for (let d = -120; d <= 0; d++) {
     const ds = addDays(d), [y, mo, da] = ds.split('-').map(Number), wd = new Date(y, mo - 1, da).getDay();
     members.filter(m => m.user_id).forEach((m, i) => {
       if (rnd() < 0.45) return;
@@ -637,26 +637,63 @@ function countAt(date, time) {
   const c = S.ciCounts[date]; return c ? (c[time] || 0) : null;
 }
 
+/* frequência: cada check-in conta como um treino */
+const MESES_LONGOS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function monthKey(offset) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + offset); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; }
+function freqStats(memberId) {
+  const t = todayStr(), days = [...new Set(S.checkins.filter(c => c.member_id === memberId && c.date <= t).map(c => c.date))].sort();
+  const wd = weekdayOf(t), weekStart = addDays(-((wd + 6) % 7));
+  const last = days[days.length - 1];
+  return { days, total: days.length, week: days.filter(d => d >= weekStart).length,
+    month: days.filter(d => d.startsWith(monthKey(0))).length, prevMonth: days.filter(d => d.startsWith(monthKey(-1))).length, last };
+}
+function freqHTML(memberId, own) {
+  const f = freqStats(memberId), mk = monthKey(S.freqMonth || 0), [y, m] = mk.split('-').map(Number);
+  const set = new Set(f.days), first = new Date(y, m - 1, 1), lead = (first.getDay() + 6) % 7, nDays = new Date(y, m, 0).getDate(), t = todayStr();
+  const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: nDays }, (_, i) => {
+    const ds = `${mk}-${pad2(i + 1)}`; return `<i class="${set.has(ds) ? 'on' : ''}${ds === t ? ' today' : ''}">${i + 1}</i>`;
+  })).join('');
+  const inMonth = f.days.filter(d => d.startsWith(mk)).length;
+  const months = [-5, -4, -3, -2, -1, 0].map(o => { const k = monthKey(o); return { k, n: f.days.filter(d => d.startsWith(k)).length }; });
+  const max = Math.max(1, ...months.map(x => x.n));
+  return `<div class="stats">
+      <div class="stat"><div class="num">${f.week}</div><div class="small">Esta semana</div></div>
+      <div class="stat"><div class="num">${f.month}</div><div class="small">Este mês</div></div>
+      <div class="stat"><div class="num">${f.prevMonth}</div><div class="small">Mês passado</div></div>
+      <div class="stat"><div class="num">${f.total}</div><div class="small">No total</div></div></div>
+    <div class="cal-card"><div class="row"><button class="btn sm ghost" data-act="freq-month" data-d="-1" aria-label="Mês anterior">‹</button>
+      <div class="spacer" style="text-align:center"><b>${MESES_LONGOS[m - 1]} ${y}</b><div class="small">${inMonth} treino${inMonth === 1 ? '' : 's'}</div></div>
+      <button class="btn sm ghost" data-act="freq-month" data-d="1" aria-label="Próximo mês"${(S.freqMonth || 0) >= 0 ? ' disabled' : ''}>›</button></div>
+      <div class="cal"><b>S</b><b>T</b><b>Q</b><b>Q</b><b>S</b><b>S</b><b>D</b>${cells}</div></div>
+    <div class="group">Treinos por mês</div>
+    ${months.map(x => `<div class="mbar"><span>${MESES[+x.k.slice(5) - 1]}</span><div><i style="width:${x.n / max * 100}%"></i></div><b class="num">${x.n}</b></div>`).join('')}
+    ${f.last ? `<p class="small">Último treino: ${fmtDate(f.last)}${own ? '' : ''}</p>` : ''}`;
+}
+
 function checkinView() {
   const admin = coach(), t = todayStr();
-  if (!S.ciDate || S.ciDate < t) S.ciDate = t;
+  if (!admin || !S.ciDate || S.ciDate > t || S.ciDate < addDays(-6)) S.ciDate = t;
   const date = S.ciDate;
   if (!admin && !(date in S.ciCounts)) { S.ciCounts[date] = undefined; loadCounts(date); }
-  const [ty, tm] = t.split('-');
-  const monthCount = S.checkins.filter(c => c.member_id === S.me.id && c.date.startsWith(`${ty}-${tm}`) && c.date <= t).length;
-  let h = `<div class="row"><h1 class="h1">Check-in</h1><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="slots">Horários</button>' : ''}</div>
-    <p class="sub">${admin ? 'Veja quem confirmou em cada aula.' : `Confirme a aula que você vai fazer. Este mês você já treinou <b>${monthCount}</b> ${monthCount === 1 ? 'vez' : 'vezes'}.`}</p>
-    <div class="days">${Array.from({ length: 7 }, (_, i) => addDays(i)).map((d, i) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
-      <span>${i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
+  let h = `<div class="row"><h1 class="h1">Check-in</h1><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="slots">Horários</button>' : ''}</div>`;
+  if (admin) {
+    h += `<div class="seg">${[['aulas', 'Aulas'], ['freq', 'Frequência']].map(([v, l]) => `<button class="${(S.ciMode || 'aulas') === v ? 'on' : ''}" data-act="set" data-k="ciMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+    if (S.ciMode === 'freq') return h + freqRanking();
+    h += `<div class="days">${Array.from({ length: 7 }, (_, i) => addDays(-i)).map((d, i) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
+      <span>${i === 0 ? 'Hoje' : i === 1 ? 'Ontem' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
+  } else {
+    h += `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in abre só no dia da aula.</p>`;
+  }
   const slots = slotsFor(date);
   const dayMine = S.checkins.some(c => c.member_id === S.me.id && c.date === date);
-  if (!slots.length) return h + `<div class="empty">Sem aulas ${date === t ? 'hoje' : 'neste dia'}.</div>`;
-  h += `<div class="list">${slots.map(s => {
+  if (!slots.length) h += `<div class="empty">Sem aulas ${date === t ? 'hoje' : 'neste dia'}.</div>`;
+  else h += `<div class="list">${slots.map(s => {
     const mine = S.checkins.find(c => c.member_id === S.me.id && c.date === date && c.time === s.time);
-    const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = closed(date, s.time);
-    const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} confirmado${n === 1 ? '' : 's'}`;
+    const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = date !== t || closed(date, s.time);
+    const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} ${date === t ? 'confirmado' : 'aluno'}${n === 1 ? '' : 's'}`;
     let btn;
     if (mine) btn = isClosed ? pill('up', '✓ Você foi') : `<div class="ci-done">${pill('up', '✓ Confirmado')}<button class="link" data-act="ci-cancel" data-id="${esc(mine.id)}">Cancelar</button></div>`;
+    else if (date !== t) btn = '';
     else if (isClosed) btn = pill('eq', 'Encerrada');
     else if (dayMine) btn = '';
     else if (full) btn = pill('down', 'Lotada');
@@ -664,9 +701,26 @@ function checkinView() {
     const names = admin ? S.checkins.filter(c => c.date === date && c.time === s.time).map(c => memById(c.member_id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')) : [];
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
       <div class="card-main"><div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
-      ${admin ? `<div class="names">${names.length ? names.map(esc).join(' · ') : '<span class="small">Ninguém confirmou ainda.</span>'}</div>` : ''}</div>`;
+      ${admin ? `<div class="names">${names.length ? names.map(esc).join(' · ') : '<span class="small">Ninguém fez check-in.</span>'}</div>` : ''}</div>`;
   }).join('')}</div>`;
+  if (!admin) h += `<h2 class="h2">Sua frequência</h2>${freqHTML(S.me.id, true)}`;
   return h;
+}
+
+function freqRanking() {
+  const mk = monthKey(0), t = todayStr();
+  const rows = S.members.filter(m => m.active).map(m => {
+    const f = freqStats(m.id); return { m, n: f.month, week: f.week, last: f.last };
+  }).sort((a, b) => b.n - a.n || a.m.name.localeCompare(b.m.name, 'pt-BR'));
+  const max = Math.max(1, ...rows.map(r => r.n));
+  const away = rows.filter(r => !r.last || r.last < addDays(-7));
+  return `<p class="sub">Treinos de cada aluno em ${MESES_LONGOS[+mk.slice(5) - 1]} (cada check-in conta como um treino). Toque no nome para ver o calendário.</p>
+    ${rows.map(r => `<button class="mbar wide" data-act="freq-member" data-id="${esc(r.m.id)}"><span>${esc(r.m.name)}</span><div><i style="width:${r.n / max * 100}%"></i></div><b class="num">${r.n}</b></button>`).join('')}
+    ${away.length ? `<div class="group">Sem treinar há mais de 7 dias</div><div class="invite">${away.map(r => `${esc(r.m.name)} <span class="small">(${r.last ? 'último ' + fmtShort(r.last) : 'nunca fez check-in'})</span>`).join('<br>')}</div>` : ''}`;
+}
+function sheetFreq(m) {
+  S.freqMonth = 0;
+  openSheet(`${sheetHead(esc(m.name), 'Frequência (cada check-in conta como um treino)')}<div id="freqbox">${freqHTML(m.id, false)}</div>`, { member: m, freq: true });
 }
 
 function sheetSlots() {
@@ -717,7 +771,7 @@ function contaView() {
 
 /* ================= formulários (folhas) ================= */
 function openSheet(html, ctx) { S.ctx = ctx || null; $('#sheet-card').innerHTML = html; $('#sheet').hidden = false; }
-function closeSheet() { $('#sheet').hidden = true; $('#sheet-card').innerHTML = ''; S.ctx = null; }
+function closeSheet() { const wasFreq = S.ctx?.freq; $('#sheet').hidden = true; $('#sheet-card').innerHTML = ''; S.ctx = null; if (wasFreq) S.freqMonth = 0; }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); }
 const sheetHead = (t, sub) => `<h2 class="h2">${t}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}`;
 
@@ -890,6 +944,7 @@ function sheetMember(m) {
     </form>
     <div class="list" style="margin-top:12px">
       <button class="btn ghost wide" data-act="member-evo">Ver evolução</button>
+      <button class="btn ghost wide" data-act="member-freq">Ver frequência</button>
       ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? 'Tirar de administrador' : 'Tornar administrador(a)'}</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>
       <button class="btn danger wide" data-act="toggle-member">${m.active ? 'Desativar aluno' : 'Reativar aluno'}</button>` : ''}
@@ -919,6 +974,12 @@ const ACT = {
     S.view = null; if (!coach() && S.tab === 'alunos') S.tab = 'prs'; render(); scrollTo(0, 0);
   },
   'ci-day': el => { S.ciDate = el.dataset.d; render(); },
+  'freq-month': el => {
+    S.freqMonth = Math.min(0, (S.freqMonth || 0) + Number(el.dataset.d));
+    if (S.ctx?.freq) $('#freqbox').innerHTML = freqHTML(S.ctx.member.id, false); else render();
+  },
+  'freq-member': el => sheetFreq(memById(el.dataset.id)),
+  'member-freq': () => sheetFreq(S.ctx.member),
   'ci-do': el => guard(async () => {
     el.disabled = true;
     await DB.rpc('do_checkin', { p_date: S.ciDate, p_time: el.dataset.time });

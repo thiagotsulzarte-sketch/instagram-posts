@@ -118,6 +118,18 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .ci-done{display:grid;justify-items:end}
 .ci-done .link{padding:4px 0;font-size:13px}
 .x{border:0;background:none;color:var(--down);font-size:18px;line-height:1;padding:0 0 0 6px;cursor:pointer}
+.cal-card{background:var(--surface);border-radius:16px;padding:12px;margin-bottom:6px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px;text-align:center}
+.cal b{font-size:11px;color:var(--muted);font-weight:700}
+.cal i{font-style:normal;font-size:13px;font-weight:600;aspect-ratio:1;display:grid;place-items:center;border-radius:9px;color:var(--muted)}
+.cal i.on{background:var(--up);color:#04140b;font-weight:800}
+.cal i.today{outline:2px solid var(--ink)}
+.mbar{display:grid;grid-template-columns:3.2em minmax(0,1fr) 2.2em;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.mbar.wide{grid-template-columns:minmax(0,9em) minmax(0,1fr) 2.2em;width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer;padding:8px 0;border-bottom:1px solid var(--line)}
+.mbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbar div{height:12px;background:var(--surface2);border-radius:6px;overflow:hidden}
+.mbar i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.mbar b{font-size:20px;text-align:right}
 .flabel{font-size:14px;font-weight:600;margin-bottom:8px}
 .kind{color:var(--accent-text);font-weight:700}
 .mode{display:flex;background:var(--surface);border-radius:10px;padding:3px;gap:2px}

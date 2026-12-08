@@ -296,7 +296,7 @@ language plpgsql security definer set search_path = public as $$
 declare v_member uuid := my_member_id(); v_now timestamp := now() at time zone 'America/Sao_Paulo'; v_cap int;
 begin
   if v_member is null then raise exception 'Faça login primeiro'; end if;
-  if p_date < v_now::date or p_date > v_now::date + 7 then raise exception 'Check-in só para hoje e os próximos 7 dias'; end if;
+  if p_date <> v_now::date then raise exception 'O check-in só pode ser feito no dia da aula'; end if;
   if p_date + p_time::time < v_now - interval '10 minutes' then raise exception 'Essa aula já começou'; end if;
   select capacity into v_cap from class_slots where weekday = extract(dow from p_date)::int and time = p_time;
   if not found then raise exception 'Não há aula nesse horário'; end if;
