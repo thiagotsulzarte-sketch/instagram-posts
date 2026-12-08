@@ -4,6 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
+const APP_VERSION = 16;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -911,7 +912,8 @@ function contaView() {
     <div class="group">Instalar no celular</div>
     <div class="invite"><b>iPhone:</b> abra no Safari, toque em Compartilhar <span aria-hidden="true">⎋</span> e depois em <b>Adicionar à Tela de Início</b>.<br><br>
     <b>Android:</b> no Chrome, toque nos três pontinhos e em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</div>
-    <button class="btn danger wide" data-act="logout">Sair</button>`;
+    <button class="btn danger wide" data-act="logout">Sair</button>
+    <p class="small" style="text-align:center;margin-top:16px">Versão ${APP_VERSION}</p>`;
 }
 
 /* ================= formulários (folhas) ================= */
