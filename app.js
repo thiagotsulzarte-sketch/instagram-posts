@@ -129,7 +129,13 @@ function supaBackend() {
     async insert(t, row) { return chk(await sb.from(t).insert(row).select().single()); },
     async update(t, id, patch) { return chk(await sb.from(t).update(patch).eq('id', id).select().single()); },
     async remove(t, id) { chk(await sb.from(t).delete().eq('id', id)); },
-    async upsert(t, row, on) { return chk(await sb.from(t).upsert(row, { onConflict: on }).select().single()); }
+    async upsert(t, row, on) { return chk(await sb.from(t).upsert(row, { onConflict: on }).select().single()); },
+    async upload(path, blob) {
+      const st = sb.storage.from('wod-photos');
+      chk(await st.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+      return st.getPublicUrl(path).data.publicUrl;
+    },
+    async removeFile(url) { const i = url.indexOf('/wod-photos/'); if (i > 0) await sb.storage.from('wod-photos').remove([decodeURIComponent(url.slice(i + 12))]); }
   };
 }
 
@@ -203,7 +209,25 @@ function buildDemo() {
       checkins.push({ id: 'c' + checkins.length, member_id: m.id, date: ds, time });
     });
   }
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins };
+  // aniversários, vencimentos e pagamentos de exemplo
+  const md = n => addDays(n).slice(5);
+  [[null, null], ['1994-' + md(0), 10], ['1990-03-12', 5], ['1997-' + md(3), 5], ['1988-07-21', 10], ['1995-' + md(12), 15], ['1992-01-30', 5], ['1999-09-02', 10], [null, 20]]
+    .forEach(([b, d], i) => Object.assign(members[i], { birth_date: b, due_day: d, fee: d ? 180 : null }));
+  const payments = [], cur = addDays(0).slice(0, 7);
+  const mAdd = (mk, n) => { const [y, m] = mk.split('-').map(Number), x = new Date(y, m - 1 + n, 1); return `${x.getFullYear()}-${pad2(x.getMonth() + 1)}`; };
+  const pay = (mid, off, delay, paidMk) => { const mk = mAdd(cur, off), d = members.find(m => m.id === mid).due_day, pm = paidMk || mk;
+    const dt = new Date(+pm.slice(0, 4), +pm.slice(5) - 1, d + delay); payments.push({ id: 'p' + payments.length, member_id: mid, month: mk + '-01', paid_at: dstr(dt) > addDays(0) ? addDays(0) : dstr(dt), amount: 180, created_at: dstr(dt) }); };
+  for (let o = -5; o <= 0; o++) {
+    pay('m1', o, -2);
+    if (o < -2) pay('m2', o, 0);
+    pay('m3', o === 0 ? -1 : o, [4, 7, 3, 9, 6][o + 5] ?? 0); if (o === 0) payments.pop();
+    if (o < -1) pay('m4', o, o === -3 ? 5 : 0);
+    pay('m5', o, o === -2 ? 3 : -1);
+    if (o < 0) pay('m6', o, -3);
+    pay('m7', o, o % 2 ? 2 : 0);
+  }
+  [0, 1, 2].forEach(o => pay('m2', o, -5, cur));
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, payments };
 }
 
 function demoBackend() {
@@ -215,6 +239,7 @@ function demoBackend() {
     if (me.is_admin) return D[t];
     if (t === 'members') return D.members.filter(m => m.id === meId);
     if (t === 'pr_results' || t === 'wod_results' || t === 'checkins') return D[t].filter(r => r.member_id === meId);
+    if (t === 'payments') return [];
     return D[t];
   };
   const defaults = { members: () => ({ is_admin: false, active: true, user_id: null, invite_code: newCode() }), wod_results: () => ({ rx: true, finished: true }) };
@@ -234,6 +259,8 @@ function demoBackend() {
       if (t === 'wods') D.wod_results = D.wod_results.filter(r => r.wod_id !== id);
       if (t === 'members') { D.pr_results = D.pr_results.filter(r => r.member_id !== id); D.wod_results = D.wod_results.filter(r => r.member_id !== id); }
     },
+    async upload(path, blob) { return URL.createObjectURL(blob); },
+    async removeFile() {},
     async upsert(t, row, on) {
       const ks = on.split(','), ex = D[t].find(x => ks.every(k => x[k] === row[k]));
       if (ex) { Object.assign(ex, row); return { ...ex }; }
@@ -259,9 +286,9 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], payments: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins'];
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'payments'];
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -332,7 +359,7 @@ const IC = {
 
 /* ================= telas principais ================= */
 function render() {
-  const nAway = awayList().length;
+  const nAway = awayList().length, nOwed = owedList().length;
   const tabs = [['wod', 'Treino'], ['checkin', 'Check-in'], ['prs', 'PRs'], ['evo', 'Evolução']].concat(coach() ? [['alunos', 'Alunos']] : []).concat([['conta', 'Conta']]);
   const right = S.me.is_admin
     ? `<div class="mode" role="group" aria-label="Visão"><button class="${coach() ? 'on' : ''}" data-act="mode" data-v="coach">Coach</button><button class="${coach() ? '' : 'on'}" data-act="mode" data-v="aluno">Eu</button></div>`
@@ -342,7 +369,7 @@ function render() {
   $('#app').innerHTML = `${DEMO ? '<div class="demo">Modo demonstração · dados de exemplo</div>' : ''}
   <header class="top"><div class="top-in">${nav}<button class="brand" data-act="home" aria-label="Início"><img src="icons/logo.jpg" alt=""><span><b>MY</b>CROSS<small>PRs</small></span></button>${right}</div></header>
   <main class="main">${view()}</main>
-  <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}${k === 'checkin' && nAway ? `<span class="badge">${nAway}</span>` : ''}</button>`).join('')}</div></nav>`;
+  <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}${k === 'checkin' && nAway ? `<span class="badge">${nAway}</span>` : ''}${k === 'alunos' && nOwed ? `<span class="badge">${nOwed}</span>` : ''}</button>`).join('')}</div></nav>`;
   mountChart();
 }
 
@@ -580,7 +607,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? alertCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? bdayCard() + moneyCard() + alertCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   const today = S.wods.filter(w => w.date === t);
   if (today.length) {
     h += today.map(w => {
@@ -588,7 +615,7 @@ function wodsView() {
       return `<div class="wod-today"><div class="small">Treino de hoje · ${fmtDate(w.date)}</div>
         <h2 class="h2" style="margin:6px 0 4px">${esc(w.title)}</h2>
         <div class="small">${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · time cap ' + esc(w.cap_minutes) + ' min' : ''}</div>
-        ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}
+        ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
         ${admin ? `<div class="row"><button class="btn sm" data-act="open-wod" data-id="${esc(w.id)}">Ver scores (${rs.length})</button><button class="btn sm ghost" data-act="edit-wod" data-id="${esc(w.id)}">Editar</button></div>`
           : mine ? `<div class="row"><span>Seu score:</span>${pill('up', wodScore(w, mine).v + ' ' + wodScore(w, mine).u)}${pill(mine.rx ? 'blue' : 'eq', mine.rx ? 'RX' : 'Scaled')}<span class="spacer"></span><button class="btn sm ghost" data-act="open-wod" data-id="${esc(w.id)}">Editar</button></div>`
           : `<button class="btn wide" data-act="open-wod" data-id="${esc(w.id)}">Lançar meu score</button>`}
@@ -610,7 +637,7 @@ function wodsView() {
     if (admin) right = `<div class="num">${rs.length}</div><div class="small">score${rs.length === 1 ? '' : 's'}</div>`;
     else { const r = rs.find(x => x.member_id === S.me.id); right = r ? wodScoreHTML(w, r) : (w.date <= t ? pill('blue', 'Lançar') : ''); }
     return `<button class="card" data-act="open-wod" data-id="${esc(w.id)}">${dayBadge(w.date, w.date > t)}
-      <div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</div></div>
+      <div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${w.photo_url ? '📷 ' : ''}${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</div></div>
       <div class="card-v">${right}</div></button>`;
   };
   const next = S.wods.filter(w => w.date > t).sort((a, b) => a.date.localeCompare(b.date));
@@ -785,7 +812,7 @@ function wodView(id) {
   const w = wodById(id); if (!w) { S.view = null; return wodsView(); }
   const rs = S.wod_results.filter(r => r.wod_id === id && sexOk(r.member_id)).sort(wodSort(w));
   return `${back()}<h1 class="h1">${esc(w.title)}</h1><p class="sub">${fmtDate(w.date)} · ${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</p>
-    ${w.description ? `<div class="invite" style="white-space:pre-wrap">${esc(w.description)}</div>` : ''}
+    ${w.description ? `<div class="invite" style="white-space:pre-wrap">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
     <div class="row" style="margin-bottom:16px"><button class="btn sm" data-act="admin-wod-result" data-id="${esc(id)}">+ Lançar para aluno</button>
     <button class="btn sm ghost" data-act="edit-wod" data-id="${esc(id)}">Editar</button></div>${sexChips()}
     ${rs.length ? rs.map((r, i) => { const sc = wodScore(w, r); return `<div class="rank"><div class="pos">${i + 1}</div>
@@ -794,14 +821,224 @@ function wodView(id) {
       <div class="num">${esc(sc.v)} <span class="small">${esc(sc.u)}</span></div></div>`; }).join('') : '<div class="empty">Ninguém lançou score ainda.</div>'}`;
 }
 
+/* ---- Mensalidades e aniversários (só administradores) ---- */
+const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const mkOf = ds => String(ds || '').slice(0, 7);
+const mkAdd = (mk, n) => { const [y, m] = mk.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
+const mkLabel = (mk, long) => long ? `${MESES_LONGOS[+mk.slice(5) - 1]} de ${mk.slice(0, 4)}` : `${MESES[+mk.slice(5) - 1]}/${mk.slice(2, 4)}`;
+const dDiff = (a, b) => { const p = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); };
+const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
+function parseMoney(v) {
+  let s = String(v ?? '').replace(/[^\d,.-]/g, ''); if (!s) return null;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s); return isFinite(n) && n >= 0 ? n : null;
+}
+function dueDate(m, mk) { const [y, mo] = mk.split('-').map(Number), last = new Date(y, mo, 0).getDate(); return `${mk}-${pad2(Math.min(m.due_day, last))}`; }
+const payOf = (mid, mk) => S.payments.find(p => p.member_id === mid && mkOf(p.month) === mk);
+/** Mês a partir do qual o app cobra o aluno: o do primeiro pagamento registrado (ou o mês atual), nunca antes do cadastro. */
+function payStart(m) {
+  const cur = monthKey(0), first = S.payments.filter(p => p.member_id === m.id).map(p => mkOf(p.month)).sort()[0];
+  let s = first && first < cur ? first : cur; const c = mkOf(m.created_at);
+  return c > s ? c : s;
+}
+const billable = mk => S.members.filter(m => m.active && m.due_day && (payOf(m.id, mk) || payStart(m) <= mk));
+function payStatus(m, mk) {
+  const due = dueDate(m, mk), p = payOf(m.id, mk), t = todayStr();
+  if (p) return { st: 'pago', p, due, late: Math.max(0, dDiff(due, p.paid_at)) };
+  if (t > due) return { st: 'atrasado', due, days: dDiff(due, t) };
+  return { st: 'aberto', due, days: dDiff(t, due) };
+}
+function paidUntil(m, mk) { let k = mk; while (payOf(m.id, mkAdd(k, 1))) k = mkAdd(k, 1); return k === mk ? null : k; }
+/** Meses vencidos e não pagos (últimos 12 meses). */
+function debts(m) {
+  const cur = monthKey(0), out = []; let k = mkAdd(cur, -11); const s = payStart(m);
+  for (; k <= cur; k = mkAdd(k, 1)) if (k >= s && payStatus(m, k).st === 'atrasado') out.push(k);
+  return out;
+}
+function owedList() {
+  if (!coach()) return [];
+  return S.members.filter(m => m.active && m.due_day).map(m => ({ m, months: debts(m) })).filter(x => x.months.length)
+    .sort((a, b) => b.months.length - a.months.length || dDiff(dueDate(b.m, b.months[0]), dueDate(a.m, a.months[0])));
+}
+function payStats(m) {
+  const cur = monthKey(0), s = payStart(m); let onTime = 0, lateN = 0, unpaid = 0, sum = 0;
+  for (let k = mkAdd(cur, -11); k <= cur; k = mkAdd(k, 1)) {
+    if (k < s) continue;
+    const x = payStatus(m, k);
+    if (x.st === 'pago') { if (x.late > 0) { lateN++; sum += x.late; } else onTime++; }
+    else if (x.st === 'atrasado') unpaid++;
+  }
+  return { onTime, lateN, unpaid, avg: lateN ? Math.round(sum / lateN) : 0, months: onTime + lateN + unpaid };
+}
+function chargeMsg(m, months) {
+  const fn = firstName(m.name);
+  if (months.length === 1) return `Oi, ${fn}! Tudo bem? Passando para lembrar da mensalidade de ${MESES_LONGOS[+months[0].slice(5) - 1]} do ${GYM}, que venceu dia ${+dueDate(m, months[0]).slice(8)}. Se já pagou, me avisa que eu dou baixa aqui. Obrigado! 💪`;
+  return `Oi, ${fn}! Tudo bem? Passando para lembrar das mensalidades do ${GYM} de ${months.map(k => MESES_LONGOS[+k.slice(5) - 1]).join(', ').replace(/, ([^,]*)$/, ' e $1')}, que estão em aberto. Se já pagou, me avisa que eu dou baixa aqui. Obrigado! 💪`;
+}
+const remindMsg = (m, x) => `Oi, ${firstName(m.name)}! Tudo bem? Passando para lembrar que a mensalidade do ${GYM} vence ${x.days === 0 ? 'hoje' : 'dia ' + +x.due.slice(8)}. Obrigado! 💪`;
+const waBtn = (m, text, label) => { const l = waLink(m, text); return l ? `<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener">${label}</a>` : ''; };
+
+function moneyCard() {
+  const n = owedList().length; if (!n) return '';
+  return `<button class="alert" data-act="go-pay"><span class="dot"></span><span><b>${plural(n, 'aluno')} com mensalidade atrasada</b><br><span class="small">Toque para ver e cobrar no WhatsApp</span></span><span class="spacer"></span>›</button>`;
+}
+
+function payRow(x, mk) {
+  const { m } = x, fee = m.fee ? ' · ' + brl(m.fee) : '';
+  let sub, btns;
+  if (x.st === 'pago') {
+    const until = paidUntil(m, mk);
+    sub = `Pago em ${fmtShort(x.p.paid_at)}${x.p.amount ? ' · ' + brl(x.p.amount) : ''}${x.late ? ` · ${plural(x.late, 'dia')} de atraso` : ''}`;
+    btns = `${until ? pill('blue', 'Pago até ' + mkLabel(until)) : ''}${pill('up', '✓ Pago')}`;
+  } else if (x.st === 'atrasado') {
+    sub = `Venceu ${fmtShort(x.due)} · ${plural(x.days, 'dia')} de atraso${fee}`;
+    btns = `${waBtn(m, chargeMsg(m, mk === monthKey(0) ? debts(m) : [mk]), 'Cobrar')}<button class="btn sm" data-act="pay" data-id="${esc(m.id)}" data-mk="${mk}">Pagou</button>`;
+  } else {
+    sub = `${x.days === 0 ? 'Vence hoje' : `Vence ${fmtShort(x.due)} · em ${plural(x.days, 'dia')}`}${fee}`;
+    btns = `${x.days <= 3 ? waBtn(m, remindMsg(m, x), 'Lembrar') : ''}<button class="btn sm" data-act="pay" data-id="${esc(m.id)}" data-mk="${mk}">Pagou</button>`;
+  }
+  return `<div class="away"><button class="card-main lnk" data-act="pay-member" data-id="${esc(m.id)}"><div class="card-t">${x.st === 'atrasado' ? '<span class="dot"></span>' : ''}${esc(m.name)}</div>
+    <div class="card-s">${sub}</div></button><div class="row" style="gap:6px;justify-content:flex-end">${btns}</div></div>`;
+}
+
+function payView() {
+  const cur = monthKey(0), mode = S.payMode || 'mes';
+  let h = `<div class="seg">${[['mes', 'Mês a mês'], ['hist', 'Quem paga em dia']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="payMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+  if (mode === 'hist') return h + payHistory();
+  const mk = mkAdd(cur, S.payOff || 0);
+  const ms = billable(mk).map(m => ({ m, ...payStatus(m, mk) }));
+  const paid = ms.filter(x => x.st === 'pago').sort((a, b) => a.m.name.localeCompare(b.m.name, 'pt-BR'));
+  const late = ms.filter(x => x.st === 'atrasado').sort((a, b) => b.days - a.days);
+  const open = ms.filter(x => x.st === 'aberto').sort((a, b) => a.days - b.days || a.m.name.localeCompare(b.m.name, 'pt-BR'));
+  const got = paid.reduce((s, x) => s + Number(x.p.amount || 0), 0), toGet = late.concat(open).reduce((s, x) => s + Number(x.m.fee || 0), 0);
+  h += `<div class="cal-card" style="margin-bottom:14px"><div class="row"><button class="btn sm ghost" data-act="pay-month" data-d="-1" aria-label="Mês anterior">‹</button>
+    <div class="spacer" style="text-align:center"><b>${mkLabel(mk, true)}</b><div class="small">${mk === cur ? 'Mês atual' : mk < cur ? 'Mês passado' : 'Mês que vem'}</div></div>
+    <button class="btn sm ghost" data-act="pay-month" data-d="1" aria-label="Próximo mês"${(S.payOff || 0) >= 6 ? ' disabled' : ''}>›</button></div></div>
+    <div class="stats">
+      <div class="stat"><div class="num">${paid.length}<span class="small">/${ms.length}</span></div><div class="small">Pagaram</div></div>
+      <div class="stat"><div class="num" style="color:${late.length ? 'var(--accent-text)' : 'inherit'}">${late.length}</div><div class="small">Atrasados</div></div>
+      <div class="stat"><div class="num" style="font-size:22px">${brl(got)}</div><div class="small">Recebido</div></div>
+      <div class="stat"><div class="num" style="font-size:22px">${brl(toGet)}</div><div class="small">A receber</div></div></div>`;
+  if (!ms.length) h += `<div class="empty">Nenhum aluno com vencimento cadastrado. Abra o aluno em “Alunos” e escolha o dia do vencimento.</div>`;
+  if (late.length) h += `<div class="group">Atrasados · cobrar</div><div class="list">${late.map(x => payRow(x, mk)).join('')}</div>`;
+  if (open.length) h += `<div class="group">A vencer</div><div class="list">${open.map(x => payRow(x, mk)).join('')}</div>`;
+  if (paid.length) h += `<div class="group">Pagos</div><div class="list">${paid.map(x => payRow(x, mk)).join('')}</div>`;
+  const noDue = S.members.filter(m => m.active && !m.due_day && !m.is_admin);
+  if (noDue.length) h += `<div class="group">Sem vencimento cadastrado</div><div class="chips">${noDue.map(m => `<button class="chip" data-act="open-member" data-id="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>`;
+  return h;
+}
+
+function payHistory() {
+  const all = S.members.filter(m => m.active && m.due_day).map(m => ({ m, ...payStats(m), owed: debts(m) }));
+  const owed = all.filter(x => x.owed.length).sort((a, b) => b.owed.length - a.owed.length);
+  const late = all.filter(x => x.lateN > 0).sort((a, b) => b.lateN - a.lateN || b.avg - a.avg);
+  const good = all.filter(x => x.months > 0 && !x.lateN && !x.unpaid).sort((a, b) => b.months - a.months || a.m.name.localeCompare(b.m.name, 'pt-BR'));
+  const total = owed.reduce((s, x) => s + x.owed.length * Number(x.m.fee || 0), 0);
+  const row = (x, sub, right) => `<div class="away"><button class="card-main lnk" data-act="pay-member" data-id="${esc(x.m.id)}"><div class="card-t">${esc(x.m.name)}</div><div class="card-s">${sub}</div></button><div class="row" style="gap:6px;justify-content:flex-end">${right}</div></div>`;
+  let h = `<div class="stats">
+    <div class="stat"><div class="num">${good.length}</div><div class="small">Pagam em dia</div></div>
+    <div class="stat"><div class="num">${late.length}</div><div class="small">Já atrasaram</div></div>
+    <div class="stat"><div class="num" style="color:${owed.length ? 'var(--accent-text)' : 'inherit'}">${owed.length}</div><div class="small">Devendo agora</div></div>
+    <div class="stat"><div class="num" style="font-size:22px">${brl(total)}</div><div class="small">Em aberto</div></div></div>`;
+  h += `<div class="group">Precisa cobrar</div>${owed.length ? `<div class="list">${owed.map(x => row(x,
+    `${x.owed.map(k => mkLabel(k)).join(', ')} em aberto${x.m.fee ? ' · ' + brl(x.owed.length * x.m.fee) : ''}`,
+    waBtn(x.m, chargeMsg(x.m, x.owed), 'Cobrar'))).join('')}</div>` : '<div class="empty">Ninguém devendo. 🙌</div>'}`;
+  h += `<div class="group">Quem mais atrasa</div>${late.length ? `<div class="list">${late.map(x => row(x,
+    `Atrasou ${x.lateN} de ${plural(x.months, 'mês', 'meses')} · em média ${plural(x.avg, 'dia')} depois do vencimento`,
+    pill(x.lateN >= 3 || x.lateN / x.months >= 0.5 ? 'down' : 'gold', x.lateN >= 3 || x.lateN / x.months >= 0.5 ? 'Costuma atrasar' : 'Às vezes atrasa'))).join('')}</div>` : '<div class="empty">Ninguém pagou atrasado. 🙌</div>'}`;
+  h += `<div class="group">Pagam certinho</div>${good.length ? `<div class="list">${good.map(x => row(x, `${x.onTime} de ${plural(x.months, 'mês', 'meses')} em dia`, pill('up', '⭐ Em dia'))).join('')}</div>` : '<div class="empty">Ainda sem histórico.</div>'}`;
+  return h + `<p class="small">Conta os últimos 12 meses, a partir do primeiro pagamento que você registrou de cada aluno. Pago depois do dia do vencimento conta como atraso.</p>`;
+}
+
+function payMonthsFrom(m, mk, n) { const out = []; for (let k = mk; out.length < n; k = mkAdd(k, 1)) if (!payOf(m.id, k)) out.push(k); return out; }
+const payPreview = (m, mk, n) => `Vai marcar como pago: <b>${payMonthsFrom(m, mk, n).map(k => mkLabel(k)).join(', ')}</b>`;
+function sheetPay(m, mk) {
+  openSheet(`${sheetHead('Dar baixa', `${esc(m.name)} · vence todo dia ${esc(m.due_day)}`)}
+    <form data-form="pay">
+      <div class="flabel">Pagou quantos meses?</div>
+      <div class="chips">${[1, 2, 3, 6, 12].map(n => radio('n', n, n === 1, n === 1 ? '1 mês' : n + ' meses')).join('')}</div>
+      <p class="small" id="paymonths">${payPreview(m, mk, 1)}</p>
+      <div class="two"><label class="f">Data do pagamento<input type="date" name="paid_at" value="${todayStr()}" required></label>
+      <label class="f">Valor por mês (R$)<input name="amount" inputmode="decimal" value="${esc(numStr(m.fee))}" placeholder="Opcional"></label></div>
+      <button class="btn wide">Confirmar pagamento</button>
+    </form>`, { member: m, mk, pay: true });
+}
+function sheetPayments(m) {
+  const cur = monthKey(0), st = payStats(m), owed = debts(m);
+  let rows = '';
+  if (m.due_day) for (let k = mkAdd(cur, 3); k >= mkAdd(cur, -8); k = mkAdd(k, -1)) {
+    const x = payOf(m.id, k) || payStart(m) <= k ? payStatus(m, k) : null;
+    if (!x) continue;
+    const right = x.st === 'pago'
+      ? `${pill('up', '✓ Pago ' + fmtShort(x.p.paid_at).slice(0, 5))}<button class="link" data-act="pay-undo" data-id="${esc(x.p.id)}">Desfazer</button>`
+      : `${x.st === 'atrasado' ? pill('down', 'Atrasado') : k > cur ? '' : pill('eq', 'Em aberto')}<button class="btn sm${x.st === 'atrasado' ? '' : ' ghost'}" data-act="pay" data-id="${esc(m.id)}" data-mk="${k}">Pagou</button>`;
+    rows += `<div class="slot-row pm"><div class="card-main"><div class="card-t">${mkLabel(k, true)}</div><div class="card-s">vence ${fmtShort(x.due)}${x.st === 'pago' && x.late ? ` · pagou ${plural(x.late, 'dia')} depois` : ''}</div></div><div class="row" style="gap:8px">${right}</div></div>`;
+  }
+  openSheet(`${sheetHead(esc(m.name), m.due_day ? `Vence todo dia ${esc(m.due_day)}${m.fee ? ' · ' + brl(m.fee) : ''}` : 'Sem dia de vencimento cadastrado')}
+    ${owed.length ? waBtn(m, chargeMsg(m, owed), 'Cobrar no WhatsApp').replace('btn sm wa', 'btn wa wide') : ''}
+    ${m.due_day ? `<div class="stats" style="margin-top:12px"><div class="stat"><div class="num">${st.onTime}</div><div class="small">Em dia</div></div>
+      <div class="stat"><div class="num">${st.lateN}</div><div class="small">Com atraso</div></div>
+      <div class="stat"><div class="num">${st.unpaid}</div><div class="small">Em aberto</div></div></div>
+      <div class="list">${rows}</div>` : '<div class="empty">Escolha o dia do vencimento no cadastro do aluno.</div>'}
+    <button class="btn ghost wide" style="margin-top:12px" data-act="open-member" data-id="${esc(m.id)}">Editar cadastro e vencimento</button>`, { member: m, payments: true });
+}
+
+/* aniversários */
+const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+function nextBday(m) {
+  if (!m.birth_date) return null;
+  const t = todayStr(), md = m.birth_date.slice(5, 10), at = y => `${y}-${md === '02-29' && !isLeap(y) ? '02-28' : md}`;
+  let y = +t.slice(0, 4), ds = at(y); if (ds < t) ds = at(++y);
+  return { date: ds, days: dDiff(t, ds), age: y - +m.birth_date.slice(0, 4) };
+}
+const bdayList = () => S.members.filter(m => m.active && m.birth_date).map(m => ({ m, ...nextBday(m) })).sort((a, b) => a.days - b.days || a.m.name.localeCompare(b.m.name, 'pt-BR'));
+const bdayMsg = m => `Parabéns, ${firstName(m.name)}! 🎉🎂 Toda a família ${GYM} te deseja um feliz aniversário, muita saúde e muitos PRs! 💪`;
+function bdayCard() {
+  return bdayList().filter(x => x.days === 0).map(x => `<div class="alert bday"><span class="cake">🎂</span><span><b>Hoje é aniversário de ${esc(x.m.name)}</b><br><span class="small">${plural(x.age, 'ano')}</span></span><span class="spacer"></span>${waBtn(x.m, bdayMsg(x.m), 'Parabéns')}</div>`).join('');
+}
+function bdayView() {
+  const list = bdayList(), missing = S.members.filter(m => m.active && !m.birth_date && !m.is_admin).length;
+  const soon = list.filter(x => x.days <= 30), later = list.filter(x => x.days > 30);
+  const row = x => `<div class="away"><button class="card-main lnk" data-act="open-member" data-id="${esc(x.m.id)}"><div class="card-t">${x.days === 0 ? '🎂 ' : ''}${esc(x.m.name)}</div>
+    <div class="card-s">${x.date.slice(8)}/${x.date.slice(5, 7)} · faz ${plural(x.age, 'ano')} · ${x.days === 0 ? '<b>hoje!</b>' : x.days === 1 ? 'amanhã' : `em ${x.days} dias`}</div></button>
+    <div class="row" style="gap:6px;justify-content:flex-end">${x.days === 0 ? waBtn(x.m, bdayMsg(x.m), 'Parabéns') : ''}</div></div>`;
+  let h = '';
+  h += `<div class="group">Próximos 30 dias</div>${soon.length ? `<div class="list">${soon.map(row).join('')}</div>` : '<div class="empty">Ninguém faz aniversário nos próximos 30 dias.</div>'}`;
+  if (later.length) h += `<div class="group">Depois</div><div class="list">${later.map(row).join('')}</div>`;
+  if (missing) h += `<p class="small">${plural(missing, 'aluno')} sem data de nascimento. Abra o aluno em “Alunos” para cadastrar.</p>`;
+  return h;
+}
+
+/* foto do treino: reduz no celular antes de enviar (mais rápido e ocupa menos espaço) */
+function shrinkImage(file, max = 1600) {
+  return new Promise((ok, fail) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      c.toBlob(b => b ? ok(b) : fail(new Error('Não consegui ler a foto')), 'image/jpeg', 0.82);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(new Error('Não consegui abrir essa foto. Tente outra.')); };
+    img.src = url;
+  });
+}
+const wodPhoto = w => w.photo_url ? `<a class="wod-img" href="${esc(w.photo_url)}" target="_blank" rel="noopener"><img src="${esc(w.photo_url)}" alt="Foto do treino" loading="lazy"></a>` : '';
+
 /* ---- Alunos ---- */
 function alunosView() {
   const away = new Set(awayList().map(x => x.m.id));
   const st = m => !m.active ? pill('eq', 'Inativo') : m.user_id ? pill('up', 'Ativo') : pill('gold', 'Convite pendente');
-  return `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
-    <p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
+  const owed = new Set(owedList().map(x => x.m.id)), mode = S.alMode || 'lista';
+  const nb = bdayList().filter(x => x.days <= 7).length;
+  let h = `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
+    <div class="seg seg3">${[['lista', 'Alunos'], ['mensal', `Mensalidades${owed.size ? '<span class="sdot"></span>' : ''}`], ['niver', `Aniversários${nb ? '<span class="sdot gold"></span>' : ''}`]]
+      .map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="alMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+  if (mode === 'mensal') return h + payView();
+  if (mode === 'niver') return h + bdayView();
+  return h + `<p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
     <div class="list">${S.members.map(m => `<button class="card" data-act="open-member" data-id="${esc(m.id)}">
-      <div class="card-main"><div class="card-t">${away.has(m.id) ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div></div>
+      <div class="card-main"><div class="card-t">${away.has(m.id) || owed.has(m.id) ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${owed.has(m.id) ? '<b style="color:var(--accent-text)">Mensalidade atrasada</b> · ' : ''}${esc(m.phone || m.email)}</div></div>
       <div class="card-v">${st(m)}</div></button>`).join('')}</div>`;
 }
 
@@ -933,9 +1170,12 @@ function sheetWod(w) {
     <form data-form="wod">
       <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(w?.date || todayStr())}" required></label>
       <label class="f">Time cap (min)<input name="cap" inputmode="numeric" value="${esc(w?.cap_minutes ?? '')}" placeholder="Opcional"></label></div>
-      <label class="f">Nome do treino<input name="title" value="${esc(w?.title || '')}" placeholder="Ex.: Fran, Chipper, EMOM 20" required></label>
+      <label class="f">Nome do treino<input name="title" value="${esc(w?.title || '')}" placeholder="Ex.: Fran, Chipper, EMOM 20 (opcional)"></label>
       <label class="f">Score<select name="score_type">${Object.entries(SCORE_TYPES).map(([k, l]) => `<option value="${k}"${w?.score_type === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label class="f">Descrição<textarea name="description" placeholder="21-15-9&#10;Thruster 43/30 kg&#10;Pull-up">${esc(w?.description || '')}</textarea></label>
+      <div class="flabel">Foto do treino (se não quiser escrever)</div>
+      ${w?.photo_url ? `${wodPhoto(w)}<label class="chip" style="margin-bottom:10px"><input type="checkbox" name="rmphoto"> Remover esta foto</label>` : ''}
+      <label class="file"><input type="file" name="photo" accept="image/*" data-change="photo"><span id="photoname">${w?.photo_url ? '📷 Trocar foto' : '📷 Tirar foto ou escolher da galeria'}</span></label>
+      <label class="f">Descrição (opcional se tiver foto)<textarea name="description" placeholder="21-15-9&#10;Thruster 43/30 kg&#10;Pull-up">${esc(w?.description || '')}</textarea></label>
       <button class="btn wide">${w ? 'Salvar' : 'Cadastrar treino'}</button>
       ${w ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-wod">Excluir treino e scores</button>' : ''}
     </form>`, { wod: w });
@@ -947,7 +1187,7 @@ function sheetWodResult(w, memberId, existing) {
   const timed = w.score_type === 'tempo';
   const radio = (name, val, on, label) => `<label class="chip${on ? ' on' : ''}"><input type="radio" name="${name}" value="${val}"${on ? ' checked' : ''} hidden data-change="radio">${label}</label>`;
   openSheet(`${sheetHead(esc(w.title), `${fmtDate(w.date)}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}`)}
-    ${w.description ? `<div class="invite small" style="white-space:pre-wrap;color:var(--ink)">${esc(w.description)}</div>` : ''}
+    ${w.description ? `<div class="invite small" style="white-space:pre-wrap;color:var(--ink)">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
     <form data-form="wodresult">
       ${admin && !mid ? `<label class="f">Aluno<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label>`
         : admin ? `<p><b>${esc(memById(mid)?.name)}</b></p>` : ''}
@@ -976,6 +1216,10 @@ function sheetMember(m) {
         <label class="f">E-mail<input name="email" type="email" required autocomplete="off" autocapitalize="off"></label>
         <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" placeholder="(11) 91234-5678" autocomplete="off"></label>
         <label class="f">Sexo (para o ranking)<select name="sex"><option value="">—</option><option value="F">Feminino</option><option value="M">Masculino</option></select></label>
+      <div class="flabel" style="margin-top:6px">Só os administradores veem</div>
+      <div class="two"><label class="f">Nascimento<input type="date" name="birth_date" value="${esc(({}).birth_date || '')}"></label>
+      <label class="f">Vence todo dia<select name="due_day"><option value="">Não paga</option>${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}"${({}).due_day == i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label></div>
+      <label class="f">Valor da mensalidade (R$, opcional)<input name="fee" inputmode="decimal" value="${esc(numStr(({}).fee))}" placeholder="Ex.: 180"></label>
         <button class="btn wide">Adicionar e gerar convite</button>
       </form>`, {});
     return;
@@ -991,11 +1235,16 @@ function sheetMember(m) {
       <label class="f">Nome<input name="name" value="${esc(m.name)}" required></label>
       <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" value="${esc(m.phone || '')}" placeholder="(11) 91234-5678"></label>
       <label class="f">Sexo (para o ranking)<select name="sex"><option value="">—</option><option value="F"${m.sex === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${m.sex === 'M' ? ' selected' : ''}>Masculino</option></select></label>
+      <div class="flabel" style="margin-top:6px">Só os administradores veem</div>
+      <div class="two"><label class="f">Nascimento<input type="date" name="birth_date" value="${esc(m.birth_date || '')}"></label>
+      <label class="f">Vence todo dia<select name="due_day"><option value="">Não paga</option>${Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}"${m.due_day == i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select></label></div>
+      <label class="f">Valor da mensalidade (R$, opcional)<input name="fee" inputmode="decimal" value="${esc(numStr(m.fee))}" placeholder="Ex.: 180"></label>
       <button class="btn wide">Salvar</button>
     </form>
     <div class="list" style="margin-top:12px">
       <button class="btn ghost wide" data-act="member-evo">Ver evolução</button>
       <button class="btn ghost wide" data-act="member-freq">Ver frequência</button>
+      ${m.due_day ? '<button class="btn ghost wide" data-act="member-pay">Ver mensalidades</button>' : ''}
       ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? 'Tirar de administrador' : 'Tornar administrador(a)'}</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>
       <button class="btn danger wide" data-act="toggle-member">${m.active ? 'Desativar aluno' : 'Reativar aluno'}</button>` : ''}
@@ -1036,6 +1285,16 @@ const ACT = {
     await refresh(); toast('Anotado. Sai do alerta por 7 dias');
   }),
   'freq-member': el => sheetFreq(memById(el.dataset.id)),
+  'go-pay': () => { S.tab = 'alunos'; S.alMode = 'mensal'; S.payMode = 'hist'; S.view = null; render(); scrollTo(0, 0); },
+  'pay-month': el => { S.payOff = Math.min(6, (S.payOff || 0) + Number(el.dataset.d)); render(); },
+  pay: el => sheetPay(memById(el.dataset.id), el.dataset.mk),
+  'pay-member': el => sheetPayments(memById(el.dataset.id)),
+  'member-pay': () => sheetPayments(S.ctx.member),
+  'pay-undo': el => guard(async () => {
+    const p = S.payments.find(x => x.id === el.dataset.id), m = memById(p.member_id);
+    if (!confirm(`Desfazer o pagamento de ${mkLabel(mkOf(p.month), true)}?`)) return;
+    await DB.remove('payments', p.id); await refresh(); sheetPayments(memById(m.id)); toast('Pagamento desfeito');
+  }),
   'member-freq': () => sheetFreq(S.ctx.member),
   'ci-do': el => guard(async () => {
     el.disabled = true;
@@ -1109,6 +1368,7 @@ const ACT = {
 const CHANGE = {
   rankMov: el => { S.rankMov = el.value; render(); },
   evoMember: el => { S.evoMember = el.value; render(); },
+  photo: el => { const f = el.files?.[0]; $('#photoname').textContent = f ? '✓ ' + f.name : '📷 Tirar foto ou escolher da galeria'; },
   oldmov: el => { $('#oldval').innerHTML = oldFieldsFor(S.ctx.member, movById(el.value), null, ''); },
   newmov: el => {
     $('#newmov').hidden = el.value !== '__new'; $('#newmov input').required = el.value === '__new';
@@ -1116,6 +1376,7 @@ const CHANGE = {
   },
   radio: el => {
     el.closest('.chips').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.querySelector('input').checked));
+    if (el.name === 'n' && S.ctx?.pay) $('#paymonths').innerHTML = payPreview(S.ctx.member, S.ctx.mk, parseInt(el.value, 10));
     if (el.name === 'fin') { $('#fin-yes').hidden = el.value !== '1'; $('#fin-no').hidden = el.value === '1'; }
     if (el.name === 'kind') { $('#k-rm').hidden = el.value !== 'rm'; $('#k-reps').hidden = el.value !== 'reps'; }
     if (el.name === 'pct' && $('#lf')) {
@@ -1168,6 +1429,12 @@ const FORM = {
     closeSheet(); await refresh();
     toast(prevBest && isBetter(unit, data.value, prevBest.value) ? `Novo recorde! ${deltaTxt(unit, data.value, prevBest.value)}` : 'PR salvo');
   },
+  async pay(fd) {
+    const { member: m, mk } = S.ctx, n = parseInt(fd.get('n'), 10) || 1, paid_at = fd.get('paid_at') || todayStr(), amount = parseMoney(fd.get('amount'));
+    const months = payMonthsFrom(m, mk, n);
+    for (const k of months) await DB.insert('payments', { member_id: m.id, month: k + '-01', paid_at, amount });
+    closeSheet(); await refresh(); toast(months.length > 1 ? `Pago: ${months.map(k => mkLabel(k)).join(', ')}` : `Pago: ${mkLabel(months[0], true)}`);
+  },
   async slot(fd) {
     const time = String(fd.get('time') || '').slice(0, 5); if (!/^\d\d:\d\d$/.test(time)) throw new Error('Informe o horário');
     const cap = parseInt(fd.get('capacity'), 10) || null, wd = fd.get('weekday');
@@ -1176,8 +1443,16 @@ const FORM = {
     await loadAll(); render(); sheetSlots(); toast('Horário adicionado');
   },
   async wod(fd) {
-    const cap = String(fd.get('cap') || '').trim();
-    const row = { date: fd.get('date'), title: String(fd.get('title')).trim(), description: String(fd.get('description') || '').trim() || null, score_type: fd.get('score_type'), cap_minutes: cap ? parseInt(cap, 10) : null };
+    const cap = String(fd.get('cap') || '').trim(), file = fd.get('photo'), old = S.ctx.wod?.photo_url || null;
+    let photo_url = old;
+    if (file && file.size) {
+      toast('Enviando foto…');
+      photo_url = await DB.upload(`${todayStr()}-${Date.now().toString(36)}.jpg`, await shrinkImage(file));
+    } else if (fd.get('rmphoto')) photo_url = null;
+    const description = String(fd.get('description') || '').trim() || null;
+    if (!description && !photo_url) throw new Error('Escreva o treino ou coloque uma foto');
+    const row = { date: fd.get('date'), title: String(fd.get('title') || '').trim() || 'Treino do dia', description, score_type: fd.get('score_type'), cap_minutes: cap ? parseInt(cap, 10) : null, photo_url };
+    if (old && old !== photo_url) DB.removeFile(old).catch(() => {});
     if (S.ctx.wod) await DB.update('wods', S.ctx.wod.id, row); else await DB.insert('wods', row);
     closeSheet(); await refresh(); toast('Treino salvo');
   },
@@ -1198,11 +1473,12 @@ const FORM = {
   },
   async member(fd) {
     const m = S.ctx.member;
+    const extra = { birth_date: fd.get('birth_date') || null, due_day: parseInt(fd.get('due_day'), 10) || null, fee: parseMoney(fd.get('fee')) };
     if (m) {
-      await DB.update('members', m.id, { name: String(fd.get('name')).trim(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null });
+      await DB.update('members', m.id, { name: String(fd.get('name')).trim(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null, ...extra });
       closeSheet(); await refresh(); toast('Salvo'); return;
     }
-    const row = { name: String(fd.get('name')).trim(), email: String(fd.get('email')).trim().toLowerCase(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null };
+    const row = { name: String(fd.get('name')).trim(), email: String(fd.get('email')).trim().toLowerCase(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null, ...extra };
     const created = await DB.insert('members', row);
     await loadAll(); render(); sheetMember(memById(created.id) || created); toast('Aluno adicionado. Envie o convite!');
   }

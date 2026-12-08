@@ -172,3 +172,16 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 
 .hb{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:14px;padding:7px 12px;border-radius:999px;cursor:pointer}
 @media (max-width:400px){.top-in:has(.hb) .brand small{display:none}.top-in:has(.hb) .brand{font-size:22px}}
+.lnk{border:0;background:none;color:inherit;text-align:left;padding:0;cursor:pointer;font:inherit;flex:1;min-width:0}
+.sbadge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:800;margin-left:4px;vertical-align:1px}
+.seg button{white-space:nowrap}
+.alert.bday{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--bg));cursor:default}
+.alert .cake{font-size:26px;line-height:1}
+.wod-img{display:block;margin:12px 0;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.wod-img img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;background:#000}
+.file{display:block;border:1.5px dashed var(--line);border-radius:12px;padding:14px;text-align:center;font-weight:700;color:var(--accent-text);margin-bottom:14px;cursor:pointer}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.pm{background:var(--surface);border-radius:12px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.seg3 button{font-size:13px;padding:9px 2px}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--blue);margin-left:5px;vertical-align:2px}
+.sdot.gold{background:var(--gold)}
