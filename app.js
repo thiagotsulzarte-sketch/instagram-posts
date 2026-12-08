@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 17;
+const APP_VERSION = 18;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1107,7 +1107,7 @@ function sheetMember(m) {
     <div class="list" style="margin-top:12px">
       <button class="btn ghost wide" data-act="member-evo">Ver evolução</button>
       <button class="btn ghost wide" data-act="member-freq">Ver frequência</button>
-      ${!m.is_admin ? `<button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in' : '🔒 Bloquear check-in'}</button>` : ''}
+      ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in' : '🔒 Bloquear check-in'}</button>` : ''}
       ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? 'Tirar de administrador' : 'Tornar administrador(a)'}</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>
       <button class="btn danger wide" data-act="toggle-member">${m.active ? 'Desativar aluno' : 'Reativar aluno'}</button>` : ''}
