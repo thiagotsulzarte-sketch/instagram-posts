@@ -328,26 +328,14 @@ select d, t from unnest(array[1,2,3,4,5]) d, unnest(array['07:00','08:00','09:00
 union all select 6, '09:00'
 on conflict (weekday, time) do nothing;
 
--- ============ MENSALIDADES, ANIVERSÁRIOS E FOTO DO TREINO ============
--- Aniversário, vencimento e valor da mensalidade (só o coach usa)
+-- ============ ANIVERSÁRIOS E FOTO DO TREINO ============
+-- Aniversário do aluno (só o coach usa)
 alter table public.members add column if not exists birth_date date;
-alter table public.members add column if not exists due_day int check (due_day between 1 and 31);
-alter table public.members add column if not exists fee numeric;
 
--- Pagamentos: uma linha por aluno e por mês pago. Só administradores veem e mexem.
-create table if not exists public.payments (
-  id uuid primary key default gen_random_uuid(),
-  member_id uuid not null references public.members(id) on delete cascade,
-  month date not null check (extract(day from month) = 1),
-  paid_at date not null default current_date,
-  amount numeric,
-  created_at timestamptz not null default now(),
-  unique (member_id, month)
-);
-alter table public.payments enable row level security;
-drop policy if exists adm on public.payments;
-create policy adm on public.payments for all using (is_admin()) with check (is_admin());
-grant select, insert, update, delete on public.payments to authenticated;
+-- Mensalidades saíram deste app (vão ter um sistema próprio). Limpa o que a versão anterior criou, se existir.
+drop table if exists public.payments;
+alter table public.members drop column if exists due_day;
+alter table public.members drop column if exists fee;
 
 -- Foto do treino
 alter table public.wods add column if not exists photo_url text;
