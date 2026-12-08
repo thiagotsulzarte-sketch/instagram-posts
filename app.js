@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 19;
+const APP_VERSION = 20;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -94,6 +94,7 @@ function trErr(msg) {
     [/rate limit|too many/i, 'Muitas tentativas. Espere alguns minutos.'],
     [/duplicate key.*email/i, 'Já existe um aluno com este e-mail.'],
     [/duplicate key/i, 'Esse registro já existe.'],
+    [/should be different|same.*password/i, 'A nova senha precisa ser diferente da atual.'],
     [/Failed to fetch|NetworkError/i, 'Sem conexão com a internet.']
   ];
   for (const [re, t] of map) if (re.test(m)) return t;
@@ -110,6 +111,11 @@ function supaBackend() {
     async signOut() { await sb.auth.signOut(); },
     async resetPw(email) { chk(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); },
     async updatePw(password) { chk(await sb.auth.updateUser({ password })); },
+    async checkPw(password) {
+      const email = (await this.session())?.user?.email; if (!email) throw new Error('Entre de novo e tente outra vez.');
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) throw new Error(/Invalid login/i.test(error.message) ? 'A senha atual está errada.' : trErr(error.message));
+    },
     onRecovery(cb) { sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') cb(); }); },
     async rpc(fn, args) { return chk(await sb.rpc(fn, args || {})); },
     async me() {
@@ -245,6 +251,7 @@ function demoBackend() {
       if (t === 'members') { D.pr_results = D.pr_results.filter(r => r.member_id !== id); D.wod_results = D.wod_results.filter(r => r.member_id !== id); }
     },
     async upload(path, blob) { return URL.createObjectURL(blob); },
+    async checkPw() {}, async updatePw() {},
     async removeFile() {},
     async upsert(t, row, on) {
       const ks = on.split(','), ex = D[t].find(x => ks.every(k => x[k] === row[k]));
@@ -912,6 +919,7 @@ function contaView() {
     <div class="group">Instalar no celular</div>
     <div class="invite"><b>iPhone:</b> abra no Safari, toque em Compartilhar <span aria-hidden="true">⎋</span> e depois em <b>Adicionar à Tela de Início</b>.<br><br>
     <b>Android:</b> no Chrome, toque nos três pontinhos e em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</div>
+    <button class="btn ghost wide" style="margin-bottom:10px" data-act="change-pw">🔑 Mudar senha</button>
     <button class="btn danger wide" data-act="logout">Sair</button>
     <p class="small" style="text-align:center;margin-top:16px">Versão ${APP_VERSION}</p>`;
 }
@@ -1144,6 +1152,14 @@ const ACT = {
   },
   backup: el => guard(async () => { el.disabled = true; try { await doBackup(); } finally { el.disabled = false; } }),
   'go-backup': () => { S.tab = 'conta'; S.view = null; render(); $('#backup')?.scrollIntoView({ block: 'start' }); },
+  'change-pw': () => openSheet(`${sheetHead('Mudar senha', 'A nova senha precisa ter pelo menos 6 caracteres.')}
+    <form data-form="changepw">
+      <label class="f">Senha atual<input name="current" type="password" autocomplete="current-password" required></label>
+      <label class="f">Nova senha<input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label class="f">Repita a nova senha<input name="password2" type="password" autocomplete="new-password" minlength="6" required></label>
+      <button class="btn wide">Salvar nova senha</button>
+      <p class="small">Esqueceu a senha atual? Saia do app e toque em “Esqueci a senha” na tela de entrar.</p>
+    </form>`, {}),
   'go-alerts': () => { S.tab = 'checkin'; S.ciMode = 'freq'; S.view = null; render(); scrollTo(0, 0); },
   contacted: el => guard(async () => {
     await DB.update('members', el.dataset.id, { contacted_at: todayStr() });
@@ -1290,6 +1306,15 @@ const FORM = {
     else await DB.insert('pr_results', { member_id: member, event_id: null, ...row });
     closeSheet(); await refresh();
     toast(prevBest && isBetter(unit, data.value, prevBest.value) ? `Novo recorde! ${deltaTxt(unit, data.value, prevBest.value)}` : 'PR salvo');
+  },
+  async changepw(fd) {
+    const cur = String(fd.get('current') || ''), pw = String(fd.get('password') || ''), pw2 = String(fd.get('password2') || '');
+    if (pw.length < 6) throw new Error('A nova senha precisa ter pelo menos 6 caracteres.');
+    if (pw !== pw2) throw new Error('As duas senhas novas não são iguais.');
+    if (pw === cur) throw new Error('A nova senha precisa ser diferente da atual.');
+    await DB.checkPw(cur);
+    await DB.updatePw(pw);
+    closeSheet(); toast('Senha alterada! Use a nova da próxima vez.');
   },
   async slot(fd) {
     const time = String(fd.get('time') || '').slice(0, 5); if (!/^\d\d:\d\d$/.test(time)) throw new Error('Informe o horário');
