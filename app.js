@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 18;
+const APP_VERSION = 19;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1082,7 +1082,7 @@ function sheetMember(m) {
         <label class="f">Nome<input name="name" required autocomplete="off"></label>
         <label class="f">E-mail<input name="email" type="email" required autocomplete="off" autocapitalize="off"></label>
         <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" placeholder="(11) 91234-5678" autocomplete="off"></label>
-        <label class="f">Sexo (para o ranking)<select name="sex"><option value="">—</option><option value="F">Feminino</option><option value="M">Masculino</option></select></label>
+        <label class="f">Sexo (para o ranking)<select name="sex"><option value="">Não informar</option><option value="F">Feminino</option><option value="M">Masculino</option></select></label>
       <div class="flabel" style="margin-top:6px">Aniversário (só os administradores veem)</div>
       <label class="f">Data de nascimento<input type="date" name="birth_date" value="${esc(({}).birth_date || '')}"></label>
         <button class="btn wide">Adicionar e gerar convite</button>
@@ -1099,7 +1099,7 @@ function sheetMember(m) {
     <form data-form="member">
       <label class="f">Nome<input name="name" value="${esc(m.name)}" required></label>
       <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" value="${esc(m.phone || '')}" placeholder="(11) 91234-5678"></label>
-      <label class="f">Sexo (para o ranking)<select name="sex"><option value="">—</option><option value="F"${m.sex === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${m.sex === 'M' ? ' selected' : ''}>Masculino</option></select></label>
+      <label class="f">Sexo (para o ranking)<select name="sex"><option value="">Não informar</option><option value="F"${m.sex === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${m.sex === 'M' ? ' selected' : ''}>Masculino</option></select></label>
       <div class="flabel" style="margin-top:6px">Aniversário (só os administradores veem)</div>
       <label class="f">Data de nascimento<input type="date" name="birth_date" value="${esc(m.birth_date || '')}"></label>
       <button class="btn wide">Salvar</button>
