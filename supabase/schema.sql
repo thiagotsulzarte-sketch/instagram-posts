@@ -126,6 +126,12 @@ revoke execute on function public.claim_admin(text), public.claim_member(text),
 grant execute on function public.claim_admin(text), public.claim_member(text),
   public.reset_member_access(uuid) to authenticated;
 
+-- Projetos novos do Supabase não liberam as tabelas automaticamente.
+-- As regras (RLS) abaixo é que decidem o que cada um vê.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on function public.my_member_id(), public.is_admin(), public.admin_exists() to anon, authenticated;
+
 -- ============ REGRAS (RLS) ============
 -- Aluno: vê e lança só o que é dele. Administrador: vê e edita tudo.
 
