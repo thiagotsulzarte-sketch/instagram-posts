@@ -24,7 +24,7 @@ const UNITS = {
   rounds: { label: 'Rounds + reps', suf: '', lower: false },
   metros: { label: 'Distância (m)', suf: 'm', lower: false }
 };
-const CAT_ORDER = ['Levantamento', 'Ginástica', 'Cardio', 'Benchmark (Girls)', 'Hero WOD'];
+const CAT_ORDER = ['Levantamento', 'Halteres e Kettlebell', 'Ginástica', 'Cardio', 'Benchmark (Girls)', 'Hero WOD'];
 
 function fmtVal(unit, v) {
   if (v == null || isNaN(v)) return '–';
@@ -140,7 +140,7 @@ function supaBackend() {
 }
 
 /* ================= banco: demonstração ================= */
-const MOVES = `Back Squat|Levantamento|kg;Front Squat|Levantamento|kg;Overhead Squat|Levantamento|kg;Deadlift|Levantamento|kg;Sumo Deadlift|Levantamento|kg;Clean|Levantamento|kg;Power Clean|Levantamento|kg;Squat Clean|Levantamento|kg;Hang Clean|Levantamento|kg;Hang Power Clean|Levantamento|kg;Clean and Jerk|Levantamento|kg;Snatch|Levantamento|kg;Power Snatch|Levantamento|kg;Squat Snatch|Levantamento|kg;Hang Snatch|Levantamento|kg;Hang Power Snatch|Levantamento|kg;Shoulder Press|Levantamento|kg;Push Press|Levantamento|kg;Push Jerk|Levantamento|kg;Split Jerk|Levantamento|kg;Bench Press|Levantamento|kg;Thruster|Levantamento|kg;Cluster|Levantamento|kg;Pull-up (máx. reps)|Ginástica|reps;Strict Pull-up (máx. reps)|Ginástica|reps;Chest to Bar (máx. reps)|Ginástica|reps;Bar Muscle-up (máx. reps)|Ginástica|reps;Ring Muscle-up (máx. reps)|Ginástica|reps;Toes to Bar (máx. reps)|Ginástica|reps;Handstand Push-up (máx. reps)|Ginástica|reps;Strict HSPU (máx. reps)|Ginástica|reps;Double Under (máx. reps)|Ginástica|reps;Handstand Walk|Ginástica|metros;Wall Ball (máx. reps)|Ginástica|reps;Remo 500 m|Cardio|tempo;Remo 1000 m|Cardio|tempo;Remo 2000 m|Cardio|tempo;Corrida 400 m|Cardio|tempo;Corrida 1 km|Cardio|tempo;Corrida 5 km|Cardio|tempo;Ski 1000 m|Cardio|tempo;Bike 50 cal|Cardio|tempo;Fran|Benchmark (Girls)|tempo;Grace|Benchmark (Girls)|tempo;Isabel|Benchmark (Girls)|tempo;Diane|Benchmark (Girls)|tempo;Elizabeth|Benchmark (Girls)|tempo;Helen|Benchmark (Girls)|tempo;Karen|Benchmark (Girls)|tempo;Annie|Benchmark (Girls)|tempo;Jackie|Benchmark (Girls)|tempo;Nancy|Benchmark (Girls)|tempo;Amanda|Benchmark (Girls)|tempo;Linda|Benchmark (Girls)|tempo;Eva|Benchmark (Girls)|tempo;Kelly|Benchmark (Girls)|tempo;Cindy|Benchmark (Girls)|rounds;Mary|Benchmark (Girls)|rounds;Chelsea|Benchmark (Girls)|rounds;Murph|Hero WOD|tempo;DT|Hero WOD|tempo;JT|Hero WOD|tempo;Michael|Hero WOD|tempo;Randy|Hero WOD|tempo;Kalsu|Hero WOD|tempo;Bull|Hero WOD|tempo;Loredo|Hero WOD|tempo;Nate|Hero WOD|rounds;Badger|Hero WOD|tempo`
+const MOVES = `Back Squat|Levantamento|kg;Front Squat|Levantamento|kg;Overhead Squat|Levantamento|kg;Deadlift|Levantamento|kg;Sumo Deadlift|Levantamento|kg;Clean|Levantamento|kg;Power Clean|Levantamento|kg;Squat Clean|Levantamento|kg;Hang Clean|Levantamento|kg;Hang Power Clean|Levantamento|kg;Clean and Jerk|Levantamento|kg;Snatch|Levantamento|kg;Power Snatch|Levantamento|kg;Squat Snatch|Levantamento|kg;Hang Snatch|Levantamento|kg;Hang Power Snatch|Levantamento|kg;Shoulder Press|Levantamento|kg;Push Press|Levantamento|kg;Push Jerk|Levantamento|kg;Split Jerk|Levantamento|kg;Bench Press|Levantamento|kg;Thruster|Levantamento|kg;Cluster|Levantamento|kg;Pull-up (máx. reps)|Ginástica|reps;Strict Pull-up (máx. reps)|Ginástica|reps;Chest to Bar (máx. reps)|Ginástica|reps;Bar Muscle-up (máx. reps)|Ginástica|reps;Ring Muscle-up (máx. reps)|Ginástica|reps;Toes to Bar (máx. reps)|Ginástica|reps;Handstand Push-up (máx. reps)|Ginástica|reps;Strict HSPU (máx. reps)|Ginástica|reps;Double Under (máx. reps)|Ginástica|reps;Handstand Walk|Ginástica|metros;Wall Ball (máx. reps)|Ginástica|reps;Burpee (máx. reps)|Ginástica|reps;Box Jump (máx. reps)|Ginástica|reps;Burpee Box Jump Over (máx. reps)|Ginástica|reps;Pistol (máx. reps)|Ginástica|reps;Wall Walk (máx. reps)|Ginástica|reps;Rope Climb (máx. subidas)|Ginástica|reps;Devil Press (máx. reps)|Halteres e Kettlebell|reps;Devil Press|Halteres e Kettlebell|kg;Dumbbell Snatch (máx. reps)|Halteres e Kettlebell|reps;Dumbbell Clean and Jerk|Halteres e Kettlebell|kg;Dumbbell Thruster (máx. reps)|Halteres e Kettlebell|reps;Kettlebell Swing (máx. reps)|Halteres e Kettlebell|reps;Turkish Get-up|Halteres e Kettlebell|kg;Remo 500 m|Cardio|tempo;Remo 1000 m|Cardio|tempo;Remo 2000 m|Cardio|tempo;Corrida 400 m|Cardio|tempo;Corrida 1 km|Cardio|tempo;Corrida 5 km|Cardio|tempo;Ski 1000 m|Cardio|tempo;Bike 50 cal|Cardio|tempo;Fran|Benchmark (Girls)|tempo;Grace|Benchmark (Girls)|tempo;Isabel|Benchmark (Girls)|tempo;Diane|Benchmark (Girls)|tempo;Elizabeth|Benchmark (Girls)|tempo;Helen|Benchmark (Girls)|tempo;Karen|Benchmark (Girls)|tempo;Annie|Benchmark (Girls)|tempo;Jackie|Benchmark (Girls)|tempo;Nancy|Benchmark (Girls)|tempo;Amanda|Benchmark (Girls)|tempo;Linda|Benchmark (Girls)|tempo;Eva|Benchmark (Girls)|tempo;Kelly|Benchmark (Girls)|tempo;Cindy|Benchmark (Girls)|rounds;Mary|Benchmark (Girls)|rounds;Chelsea|Benchmark (Girls)|rounds;Murph|Hero WOD|tempo;DT|Hero WOD|tempo;JT|Hero WOD|tempo;Michael|Hero WOD|tempo;Randy|Hero WOD|tempo;Kalsu|Hero WOD|tempo;Bull|Hero WOD|tempo;Loredo|Hero WOD|tempo;Nate|Hero WOD|rounds;Badger|Hero WOD|tempo`
   .split(';').map(s => s.split('|'));
 
 const newCode = () => Math.random().toString(16).slice(2, 8).toUpperCase();
@@ -885,9 +885,9 @@ const sheetHead = (t, sub) => `<h2 class="h2">${t}</h2>${sub ? `<p class="sub">$
 
 function movementOptions(sel, allowNew) {
   const cats = [...new Set(S.movements.map(m => m.category))].sort((a, b) => (CAT_ORDER.indexOf(a) + 1 || 99) - (CAT_ORDER.indexOf(b) + 1 || 99));
-  return cats.map(c => `<optgroup label="${esc(c)}">${S.movements.filter(m => m.category === c).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  return (allowNew ? '<option value="__new">✏️ Não achei, quero escrever o movimento</option>' : '') + cats.map(c => `<optgroup label="${esc(c)}">${S.movements.filter(m => m.category === c).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
     .map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</optgroup>`).join('') +
-    (allowNew ? '<option value="__new">+ Outro movimento…</option>' : '');
+    '';
 }
 const radio = (name, val, on, label) => `<label class="chip${on ? ' on' : ''}"><input type="radio" name="${name}" value="${val}"${on ? ' checked' : ''} hidden data-change="radio">${label}</label>`;
 const numStr = v => v == null || v === '' ? '' : String(v).replace('.', ',');
@@ -929,14 +929,14 @@ function readLoad(fd) {
 }
 
 function sheetEvent(e) {
-  const mv0 = movById(e?.movement_id) || S.movements.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))[0];
+  const mv0 = movById(e?.movement_id) || S.movements.filter(m => m.category === CAT_ORDER[0]).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))[0] || S.movements[0];
   const kind = e?.kind || 'rm';
   openSheet(`${sheetHead(e ? 'Editar PR' : 'Marcar PR', 'Os alunos vão ver e lançar o resultado deles.')}
     <form data-form="event">
-      <label class="f">Movimento<select name="movement_id" data-change="newmov" required>${movementOptions(e?.movement_id || '', true)}</select></label>
-      <div id="newmov" hidden><label class="f">Nome do movimento<input name="mv_name"></label>
+      <label class="f">Movimento<select name="movement_id" data-change="newmov" required>${movementOptions(e?.movement_id || mv0?.id || '', true)}</select></label>
+      <div id="newmov" hidden><label class="f">Nome do movimento<input name="mv_name" placeholder="Ex.: Devil Press"></label>
         <div class="two"><label class="f">Categoria<select name="mv_cat">${CAT_ORDER.map(c => `<option>${esc(c)}</option>`).join('')}</select></label>
-        <label class="f">Medida<select name="mv_unit">${Object.entries(UNITS).map(([k, u]) => `<option value="${k}">${esc(u.label)}</option>`).join('')}</select></label></div></div>
+        <label class="f">Medida<select name="mv_unit" data-change="mvunit">${Object.entries(UNITS).map(([k, u]) => `<option value="${k}">${esc(u.label)}</option>`).join('')}</select></label></div></div>
       <div id="kindbox"${isLoad(mv0) ? '' : ' hidden'}>
         <div class="flabel">Tipo de PR</div><div class="chips">${radio('kind', 'rm', kind === 'rm', 'RM · carga máxima')}${radio('kind', 'reps', kind === 'reps', 'Máx. repetições')}</div>
         <div id="k-rm"${kind === 'rm' ? '' : ' hidden'}><div class="chips">${RM_OPTS.map(n => radio('rm_reps', n, (e?.rm_reps || 1) == n, n + 'RM')).join('')}</div></div>
@@ -1178,6 +1178,7 @@ const CHANGE = {
   rankMov: el => { S.rankMov = el.value; render(); },
   evoMember: el => { S.evoMember = el.value; render(); },
   photo: el => { const f = el.files?.[0]; $('#photoname').textContent = f ? '✓ ' + f.name : '📷 Tirar foto ou escolher da galeria'; },
+  mvunit: el => { $('#kindbox').hidden = el.value !== 'kg'; },
   oldmov: el => { $('#oldval').innerHTML = oldFieldsFor(S.ctx.member, movById(el.value), null, ''); },
   newmov: el => {
     $('#newmov').hidden = el.value !== '__new'; $('#newmov input').required = el.value === '__new';
@@ -1200,7 +1201,8 @@ const FORM = {
     let movement_id = fd.get('movement_id');
     if (movement_id === '__new') {
       const name = String(fd.get('mv_name') || '').trim(); if (!name) throw new Error('Digite o nome do movimento');
-      movement_id = (await DB.insert('movements', { name, category: fd.get('mv_cat'), unit: fd.get('mv_unit') })).id;
+      const same = S.movements.find(m => m.name.trim().toLowerCase() === name.toLowerCase());
+      movement_id = same ? same.id : (await DB.insert('movements', { name, category: fd.get('mv_cat'), unit: fd.get('mv_unit') })).id;
     }
     const mvx = movById(movement_id) || { unit: fd.get('mv_unit') };
     const kind = isLoad(mvx) && fd.get('kind') === 'reps' ? 'reps' : 'rm';

@@ -346,3 +346,20 @@ drop policy if exists "wod photos apagar" on storage.objects;
 create policy "wod photos ver" on storage.objects for select to authenticated using (bucket_id = 'wod-photos');
 create policy "wod photos enviar" on storage.objects for insert to authenticated with check (bucket_id = 'wod-photos' and public.is_admin());
 create policy "wod photos apagar" on storage.objects for delete to authenticated using (bucket_id = 'wod-photos' and public.is_admin());
+
+-- Movimentos que faltavam
+insert into public.movements (name, category, unit) values
+  ('Devil Press (máx. reps)','Halteres e Kettlebell','reps'),
+  ('Devil Press','Halteres e Kettlebell','kg'),
+  ('Dumbbell Snatch (máx. reps)','Halteres e Kettlebell','reps'),
+  ('Dumbbell Clean and Jerk','Halteres e Kettlebell','kg'),
+  ('Dumbbell Thruster (máx. reps)','Halteres e Kettlebell','reps'),
+  ('Kettlebell Swing (máx. reps)','Halteres e Kettlebell','reps'),
+  ('Turkish Get-up','Halteres e Kettlebell','kg'),
+  ('Burpee (máx. reps)','Ginástica','reps'),
+  ('Box Jump (máx. reps)','Ginástica','reps'),
+  ('Burpee Box Jump Over (máx. reps)','Ginástica','reps'),
+  ('Pistol (máx. reps)','Ginástica','reps'),
+  ('Wall Walk (máx. reps)','Ginástica','reps'),
+  ('Rope Climb (máx. subidas)','Ginástica','reps')
+on conflict (name) do nothing;
