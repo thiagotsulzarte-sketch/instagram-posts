@@ -265,7 +265,7 @@ const IC = {
 function render() {
   const tabs = [['prs', 'PRs'], ['evo', 'Evolução'], ['wod', 'Treinos']].concat(isAdmin() ? [['alunos', 'Alunos']] : []).concat([['conta', 'Conta']]);
   $('#app').innerHTML = `${DEMO ? '<div class="demo">Modo demonstração · dados de exemplo</div>' : ''}
-  <header class="top"><div class="top-in"><div class="brand">${esc(GYM)} <b>PRs</b></div>
+  <header class="top"><div class="top-in"><div class="brand"><img src="icons/logo.jpg" alt=""><span><b>MY</b>CROSS<small>PRs</small></span></div>
     <div class="who">${esc(firstName(S.me.name))}<br>${isAdmin() ? 'Administrador' : 'Aluno'}</div></div></header>
   <main class="main">${view()}</main>
   <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}</button>`).join('')}</div></nav>`;
@@ -785,8 +785,8 @@ document.addEventListener('submit', e => {
 /* ================= login ================= */
 let RECOVERY = false;
 function loginScreen(mode, msg) {
-  const plates = '<div class="plates" aria-hidden="true"><i style="height:64px;background:#d42a2a"></i><i style="height:56px;background:#1747d6"></i><i style="height:46px;background:#f2b705"></i><i style="height:36px;background:#0c8a4c"></i><i style="height:6px;width:60px;background:var(--muted)"></i></div>';
-  const head = (sub) => `${plates}<h1 class="h1">${esc(GYM)} PRs</h1><p class="sub">${sub}</p>${msg ? `<div class="invite">${esc(msg)}</div>` : ''}`;
+  const plates = `<img class="login-logo" src="icons/logo.jpg" alt="${esc(GYM)}">`;
+  const head = (sub) => `${plates}<h1 class="h1">PRs ${esc(GYM)}</h1><p class="sub">${sub}</p>${msg ? `<div class="invite">${esc(msg)}</div>` : ''}`;
   const email = `<label class="f">E-mail<input name="email" type="email" autocomplete="email" autocapitalize="off" required></label>`;
   const pw = (ac) => `<label class="f">Senha<input name="password" type="password" autocomplete="${ac}" minlength="6" required></label>`;
   let body;
