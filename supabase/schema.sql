@@ -44,6 +44,14 @@ create table if not exists public.pr_results (
   unique (event_id, member_id)
 );
 
+-- PR lançado pelo próprio aluno (sem dia de PR marcado): usa movement_id + date.
+alter table public.pr_results alter column event_id drop not null;
+alter table public.pr_results add column if not exists movement_id uuid references public.movements(id) on delete cascade;
+alter table public.pr_results add column if not exists date date;
+alter table public.pr_results drop constraint if exists pr_results_origem;
+alter table public.pr_results add constraint pr_results_origem
+  check (event_id is not null or (movement_id is not null and date is not null));
+
 create table if not exists public.wods (
   id uuid primary key default gen_random_uuid(),
   date date not null,
