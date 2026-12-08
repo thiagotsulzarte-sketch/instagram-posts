@@ -52,6 +52,19 @@ alter table public.pr_results drop constraint if exists pr_results_origem;
 alter table public.pr_results add constraint pr_results_origem
   check (event_id is not null or (movement_id is not null and date is not null));
 
+-- Tipo de PR em movimentos de carga: RM (1RM, 3RM...) ou máximo de repetições (com % do 1RM e carga usada).
+alter table public.pr_events add column if not exists kind text not null default 'rm';
+alter table public.pr_events add column if not exists rm_reps int not null default 1;
+alter table public.pr_events add column if not exists pct int;
+alter table public.pr_results add column if not exists kind text not null default 'rm';
+alter table public.pr_results add column if not exists rm_reps int not null default 1;
+alter table public.pr_results add column if not exists pct int;
+alter table public.pr_results add column if not exists load numeric;
+alter table public.pr_events drop constraint if exists pr_events_kind;
+alter table public.pr_events add constraint pr_events_kind check (kind in ('rm','reps'));
+alter table public.pr_results drop constraint if exists pr_results_kind;
+alter table public.pr_results add constraint pr_results_kind check (kind in ('rm','reps'));
+
 create table if not exists public.wods (
   id uuid primary key default gen_random_uuid(),
   date date not null,
