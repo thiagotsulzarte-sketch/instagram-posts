@@ -153,7 +153,7 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 /* sheet */
 .sheet{position:fixed;inset:0;z-index:20}
 .sheet-bg{position:absolute;inset:0;background:rgba(0,0,0,.45)}
-.sheet-card{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--bg);border-radius:22px 22px 0 0;padding:20px max(18px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));animation:up .22s ease-out}
+.sheet-card{position:absolute;left:0;right:0;bottom:0;max-height:calc(100% - env(safe-area-inset-top,0px) - 28px);overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--bg);border-radius:22px 22px 0 0;padding:0 max(18px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));animation:up .22s ease-out}
 .sheet-card>*{max-width:640px;margin-left:auto;margin-right:auto}
 .sheet-card .h2{margin-top:0}
 @media(min-width:700px){.sheet-card{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);border-radius:22px;animation:none}}
@@ -182,3 +182,11 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .alert.gold{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--bg))}
 #backup{scroll-margin-top:96px}
+
+.sheet-top{position:sticky;top:0;z-index:2;display:flex;justify-content:flex-end;background:var(--bg);padding:12px 0 8px;margin-bottom:4px}
+.sheet-x{border:1px solid var(--line);background:var(--surface);color:var(--ink);font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px;cursor:pointer}
+.f input,.f select,.f textarea{min-width:0;max-width:100%;box-sizing:border-box}
+.f input[type=date],.f input[type=time],.f input[type=month]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-height:48px;text-align:left;color:var(--ink)}
+.f input::-webkit-date-and-time-value{text-align:left}
+.f{min-width:0}
+.two>*{min-width:0}

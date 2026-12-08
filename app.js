@@ -915,7 +915,11 @@ function contaView() {
 }
 
 /* ================= formulários (folhas) ================= */
-function openSheet(html, ctx) { S.ctx = ctx || null; $('#sheet-card').innerHTML = html; $('#sheet').hidden = false; }
+function openSheet(html, ctx) {
+  S.ctx = ctx || null;
+  $('#sheet-card').innerHTML = `<div class="sheet-top"><button class="sheet-x" data-act="close" aria-label="Fechar">✕ Fechar</button></div>${html}`;
+  $('#sheet-card').scrollTop = 0; $('#sheet').hidden = false;
+}
 function closeSheet() { const wasFreq = S.ctx?.freq; $('#sheet').hidden = true; $('#sheet-card').innerHTML = ''; S.ctx = null; if (wasFreq) S.freqMonth = 0; }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => { t.hidden = true; }, 2600); }
 const sheetHead = (t, sub) => `<h2 class="h2">${t}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}`;
