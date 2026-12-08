@@ -259,6 +259,10 @@ insert into public.movements (name, category, unit) values
   ('Nate','Hero WOD','rounds'),
   ('Badger','Hero WOD','tempo')
 on conflict (name) do nothing;
+-- WhatsApp do aluno e data em que o coach falou com ele (tira do alerta de faltas por 7 dias)
+alter table public.members add column if not exists phone text;
+alter table public.members add column if not exists contacted_at date;
+
 -- ============ CHECK-IN ============
 create table if not exists public.class_slots (
   id uuid primary key default gen_random_uuid(),

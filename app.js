@@ -147,7 +147,8 @@ function buildDemo() {
   const people = [['Coach (você)', 'coach@mycross.com.br', 'M', 1], ['Ana Souza', 'ana@exemplo.com', 'F'], ['Bruno Lima', 'bruno@exemplo.com', 'M'],
     ['Carla Dias', 'carla@exemplo.com', 'F'], ['Diego Rocha', 'diego@exemplo.com', 'M'], ['Fernanda Alves', 'fernanda@exemplo.com', 'F'],
     ['Gabriel Costa', 'gabriel@exemplo.com', 'M'], ['Rafael Nunes', 'rafael@exemplo.com', 'M'], ['Juliana Melo', 'juliana@exemplo.com', 'F', 0, 1]];
-  const members = people.map((p, i) => ({ id: 'm' + i, name: p[0], email: p[1], sex: p[2], is_admin: !!p[3], active: true, user_id: p[4] ? null : 'u' + i, invite_code: newCode(), created_at: '2026-01-05' }));
+  const members = people.map((p, i) => ({ id: 'm' + i, name: p[0], email: p[1], sex: p[2], is_admin: !!p[3], active: true, user_id: p[4] ? null : 'u' + i, invite_code: newCode(), created_at: '2026-01-05', phone: i % 3 === 2 ? null : `(11) 95555-01${pad2(i)}`, contacted_at: null }));
+  members[8].created_at = addDays(-6);
   const evDefs = [['Clean and Jerk', '2026-01-19'], ['Back Squat', '2026-03-10'], ['Fran', '2026-04-20'], ['Murph', '2026-05-25'], ['Clean and Jerk', '2026-06-08'],
     ['Back Squat', '2026-09-15'], ['Fran', '2026-10-20'], ['Clean and Jerk', '2026-12-01'], ['Deadlift', addDays(7)]];
   const pr_events = evDefs.map((e, i) => ({ id: 'e' + i, movement_id: mv(e[0]).id, date: e[1], notes: i === 8 ? 'Aquecimento às 18h40. Tragam munhequeira.' : '', created_at: e[1] }));
@@ -196,6 +197,7 @@ function buildDemo() {
     const ds = addDays(d), [y, mo, da] = ds.split('-').map(Number), wd = new Date(y, mo - 1, da).getDay();
     members.filter(m => m.user_id).forEach((m, i) => {
       if (rnd() < 0.45) return;
+      if ((m.id === 'm7' && d > -9) || (m.id === 'm6' && d > -5) || (m.id === 'm4' && d > -4)) return;
       const opts = class_slots.filter(s => s.weekday === wd); if (!opts.length) return;
       const time = wd === 6 ? '09:00' : busy[i % busy.length];
       checkins.push({ id: 'c' + checkins.length, member_id: m.id, date: ds, time });
@@ -330,6 +332,7 @@ const IC = {
 
 /* ================= telas principais ================= */
 function render() {
+  const nAway = awayList().length;
   const tabs = [['wod', 'Treino'], ['checkin', 'Check-in'], ['prs', 'PRs'], ['evo', 'Evolução']].concat(coach() ? [['alunos', 'Alunos']] : []).concat([['conta', 'Conta']]);
   const right = S.me.is_admin
     ? `<div class="mode" role="group" aria-label="Visão"><button class="${coach() ? 'on' : ''}" data-act="mode" data-v="coach">Coach</button><button class="${coach() ? '' : 'on'}" data-act="mode" data-v="aluno">Eu</button></div>`
@@ -337,7 +340,7 @@ function render() {
   $('#app').innerHTML = `${DEMO ? '<div class="demo">Modo demonstração · dados de exemplo</div>' : ''}
   <header class="top"><div class="top-in"><div class="brand"><img src="icons/logo.jpg" alt=""><span><b>MY</b>CROSS<small>PRs</small></span></div>${right}</div></header>
   <main class="main">${view()}</main>
-  <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}</button>`).join('')}</div></nav>`;
+  <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}${k === 'checkin' && nAway ? `<span class="badge">${nAway}</span>` : ''}</button>`).join('')}</div></nav>`;
   mountChart();
 }
 
@@ -575,7 +578,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? alertCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   const today = S.wods.filter(w => w.date === t);
   if (today.length) {
     h += today.map(w => {
@@ -613,6 +616,40 @@ function wodsView() {
   if (next.length) h += `<div class="group">Próximos</div><div class="list">${next.map(card).join('')}</div>`;
   if (past.length) h += `<div class="group">Treinos anteriores</div><div class="list">${past.map(card).join('')}</div>`;
   return h;
+}
+
+/* ---- alertas de falta + WhatsApp ---- */
+const ALERT_DAYS = 4, SNOOZE_DAYS = 7;
+const phoneDigits = p => { let d = String(p || '').replace(/\D/g, ''); if (d.length === 10 || d.length === 11) d = '55' + d; return d.length >= 12 ? d : ''; };
+const waLink = (m, text) => { const d = phoneDigits(m?.phone); return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : ''; };
+function daysSince(ds) { if (!ds) return null; const [y, m, d] = ds.slice(0, 10).split('-').map(Number); const a = new Date(y, m - 1, d), b = new Date(); b.setHours(0, 0, 0, 0); return Math.round((b - a) / 86400000); }
+function lastCheckin(memberId) { const t = todayStr(); return S.checkins.filter(c => c.member_id === memberId && c.date <= t).reduce((mx, c) => c.date > mx ? c.date : mx, ''); }
+/** Alunos ativos sem check-in há ALERT_DAYS dias ou mais, que ninguém chamou nos últimos SNOOZE_DAYS dias. */
+function awayList(includeSnoozed) {
+  if (!coach()) return [];
+  return S.members.filter(m => m.active && m.id !== S.me.id).map(m => {
+    const last = lastCheckin(m.id), days = last ? daysSince(last) : daysSince(m.created_at);
+    const snoozed = m.contacted_at && daysSince(m.contacted_at) < SNOOZE_DAYS;
+    return { m, last, days, snoozed };
+  }).filter(x => x.days != null && x.days >= ALERT_DAYS && (includeSnoozed || !x.snoozed)).sort((a, b) => b.days - a.days);
+}
+const missMsg = x => x.last
+  ? `Oi, ${firstName(x.m.name)}! Tudo bem? Senti sua falta no ${GYM}, faz ${x.days} dias que você não aparece. Tá tudo certo? Te espero no próximo treino! 💪`
+  : `Oi, ${firstName(x.m.name)}! Tudo bem? Ainda não te vi no ${GYM}. Precisa de ajuda com horário ou com o app? Te espero no próximo treino! 💪`;
+function alertCard() {
+  const n = awayList().length; if (!n) return '';
+  return `<button class="alert" data-act="go-alerts"><span class="dot"></span><span><b>${n} aluno${n > 1 ? 's' : ''} sem vir há ${ALERT_DAYS} dias ou mais</b><br><span class="small">Toque para ver e chamar no WhatsApp</span></span><span class="spacer"></span>›</button>`;
+}
+function awayRows(list) {
+  return list.map(x => {
+    const wa = waLink(x.m, missMsg(x));
+    return `<div class="away"><div class="card-main"><div class="card-t">${esc(x.m.name)}</div>
+      <div class="card-s">${x.last ? `${x.days} dias sem vir · último ${fmtShort(x.last)}` : 'nunca fez check-in'}${x.snoozed ? ` · você falou em ${fmtShort(x.m.contacted_at)}` : ''}</div></div>
+      <div class="row" style="gap:6px;justify-content:flex-end">
+        ${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn sm ghost" data-act="open-member" data-id="${esc(x.m.id)}">+ Telefone</button>`}
+        ${x.snoozed ? '' : `<button class="btn sm ghost" data-act="contacted" data-id="${esc(x.m.id)}">Já falei</button>`}
+      </div></div>`;
+  }).join('');
 }
 
 /* ---- Check-in ---- */
@@ -708,19 +745,26 @@ function checkinView() {
 }
 
 function freqRanking() {
-  const mk = monthKey(0), t = todayStr();
-  const rows = S.members.filter(m => m.active).map(m => {
-    const f = freqStats(m.id); return { m, n: f.month, week: f.week, last: f.last };
-  }).sort((a, b) => b.n - a.n || a.m.name.localeCompare(b.m.name, 'pt-BR'));
+  const mk = monthKey(0);
+  const rows = S.members.filter(m => m.active).map(m => { const f = freqStats(m.id); return { m, n: f.month, prev: f.prevMonth }; })
+    .sort((a, b) => b.n - a.n || a.m.name.localeCompare(b.m.name, 'pt-BR'));
   const max = Math.max(1, ...rows.map(r => r.n));
-  const away = rows.filter(r => !r.last || r.last < addDays(-7));
-  return `<p class="sub">Treinos de cada aluno em ${MESES_LONGOS[+mk.slice(5) - 1]} (cada check-in conta como um treino). Toque no nome para ver o calendário.</p>
-    ${rows.map(r => `<button class="mbar wide" data-act="freq-member" data-id="${esc(r.m.id)}"><span>${esc(r.m.name)}</span><div><i style="width:${r.n / max * 100}%"></i></div><b class="num">${r.n}</b></button>`).join('')}
-    ${away.length ? `<div class="group">Sem treinar há mais de 7 dias</div><div class="invite">${away.map(r => `${esc(r.m.name)} <span class="small">(${r.last ? 'último ' + fmtShort(r.last) : 'nunca fez check-in'})</span>`).join('<br>')}</div>` : ''}`;
+  const tot = rows.reduce((a, r) => a + r.n, 0), prevTot = rows.reduce((a, r) => a + r.prev, 0), came = rows.filter(r => r.n > 0).length;
+  const alerts = awayList(true);
+  return `<div class="stats">
+      <div class="stat"><div class="num">${tot}</div><div class="small">Treinos em ${MESES[+mk.slice(5) - 1]}</div></div>
+      <div class="stat"><div class="num">${came}<span class="small">/${rows.length}</span></div><div class="small">Alunos que vieram</div></div>
+      <div class="stat"><div class="num">${came ? (tot / came).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : 0}</div><div class="small">Média por aluno</div></div>
+      <div class="stat"><div class="num">${prevTot}</div><div class="small">Treinos no mês passado</div></div></div>
+    <div class="group">Atenção · sem vir há ${ALERT_DAYS} dias ou mais</div>
+    ${alerts.length ? `<div class="list">${awayRows(alerts)}</div><p class="small">“Já falei” tira o aluno do alerta por ${SNOOZE_DAYS} dias. Se ele continuar sem vir, o alerta volta.</p>` : '<div class="empty">Ninguém sumido. Todos treinaram nos últimos dias.</div>'}
+    <div class="group">Treinos de cada aluno em ${MESES_LONGOS[+mk.slice(5) - 1]}</div>
+    ${rows.map(r => `<button class="mbar wide" data-act="freq-member" data-id="${esc(r.m.id)}"><span>${esc(r.m.name)}</span><div><i style="width:${r.n / max * 100}%"></i></div><b class="num">${r.n}</b></button>`).join('')}`;
 }
 function sheetFreq(m) {
   S.freqMonth = 0;
-  openSheet(`${sheetHead(esc(m.name), 'Frequência (cada check-in conta como um treino)')}<div id="freqbox">${freqHTML(m.id, false)}</div>`, { member: m, freq: true });
+  const last = lastCheckin(m.id), wa = waLink(m, missMsg({ m, last, days: last ? daysSince(last) : 0 }));
+  openSheet(`${sheetHead(esc(m.name), 'Frequência (cada check-in conta como um treino)')}${wa ? `<a class="btn wa wide" style="margin-bottom:14px" href="${esc(wa)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : ''}<div id="freqbox">${freqHTML(m.id, false)}</div>`, { member: m, freq: true });
 }
 
 function sheetSlots() {
@@ -750,11 +794,12 @@ function wodView(id) {
 
 /* ---- Alunos ---- */
 function alunosView() {
+  const away = new Set(awayList().map(x => x.m.id));
   const st = m => !m.active ? pill('eq', 'Inativo') : m.user_id ? pill('up', 'Ativo') : pill('gold', 'Convite pendente');
   return `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
     <p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
     <div class="list">${S.members.map(m => `<button class="card" data-act="open-member" data-id="${esc(m.id)}">
-      <div class="card-main"><div class="card-t">${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.email)}</div></div>
+      <div class="card-main"><div class="card-t">${away.has(m.id) ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div></div>
       <div class="card-v">${st(m)}</div></button>`).join('')}</div>`;
 }
 
@@ -927,18 +972,22 @@ function sheetMember(m) {
       <form data-form="member">
         <label class="f">Nome<input name="name" required autocomplete="off"></label>
         <label class="f">E-mail<input name="email" type="email" required autocomplete="off" autocapitalize="off"></label>
+        <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" placeholder="(11) 91234-5678" autocomplete="off"></label>
         <label class="f">Sexo (para o ranking)<select name="sex"><option value="">—</option><option value="F">Feminino</option><option value="M">Masculino</option></select></label>
         <button class="btn wide">Adicionar e gerar convite</button>
       </form>`, {});
     return;
   }
   const pending = !m.user_id;
+  const wa = waLink(m, `Oi, ${firstName(m.name)}! Tudo bem?`);
   openSheet(`${sheetHead(esc(m.name), esc(m.email))}
+    ${wa ? `<a class="btn wa wide" style="margin-bottom:14px" href="${esc(wa)}" target="_blank" rel="noopener">Conversar no WhatsApp</a>` : ''}
     ${m.id !== S.me.id ? `<div class="invite"><div class="small">${pending ? 'Código de convite' : 'Já fez o primeiro acesso. Código usado'}</div><div class="code">${esc(m.invite_code)}</div>
-      ${pending ? `<div class="row" style="margin-top:12px"><a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(inviteText(m))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+      ${pending ? `<div class="row" style="margin-top:12px"><a class="btn sm wa" href="${esc(waLink(m, inviteText(m)) || 'https://wa.me/?text=' + encodeURIComponent(inviteText(m)))}" target="_blank" rel="noopener">Enviar convite no WhatsApp</a>
       <button class="btn sm ghost" data-act="copy-invite">Copiar mensagem</button></div>` : ''}</div>` : ''}
     <form data-form="member">
       <label class="f">Nome<input name="name" value="${esc(m.name)}" required></label>
+      <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" value="${esc(m.phone || '')}" placeholder="(11) 91234-5678"></label>
       <label class="f">Sexo (para o ranking)<select name="sex"><option value="">—</option><option value="F"${m.sex === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${m.sex === 'M' ? ' selected' : ''}>Masculino</option></select></label>
       <button class="btn wide">Salvar</button>
     </form>
@@ -978,6 +1027,11 @@ const ACT = {
     S.freqMonth = Math.min(0, (S.freqMonth || 0) + Number(el.dataset.d));
     if (S.ctx?.freq) $('#freqbox').innerHTML = freqHTML(S.ctx.member.id, false); else render();
   },
+  'go-alerts': () => { S.tab = 'checkin'; S.ciMode = 'freq'; S.view = null; render(); scrollTo(0, 0); },
+  contacted: el => guard(async () => {
+    await DB.update('members', el.dataset.id, { contacted_at: todayStr() });
+    await refresh(); toast('Anotado. Sai do alerta por 7 dias');
+  }),
   'freq-member': el => sheetFreq(memById(el.dataset.id)),
   'member-freq': () => sheetFreq(S.ctx.member),
   'ci-do': el => guard(async () => {
@@ -1142,10 +1196,10 @@ const FORM = {
   async member(fd) {
     const m = S.ctx.member;
     if (m) {
-      await DB.update('members', m.id, { name: String(fd.get('name')).trim(), sex: fd.get('sex') || null });
+      await DB.update('members', m.id, { name: String(fd.get('name')).trim(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null });
       closeSheet(); await refresh(); toast('Salvo'); return;
     }
-    const row = { name: String(fd.get('name')).trim(), email: String(fd.get('email')).trim().toLowerCase(), sex: fd.get('sex') || null };
+    const row = { name: String(fd.get('name')).trim(), email: String(fd.get('email')).trim().toLowerCase(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null };
     const created = await DB.insert('members', row);
     await loadAll(); render(); sheetMember(memById(created.id) || created); toast('Aluno adicionado. Envie o convite!');
   }
