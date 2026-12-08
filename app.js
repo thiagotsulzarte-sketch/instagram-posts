@@ -337,8 +337,10 @@ function render() {
   const right = S.me.is_admin
     ? `<div class="mode" role="group" aria-label="Visão"><button class="${coach() ? 'on' : ''}" data-act="mode" data-v="coach">Coach</button><button class="${coach() ? '' : 'on'}" data-act="mode" data-v="aluno">Eu</button></div>`
     : `<div class="who">${esc(firstName(S.me.name))}<br>Aluno</div>`;
+  const nav = S.view ? `<button class="hb" data-act="back" aria-label="Voltar">‹ Voltar</button>`
+    : S.tab !== 'wod' ? `<button class="hb" data-act="home" aria-label="Voltar para o início">‹ Início</button>` : '';
   $('#app').innerHTML = `${DEMO ? '<div class="demo">Modo demonstração · dados de exemplo</div>' : ''}
-  <header class="top"><div class="top-in"><div class="brand"><img src="icons/logo.jpg" alt=""><span><b>MY</b>CROSS<small>PRs</small></span></div>${right}</div></header>
+  <header class="top"><div class="top-in">${nav}<button class="brand" data-act="home" aria-label="Início"><img src="icons/logo.jpg" alt=""><span><b>MY</b>CROSS<small>PRs</small></span></button>${right}</div></header>
   <main class="main">${view()}</main>
   <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}${k === 'checkin' && nAway ? `<span class="badge">${nAway}</span>` : ''}</button>`).join('')}</div></nav>`;
   mountChart();
@@ -354,7 +356,7 @@ function view() {
 
 const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${S[key] === v ? 'on' : ''}" data-act="set" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
-const back = () => `<button class="back" data-act="back">‹ Voltar</button>`;
+const back = () => ''; // o botão Voltar agora fica fixo no topo
 const sexOk = memberId => !S.sex || memById(memberId)?.sex === S.sex;
 
 /* ---- PRs ---- */
@@ -1007,7 +1009,8 @@ async function guard(fn) { try { await fn(); } catch (err) { toast(err.message |
 const ACT = {
   tab: el => { S.tab = el.dataset.k; S.view = null; render(); scrollTo(0, 0); },
   set: el => { S[el.dataset.k] = el.dataset.v; render(); },
-  back: () => { S.view = null; render(); },
+  back: () => { S.view = null; render(); scrollTo(0, 0); },
+  home: () => { S.tab = 'wod'; S.view = null; render(); scrollTo(0, 0); },
   close: () => closeSheet(),
   'new-event': () => sheetEvent(null),
   'edit-event': el => sheetEvent(evById(el.dataset.id)),
