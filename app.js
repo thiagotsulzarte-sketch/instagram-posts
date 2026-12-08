@@ -175,6 +175,7 @@ function buildDemo() {
     .forEach(([date, value]) => pr_results.push({ id: 'r' + pr_results.length, event_id: null, movement_id: mv('Back Squat').id, date, member_id: 'm1', kind: 'reps', pct: 70, load: 57.5, value, notes: '', created_at: date }));
   pr_events.push({ id: 'e9', movement_id: mv('Back Squat').id, date: addDays(3), kind: 'reps', rm_reps: 1, pct: 75, notes: 'Máximo de repetições com 75% do seu 1RM', created_at: addDays(-1) });
   const wods = [
+    { id: 'w9', date: addDays(0), title: 'Chipper de terça', description: 'Aquecimento\n3 rounds: 200 m corrida, 10 air squat, 10 PVC pass-through\n\nForça\nBack Squat 5x5 a 70%\n\nWOD · For time (cap 18 min)\n50 Double Under\n40 Wall Ball 9/6 kg\n30 Kettlebell Swing 24/16 kg\n20 Box Jump 60/50 cm\n10 Power Clean 60/40 kg', score_type: 'tempo', cap_minutes: 18 },
     { id: 'w0', date: addDays(-1), title: 'Thruster + Burpee', description: 'For time · 21-15-9\nThruster 43/30 kg\nBar-facing burpee', score_type: 'tempo', cap_minutes: 10 },
     { id: 'w1', date: addDays(-3), title: 'AMRAP 15', description: 'AMRAP 15 min\n5 Pull-up\n10 Push-up\n15 Air squat', score_type: 'rounds', cap_minutes: 15 },
     { id: 'w2', date: addDays(-5), title: 'Força: Front Squat 3RM', description: 'Encontre a carga máxima para 3 repetições de Front Squat.', score_type: 'kg', cap_minutes: null }
@@ -186,7 +187,21 @@ function buildDemo() {
     if (m.id === 'm1' || rnd() > 0.2) wod_results.push({ id: 'wr' + wod_results.length, wod_id: 'w1', member_id: m.id, rx, finished: true, value: (m.id === 'm1' ? 14 : 11 + Math.floor(rnd() * 8)) * 1000 + Math.floor(rnd() * 30), notes: '' });
     if (m.id !== 'm1' && rnd() > 0.3) wod_results.push({ id: 'wr' + wod_results.length, wod_id: 'w2', member_id: m.id, rx: true, finished: true, value: Math.round((m.sex === 'F' ? 55 : 85) * (0.85 + rnd() * 0.3)), notes: '' });
   });
-  return { members, movements, pr_events, pr_results, wods, wod_results };
+  const class_slots = [];
+  [1, 2, 3, 4, 5].forEach(wd => ['07:00', '08:00', '09:00', '17:00', '18:00', '19:10', '20:20'].forEach(time => class_slots.push({ id: `s${wd}${time}`, weekday: wd, time, capacity: null })));
+  class_slots.push({ id: 's6', weekday: 6, time: '09:00', capacity: null });
+  const checkins = [];
+  const busy = ['07:00', '18:00', '19:10', '08:00', '20:20', '17:00', '09:00'];
+  for (let d = -20; d <= 1; d++) {
+    const ds = addDays(d), [y, mo, da] = ds.split('-').map(Number), wd = new Date(y, mo - 1, da).getDay();
+    members.filter(m => m.user_id).forEach((m, i) => {
+      if (rnd() < 0.45) return;
+      const opts = class_slots.filter(s => s.weekday === wd); if (!opts.length) return;
+      const time = wd === 6 ? '09:00' : busy[i % busy.length];
+      checkins.push({ id: 'c' + checkins.length, member_id: m.id, date: ds, time });
+    });
+  }
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins };
 }
 
 function demoBackend() {
@@ -197,7 +212,7 @@ function demoBackend() {
     if (!me) return [];
     if (me.is_admin) return D[t];
     if (t === 'members') return D.members.filter(m => m.id === meId);
-    if (t === 'pr_results' || t === 'wod_results') return D[t].filter(r => r.member_id === meId);
+    if (t === 'pr_results' || t === 'wod_results' || t === 'checkins') return D[t].filter(r => r.member_id === meId);
     return D[t];
   };
   const defaults = { members: () => ({ is_admin: false, active: true, user_id: null, invite_code: newCode() }), wod_results: () => ({ rx: true, finished: true }) };
@@ -223,6 +238,16 @@ function demoBackend() {
       return this.insert(t, row);
     },
     async rpc(fn, a) {
+      if (fn === 'do_checkin') {
+        const other = D.checkins.find(c => c.member_id === meId && c.date === a.p_date && c.time !== a.p_time);
+        if (other) throw new Error(`Você já fez check-in às ${other.time} neste dia. Cancele para trocar de horário.`);
+        if (!D.checkins.some(c => c.member_id === meId && c.date === a.p_date && c.time === a.p_time)) D.checkins.push({ id: 'c' + (n++), member_id: meId, date: a.p_date, time: a.p_time });
+        return null;
+      }
+      if (fn === 'checkin_counts') {
+        const m = {}; D.checkins.filter(c => c.date === a.p_date).forEach(c => { m[c.time] = (m[c.time] || 0) + 1; });
+        return Object.entries(m).map(([time, total]) => ({ time, total }));
+      }
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
     }
@@ -232,9 +257,9 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [],
-  tab: 'prs', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results'];
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], ciDate: '', ciCounts: {},
+  tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins'];
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -245,6 +270,7 @@ const sortVals = unit => (a, b) => UNITS[unit].lower ? a.value - b.value : b.val
 async function loadAll() {
   const res = await Promise.all(TABLES.map(t => DB.all(t)));
   TABLES.forEach((t, i) => { S[t] = res[i]; });
+  S.ciCounts = {};
   S.members.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
@@ -298,12 +324,13 @@ const IC = {
   evo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/><path d="M15 6h5v5"/></svg>',
   wod: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2h6v4H9zM8 11h8M8 15h5"/></svg>',
   alunos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.4 0 4 1.6 4.6 4.5"/></svg>',
+  checkin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/><path d="M9 15l2 2 4-4"/></svg>',
   conta: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="9" r="4"/><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"/></svg>'
 };
 
 /* ================= telas principais ================= */
 function render() {
-  const tabs = [['prs', 'PRs'], ['evo', 'Evolução'], ['wod', 'Treinos']].concat(coach() ? [['alunos', 'Alunos']] : []).concat([['conta', 'Conta']]);
+  const tabs = [['wod', 'Treino'], ['checkin', 'Check-in'], ['prs', 'PRs'], ['evo', 'Evolução']].concat(coach() ? [['alunos', 'Alunos']] : []).concat([['conta', 'Conta']]);
   const right = S.me.is_admin
     ? `<div class="mode" role="group" aria-label="Visão"><button class="${coach() ? 'on' : ''}" data-act="mode" data-v="coach">Coach</button><button class="${coach() ? '' : 'on'}" data-act="mode" data-v="aluno">Eu</button></div>`
     : `<div class="who">${esc(firstName(S.me.name))}<br>Aluno</div>`;
@@ -319,7 +346,7 @@ function view() {
   if (v?.name === 'event') return eventView(v.id);
   if (v?.name === 'movement') return movementView(v.member, v.mov, v.key);
   if (v?.name === 'wod') return wodView(v.id);
-  return ({ prs: prsView, evo: evoView, wod: wodsView, alunos: alunosView, conta: contaView }[S.tab] || prsView)();
+  return ({ prs: prsView, evo: evoView, wod: wodsView, checkin: checkinView, alunos: alunosView, conta: contaView }[S.tab] || wodsView)();
 }
 
 const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${S[key] === v ? 'on' : ''}" data-act="set" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -542,34 +569,118 @@ function wodScore(w, r) {
 function wodSort(w) {
   return (a, b) => (b.rx - a.rx) || (w.score_type === 'tempo' ? ((b.finished - a.finished) || (a.finished ? a.value - b.value : b.value - a.value)) : b.value - a.value);
 }
+function wodScoreHTML(w, r) {
+  const sc = wodScore(w, r);
+  return `<div class="num">${esc(sc.v)}</div><div class="small">${esc(sc.u)}</div><div style="margin-top:4px">${pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}</div>`;
+}
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `<div class="row"><h1 class="h1">Treinos</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>
-    <p class="sub">${admin ? 'Cadastre o treino do dia. Quem quiser lança o score: RX ou Scaled, se fechou no cap.' : 'Lance seu score do treino: RX ou Scaled, e se fechou dentro do time cap.'}</p>`;
+  let h = `<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  const today = S.wods.filter(w => w.date === t);
+  if (today.length) {
+    h += today.map(w => {
+      const rs = S.wod_results.filter(r => r.wod_id === w.id), mine = rs.find(r => r.member_id === S.me.id);
+      return `<div class="wod-today"><div class="small">Treino de hoje · ${fmtDate(w.date)}</div>
+        <h2 class="h2" style="margin:6px 0 4px">${esc(w.title)}</h2>
+        <div class="small">${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · time cap ' + esc(w.cap_minutes) + ' min' : ''}</div>
+        ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}
+        ${admin ? `<div class="row"><button class="btn sm" data-act="open-wod" data-id="${esc(w.id)}">Ver scores (${rs.length})</button><button class="btn sm ghost" data-act="edit-wod" data-id="${esc(w.id)}">Editar</button></div>`
+          : mine ? `<div class="row"><span>Seu score:</span>${pill('up', wodScore(w, mine).v + ' ' + wodScore(w, mine).u)}${pill(mine.rx ? 'blue' : 'eq', mine.rx ? 'RX' : 'Scaled')}<span class="spacer"></span><button class="btn sm ghost" data-act="open-wod" data-id="${esc(w.id)}">Editar</button></div>`
+          : `<button class="btn wide" data-act="open-wod" data-id="${esc(w.id)}">Lançar meu score</button>`}
+      </div>`;
+    }).join('');
+  } else {
+    h += `<div class="empty" style="margin-bottom:8px">${admin ? 'Você ainda não publicou o treino de hoje. Toque em “+ Novo treino”.' : 'O treino de hoje ainda não foi publicado.'}</div>`;
+  }
   if (!admin) {
     const mine = S.wod_results.filter(r => r.member_id === S.me.id);
     const timed = mine.filter(r => wodById(r.wod_id)?.score_type === 'tempo');
-    h += `<div class="stats"><div class="stat"><div class="num">${mine.length}</div><div class="small">Treinos lançados</div></div>
+    if (mine.length) h += `<div class="stats" style="margin-top:14px"><div class="stat"><div class="num">${mine.length}</div><div class="small">Scores lançados</div></div>
       <div class="stat"><div class="num">${timed.filter(r => r.finished).length}/${timed.length}</div><div class="small">Fechou no cap</div></div>
       <div class="stat"><div class="num">${mine.filter(r => r.rx).length}</div><div class="small">Feitos RX</div></div></div>`;
   }
-  if (!S.wods.length) return h + `<div class="empty">${admin ? 'Nenhum treino cadastrado. Toque em “+ Novo treino”.' : 'Nenhum treino cadastrado ainda.'}</div>`;
-  const list = [...S.wods].sort((a, b) => b.date.localeCompare(a.date));
-  h += `<div class="list">${list.map(w => {
+  const card = w => {
     const rs = S.wod_results.filter(r => r.wod_id === w.id);
     let right;
     if (admin) right = `<div class="num">${rs.length}</div><div class="small">score${rs.length === 1 ? '' : 's'}</div>`;
-    else {
-      const r = rs.find(x => x.member_id === S.me.id);
-      if (r) { const sc = wodScore(w, r); right = `<div class="num">${esc(sc.v)}</div><div class="small">${esc(sc.u)}</div><div style="margin-top:4px">${pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}</div>`; }
-      else right = pill('blue', 'Lançar');
-    }
+    else { const r = rs.find(x => x.member_id === S.me.id); right = r ? wodScoreHTML(w, r) : (w.date <= t ? pill('blue', 'Lançar') : ''); }
     return `<button class="card" data-act="open-wod" data-id="${esc(w.id)}">${dayBadge(w.date, w.date > t)}
       <div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</div></div>
       <div class="card-v">${right}</div></button>`;
+  };
+  const next = S.wods.filter(w => w.date > t).sort((a, b) => a.date.localeCompare(b.date));
+  const past = S.wods.filter(w => w.date < t).sort((a, b) => b.date.localeCompare(a.date));
+  if (next.length) h += `<div class="group">Próximos</div><div class="list">${next.map(card).join('')}</div>`;
+  if (past.length) h += `<div class="group">Treinos anteriores</div><div class="list">${past.map(card).join('')}</div>`;
+  return h;
+}
+
+/* ---- Check-in ---- */
+const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+const WD_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const weekdayOf = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
+const nowHM = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const minus10 = hm => { const [h, m] = hm.split(':').map(Number), t = h * 60 + m + 10; return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; };
+const closed = (date, time) => date < todayStr() || (date === todayStr() && minus10(time) < nowHM());
+const slotsFor = ds => S.class_slots.filter(s => s.weekday === weekdayOf(ds)).sort((a, b) => a.time.localeCompare(b.time));
+
+async function loadCounts(date) {
+  if (coach()) return;
+  try {
+    const rows = await DB.rpc('checkin_counts', { p_date: date }) || [];
+    S.ciCounts[date] = Object.fromEntries(rows.map(r => [r.time, Number(r.total)]));
+  } catch (err) { S.ciCounts[date] = {}; toast(err.message); }
+  if (S.tab === 'checkin' && S.ciDate === date && !S.view) render();
+}
+function countAt(date, time) {
+  if (coach()) return S.checkins.filter(c => c.date === date && c.time === time).length;
+  const c = S.ciCounts[date]; return c ? (c[time] || 0) : null;
+}
+
+function checkinView() {
+  const admin = coach(), t = todayStr();
+  if (!S.ciDate || S.ciDate < t) S.ciDate = t;
+  const date = S.ciDate;
+  if (!admin && !(date in S.ciCounts)) { S.ciCounts[date] = undefined; loadCounts(date); }
+  const [ty, tm] = t.split('-');
+  const monthCount = S.checkins.filter(c => c.member_id === S.me.id && c.date.startsWith(`${ty}-${tm}`) && c.date <= t).length;
+  let h = `<div class="row"><h1 class="h1">Check-in</h1><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="slots">Horários</button>' : ''}</div>
+    <p class="sub">${admin ? 'Veja quem confirmou em cada aula.' : `Confirme a aula que você vai fazer. Este mês você já treinou <b>${monthCount}</b> ${monthCount === 1 ? 'vez' : 'vezes'}.`}</p>
+    <div class="days">${Array.from({ length: 7 }, (_, i) => addDays(i)).map((d, i) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
+      <span>${i === 0 ? 'Hoje' : i === 1 ? 'Amanhã' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
+  const slots = slotsFor(date);
+  const dayMine = S.checkins.some(c => c.member_id === S.me.id && c.date === date);
+  if (!slots.length) return h + `<div class="empty">Sem aulas ${date === t ? 'hoje' : 'neste dia'}.</div>`;
+  h += `<div class="list">${slots.map(s => {
+    const mine = S.checkins.find(c => c.member_id === S.me.id && c.date === date && c.time === s.time);
+    const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = closed(date, s.time);
+    const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} confirmado${n === 1 ? '' : 's'}`;
+    let btn;
+    if (mine) btn = isClosed ? pill('up', '✓ Você foi') : `<div class="ci-done">${pill('up', '✓ Confirmado')}<button class="link" data-act="ci-cancel" data-id="${esc(mine.id)}">Cancelar</button></div>`;
+    else if (isClosed) btn = pill('eq', 'Encerrada');
+    else if (dayMine) btn = '';
+    else if (full) btn = pill('down', 'Lotada');
+    else btn = `<button class="btn sm" data-act="ci-do" data-time="${esc(s.time)}">Fazer check-in</button>`;
+    const names = admin ? S.checkins.filter(c => c.date === date && c.time === s.time).map(c => memById(c.member_id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')) : [];
+    return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
+      <div class="card-main"><div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
+      ${admin ? `<div class="names">${names.length ? names.map(esc).join(' · ') : '<span class="small">Ninguém confirmou ainda.</span>'}</div>` : ''}</div>`;
   }).join('')}</div>`;
   return h;
 }
+
+function sheetSlots() {
+  const byDay = [1, 2, 3, 4, 5, 6, 0].map(wd => ({ wd, slots: S.class_slots.filter(s => s.weekday === wd).sort((a, b) => a.time.localeCompare(b.time)) }));
+  openSheet(`${sheetHead('Horários das aulas', 'Os alunos fazem check-in nesses horários. Deixe “vagas” vazio para não ter limite.')}
+    ${byDay.map(d => `<div class="group" style="margin-top:12px">${WEEKDAYS[d.wd]}</div><div class="chips">${d.slots.length ? d.slots.map(s => `<span class="chip">${esc(s.time)}${s.capacity ? ` · ${esc(s.capacity)} vagas` : ''} <button class="x" data-act="slot-del" data-id="${esc(s.id)}" aria-label="Remover">×</button></span>`).join('') : '<span class="small">Sem aulas</span>'}</div>`).join('')}
+    <form data-form="slot" style="margin-top:18px">
+      <div class="two"><label class="f">Dia<select name="weekday">${[1, 2, 3, 4, 5, 6, 0].map(wd => `<option value="${wd}">${WEEKDAYS[wd]}</option>`).join('')}<option value="weekdays">Segunda a sexta</option></select></label>
+      <label class="f">Horário<input type="time" name="time" required></label></div>
+      <label class="f">Vagas (opcional)<input name="capacity" inputmode="numeric" placeholder="Sem limite"></label>
+      <button class="btn wide">Adicionar horário</button>
+    </form>`, {});
+}
+
 function wodView(id) {
   const w = wodById(id); if (!w) { S.view = null; return wodsView(); }
   const rs = S.wod_results.filter(r => r.wod_id === id && sexOk(r.member_id)).sort(wodSort(w));
@@ -769,7 +880,7 @@ function sheetMember(m) {
   }
   const pending = !m.user_id;
   openSheet(`${sheetHead(esc(m.name), esc(m.email))}
-    ${!m.is_admin ? `<div class="invite"><div class="small">${pending ? 'Código de convite' : 'Já fez o primeiro acesso. Código usado'}</div><div class="code">${esc(m.invite_code)}</div>
+    ${m.id !== S.me.id ? `<div class="invite"><div class="small">${pending ? 'Código de convite' : 'Já fez o primeiro acesso. Código usado'}</div><div class="code">${esc(m.invite_code)}</div>
       ${pending ? `<div class="row" style="margin-top:12px"><a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(inviteText(m))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>
       <button class="btn sm ghost" data-act="copy-invite">Copiar mensagem</button></div>` : ''}</div>` : ''}
     <form data-form="member">
@@ -779,6 +890,7 @@ function sheetMember(m) {
     </form>
     <div class="list" style="margin-top:12px">
       <button class="btn ghost wide" data-act="member-evo">Ver evolução</button>
+      ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? 'Tirar de administrador' : 'Tornar administrador(a)'}</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>
       <button class="btn danger wide" data-act="toggle-member">${m.active ? 'Desativar aluno' : 'Reativar aluno'}</button>` : ''}
     </div>`, { member: m });
@@ -806,6 +918,24 @@ const ACT = {
     S.mode = el.dataset.v; try { localStorage.setItem('mycross-mode', S.mode); } catch {}
     S.view = null; if (!coach() && S.tab === 'alunos') S.tab = 'prs'; render(); scrollTo(0, 0);
   },
+  'ci-day': el => { S.ciDate = el.dataset.d; render(); },
+  'ci-do': el => guard(async () => {
+    el.disabled = true;
+    await DB.rpc('do_checkin', { p_date: S.ciDate, p_time: el.dataset.time });
+    await refresh(); toast(`Check-in feito para as ${el.dataset.time}!`);
+  }),
+  'ci-cancel': el => guard(async () => {
+    if (!confirm('Cancelar seu check-in nesta aula?')) return;
+    await DB.remove('checkins', el.dataset.id); await refresh(); toast('Check-in cancelado');
+  }),
+  slots: () => sheetSlots(),
+  'slot-del': el => guard(async () => { await DB.remove('class_slots', el.dataset.id); await loadAll(); render(); sheetSlots(); }),
+  'toggle-admin': () => guard(async () => {
+    const m = S.ctx.member;
+    if (!confirm(m.is_admin ? `Tirar ${m.name} de administrador?` : `Tornar ${m.name} administrador(a)? Vai poder ver todos os PRs, cadastrar alunos, marcar PRs e treinos.`)) return;
+    await DB.update('members', m.id, { is_admin: !m.is_admin });
+    await loadAll(); render(); sheetMember(memById(m.id)); toast(m.is_admin ? 'Não é mais administrador' : 'Agora é administrador(a)');
+  }),
   series: el => { S.view.key = el.dataset.key; render(); },
   'rank-key': el => { S.rankKey = el.dataset.key; render(); },
   'edit-attempt': el => {
@@ -855,7 +985,7 @@ const ACT = {
     if (!confirm('Apagar este score?')) return;
     await DB.remove('wod_results', S.ctx.existing.id); closeSheet(); await refresh(); toast('Score apagado');
   }),
-  logout: () => guard(async () => { await DB.signOut(); S.me = null; S.view = null; S.tab = 'prs'; loginScreen('login'); })
+  logout: () => guard(async () => { await DB.signOut(); S.me = null; S.view = null; S.tab = 'wod'; loginScreen('login'); })
 };
 
 const CHANGE = {
@@ -919,6 +1049,13 @@ const FORM = {
     else await DB.insert('pr_results', { member_id: member, event_id: null, ...row });
     closeSheet(); await refresh();
     toast(prevBest && isBetter(unit, data.value, prevBest.value) ? `Novo recorde! ${deltaTxt(unit, data.value, prevBest.value)}` : 'PR salvo');
+  },
+  async slot(fd) {
+    const time = String(fd.get('time') || '').slice(0, 5); if (!/^\d\d:\d\d$/.test(time)) throw new Error('Informe o horário');
+    const cap = parseInt(fd.get('capacity'), 10) || null, wd = fd.get('weekday');
+    const days = wd === 'weekdays' ? [1, 2, 3, 4, 5] : [Number(wd)];
+    for (const weekday of days) if (!S.class_slots.some(s => s.weekday === weekday && s.time === time)) await DB.insert('class_slots', { weekday, time, capacity: cap });
+    await loadAll(); render(); sheetSlots(); toast('Horário adicionado');
   },
   async wod(fd) {
     const cap = String(fd.get('cap') || '').trim();

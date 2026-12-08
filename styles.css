@@ -102,6 +102,22 @@ label.f{display:grid;gap:6px;font-size:14px;font-weight:600;margin-bottom:14px}
 .fig text{font:600 12px Inter,sans-serif;fill:var(--muted)}
 button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:left;color:inherit;font:inherit;cursor:pointer}
 .spark{flex:none}
+.wod-today{background:var(--surface);border-radius:18px;padding:16px;border-left:4px solid var(--blue);margin-bottom:8px}
+.wod-desc{white-space:pre-wrap;font-size:16px;line-height:1.55;margin:14px 0;padding-top:12px;border-top:1px solid var(--line)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:16px}
+.day{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 2px;display:grid;justify-items:center;cursor:pointer;color:var(--ink)}
+.day span{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap}
+.day b{font:800 22px/1.1 "Barlow Condensed",sans-serif}
+.day.on{background:var(--blue);border-color:var(--blue)}
+.day.on span{color:#fff}
+.slot{background:var(--surface);border-radius:16px;padding:12px 14px}
+.slot.mine{outline:2px solid var(--up)}
+.slot-row{display:flex;align-items:center;gap:14px}
+.slot-time{font-size:34px;font-weight:800;line-height:1;min-width:84px}
+.names{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:14px;line-height:1.6}
+.ci-done{display:grid;justify-items:end}
+.ci-done .link{padding:4px 0;font-size:13px}
+.x{border:0;background:none;color:var(--down);font-size:18px;line-height:1;padding:0 0 0 6px;cursor:pointer}
 .flabel{font-size:14px;font-weight:600;margin-bottom:8px}
 .kind{color:var(--accent-text);font-weight:700}
 .mode{display:flex;background:var(--surface);border-radius:10px;padding:3px;gap:2px}

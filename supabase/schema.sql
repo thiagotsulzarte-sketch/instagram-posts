@@ -259,3 +259,66 @@ insert into public.movements (name, category, unit) values
   ('Nate','Hero WOD','rounds'),
   ('Badger','Hero WOD','tempo')
 on conflict (name) do nothing;
+-- ============ CHECK-IN ============
+create table if not exists public.class_slots (
+  id uuid primary key default gen_random_uuid(),
+  weekday int not null check (weekday between 0 and 6),
+  time text not null check (time ~ '^[0-2][0-9]:[0-5][0-9]$'),
+  capacity int,
+  created_at timestamptz not null default now(),
+  unique (weekday, time)
+);
+create table if not exists public.checkins (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  date date not null,
+  time text not null,
+  created_at timestamptz not null default now(),
+  unique (member_id, date, time)
+);
+alter table public.class_slots enable row level security;
+alter table public.checkins enable row level security;
+drop policy if exists sel on public.class_slots;
+drop policy if exists adm on public.class_slots;
+create policy sel on public.class_slots for select using (my_member_id() is not null);
+create policy adm on public.class_slots for all using (is_admin()) with check (is_admin());
+drop policy if exists ver on public.checkins;
+drop policy if exists cancelar on public.checkins;
+drop policy if exists adm on public.checkins;
+create policy ver on public.checkins for select using (member_id = my_member_id() or is_admin());
+create policy cancelar on public.checkins for delete using (member_id = my_member_id() or is_admin());
+create policy adm on public.checkins for insert with check (is_admin());
+grant select, insert, update, delete on public.class_slots, public.checkins to authenticated;
+
+-- Aluno faz check-in por aqui: confere horário, vagas e se a aula já começou (horário de Brasília).
+create or replace function public.do_checkin(p_date date, p_time text) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_member uuid := my_member_id(); v_now timestamp := now() at time zone 'America/Sao_Paulo'; v_cap int;
+begin
+  if v_member is null then raise exception 'Faça login primeiro'; end if;
+  if p_date < v_now::date or p_date > v_now::date + 7 then raise exception 'Check-in só para hoje e os próximos 7 dias'; end if;
+  if p_date + p_time::time < v_now - interval '10 minutes' then raise exception 'Essa aula já começou'; end if;
+  select capacity into v_cap from class_slots where weekday = extract(dow from p_date)::int and time = p_time;
+  if not found then raise exception 'Não há aula nesse horário'; end if;
+  if exists (select 1 from checkins where member_id = v_member and date = p_date and time <> p_time) then
+    raise exception 'Você já fez check-in neste dia. Cancele para trocar de horário.';
+  end if;
+  if v_cap is not null and (select count(*) from checkins where date = p_date and time = p_time) >= v_cap then
+    raise exception 'Aula lotada';
+  end if;
+  insert into checkins (member_id, date, time) values (v_member, p_date, p_time) on conflict do nothing;
+end $$;
+
+-- Quantas pessoas confirmaram em cada aula do dia (o aluno vê o número, não os nomes).
+create or replace function public.checkin_counts(p_date date) returns table (time text, total int)
+language sql stable security definer set search_path = public as $$
+  select c.time, count(*)::int from checkins c where c.date = p_date and my_member_id() is not null group by c.time
+$$;
+revoke execute on function public.do_checkin(date, text), public.checkin_counts(date) from public, anon;
+grant execute on function public.do_checkin(date, text), public.checkin_counts(date) to authenticated;
+
+-- Horários: segunda a sexta 7h, 8h, 9h, 17h, 18h, 19h10, 20h20 · sábado 9h
+insert into public.class_slots (weekday, time)
+select d, t from unnest(array[1,2,3,4,5]) d, unnest(array['07:00','08:00','09:00','17:00','18:00','19:10','20:20']) t
+union all select 6, '09:00'
+on conflict (weekday, time) do nothing;
