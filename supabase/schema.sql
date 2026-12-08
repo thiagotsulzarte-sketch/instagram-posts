@@ -259,6 +259,9 @@ insert into public.movements (name, category, unit) values
   ('Nate','Hero WOD','rounds'),
   ('Badger','Hero WOD','tempo')
 on conflict (name) do nothing;
+-- Coach pode bloquear o check-in de um aluno (o aluno não consegue se desbloquear)
+alter table public.members add column if not exists checkin_blocked boolean not null default false;
+
 -- WhatsApp do aluno e data em que o coach falou com ele (tira do alerta de faltas por 7 dias)
 alter table public.members add column if not exists phone text;
 alter table public.members add column if not exists contacted_at date;
@@ -300,6 +303,9 @@ language plpgsql security definer set search_path = public as $$
 declare v_member uuid := my_member_id(); v_now timestamp := now() at time zone 'America/Sao_Paulo'; v_cap int;
 begin
   if v_member is null then raise exception 'Faça login primeiro'; end if;
+  if exists (select 1 from members where id = v_member and checkin_blocked) then
+    raise exception 'Seu check-in está bloqueado. Entre em contato com o administrador.';
+  end if;
   if p_date <> v_now::date then raise exception 'O check-in só pode ser feito no dia da aula'; end if;
   if p_date + p_time::time < v_now - interval '10 minutes' then raise exception 'Essa aula já começou'; end if;
   select s.capacity into v_cap from class_slots s where s.weekday = extract(dow from p_date)::int and s.time = p_time;

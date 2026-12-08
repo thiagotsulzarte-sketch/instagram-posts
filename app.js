@@ -252,6 +252,7 @@ function demoBackend() {
     },
     async rpc(fn, a) {
       if (fn === 'do_checkin') {
+        if (D.members.find(m => m.id === meId)?.checkin_blocked) throw new Error('Seu check-in está bloqueado. Entre em contato com o administrador.');
         const other = D.checkins.find(c => c.member_id === meId && c.date === a.p_date && c.time !== a.p_time);
         if (other) throw new Error(`Você já fez check-in às ${other.time} neste dia. Cancele para trocar de horário.`);
         if (!D.checkins.some(c => c.member_id === meId && c.date === a.p_date && c.time === a.p_time)) D.checkins.push({ id: 'c' + (n++), member_id: meId, date: a.p_date, time: a.p_time });
@@ -734,6 +735,8 @@ function checkinView() {
   } else {
     h += `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in abre só no dia da aula.</p>`;
   }
+  const blocked = !admin && !!S.me.checkin_blocked;
+  if (blocked) h += `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Seu check-in está bloqueado</b><br><span class="small">Entre em contato com o administrador para liberar.</span></span></div>`;
   const slots = slotsFor(date);
   const dayMine = S.checkins.some(c => c.member_id === S.me.id && c.date === date);
   if (!slots.length) h += `<div class="empty">Sem aulas ${date === t ? 'hoje' : 'neste dia'}.</div>`;
@@ -747,6 +750,7 @@ function checkinView() {
     else if (isClosed) btn = pill('eq', 'Encerrada');
     else if (dayMine) btn = '';
     else if (full) btn = pill('down', 'Lotada');
+    else if (blocked) btn = pill('eq', '🔒 Bloqueado');
     else btn = `<button class="btn sm" data-act="ci-do" data-time="${esc(s.time)}">Fazer check-in</button>`;
     const names = admin ? S.checkins.filter(c => c.date === date && c.time === s.time).map(c => memById(c.member_id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')) : [];
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
@@ -853,7 +857,7 @@ const wodPhoto = w => w.photo_url ? `<a class="wod-img" href="${esc(w.photo_url)
 /* ---- Alunos ---- */
 function alunosView() {
   const away = new Set(awayList().map(x => x.m.id));
-  const st = m => !m.active ? pill('eq', 'Inativo') : m.user_id ? pill('up', 'Ativo') : pill('gold', 'Convite pendente');
+  const st = m => !m.active ? pill('eq', 'Inativo') : m.checkin_blocked ? pill('down', '🔒 Bloqueado') : m.user_id ? pill('up', 'Ativo') : pill('gold', 'Convite pendente');
   const mode = S.alMode || 'lista';
   const nb = bdayList().filter(x => x.days <= 7).length;
   let h = `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
@@ -1081,7 +1085,7 @@ function sheetMember(m) {
   }
   const pending = !m.user_id;
   const wa = waLink(m, `Oi, ${firstName(m.name)}! Tudo bem?`);
-  openSheet(`${sheetHead(esc(m.name), esc(m.email))}
+  openSheet(`${sheetHead(esc(m.name), esc(m.email))}${m.checkin_blocked ? `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Check-in bloqueado</b><br><span class="small">Toque em “Desbloquear check-in” lá embaixo para liberar.</span></span></div>` : ''}
     ${wa ? `<a class="btn wa wide" style="margin-bottom:14px" href="${esc(wa)}" target="_blank" rel="noopener">Conversar no WhatsApp</a>` : ''}
     ${m.id !== S.me.id ? `<div class="invite"><div class="small">${pending ? 'Código de convite' : 'Já fez o primeiro acesso. Código usado'}</div><div class="code">${esc(m.invite_code)}</div>
       ${pending ? `<div class="row" style="margin-top:12px"><a class="btn sm wa" href="${esc(waLink(m, inviteText(m)) || 'https://wa.me/?text=' + encodeURIComponent(inviteText(m)))}" target="_blank" rel="noopener">Enviar convite no WhatsApp</a>
@@ -1097,6 +1101,7 @@ function sheetMember(m) {
     <div class="list" style="margin-top:12px">
       <button class="btn ghost wide" data-act="member-evo">Ver evolução</button>
       <button class="btn ghost wide" data-act="member-freq">Ver frequência</button>
+      ${!m.is_admin ? `<button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in' : '🔒 Bloquear check-in'}</button>` : ''}
       ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? 'Tirar de administrador' : 'Tornar administrador(a)'}</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>
       <button class="btn danger wide" data-act="toggle-member">${m.active ? 'Desativar aluno' : 'Reativar aluno'}</button>` : ''}
@@ -1151,6 +1156,12 @@ const ACT = {
   }),
   slots: () => sheetSlots(),
   'slot-del': el => guard(async () => { await DB.remove('class_slots', el.dataset.id); await loadAll(); render(); sheetSlots(); }),
+  'toggle-block': () => guard(async () => {
+    const m = S.ctx.member, b = !m.checkin_blocked;
+    if (b && !confirm(`Bloquear o check-in de ${m.name}? Quando tentar fazer check-in, vai aparecer para entrar em contato com o administrador.`)) return;
+    await DB.update('members', m.id, { checkin_blocked: b });
+    await loadAll(); render(); sheetMember(memById(m.id)); toast(b ? 'Check-in bloqueado' : 'Check-in liberado');
+  }),
   'toggle-admin': () => guard(async () => {
     const m = S.ctx.member;
     if (!confirm(m.is_admin ? `Tirar ${m.name} de administrador?` : `Tornar ${m.name} administrador(a)? Vai poder ver todos os PRs, cadastrar alunos, marcar PRs e treinos.`)) return;
