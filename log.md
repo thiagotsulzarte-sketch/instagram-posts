@@ -9,6 +9,9 @@
 | 2026-12-07 | Jogo: Encontre o kettlebell, nível 1 (3 rodadas: 7, 6 e 5 s; mais difícil a cada rodada) | Jogo | "A rodada 3 é pra quem treina de verdade" | Reels NORMAL 19:00 (Metricool 457015590). |
 | 2026-12-10 | Jogo: Jogo dos 7 erros, nível 1 (diferenças sutis, da mais fácil à mais difícil; legenda com CTA) | Jogo | "Duvido você achar a número 7" | Reels NORMAL 10/12 19:00 (Metricool 457016821, tirado de 06/12 a pedido do Thiago: um jogo por dia). Próximo jogo: 13/12, Desafio do Box nível 2 |
 | 2026-12-07 | MyCross News: treino e depressão (estudo de André Werneck), Diane em 1:22, HYROX Londres, glucosamina | News | Um brasileiro testou treino contra a depressão | Publicado 18:00 (Metricool 457710188): https://www.instagram.com/p/DgqWizpCFf7/ |
+| 2026-12-09 | Adaptar não é ser fraco (RX x ego, 3 sinais, 3 botões: carga, volume, movimento) | Opinião de coach | Fazer RX com técnica ruim não é ser forte. | Feito na rotina de 08/12, mas a sessão reiniciou e só ficou pronto 15:46: agendado 09/12 12:00 (Metricool 459762476) |
+| 2026-12-09 | Reels de teste: Adaptar não é ser fraco | Opinião de coach | Pausa o vídeo no slide dos 3 sinais | TRIAL_REEL 09/12 12:15 (Metricool 459762547) |
+| 2026-12-08 | MyCross News: brasileiros no pódio do Argentina Throwdown, Mundial do DEKA, Frodeno e HYROX, bike x noite mal dormida | News | Brasileiros tomaram o pódio na Argentina | Agendado 18:00 (Metricool 459763202) |
 
 ## Aprendizados
 - 2026-12-07: o Metricool às vezes fica preso em "publicando" num carrossel e depois publica com atraso. Não crie cópia enquanto o original estiver em PUBLISHING (risco de duplicar): avise o Thiago e confira de novo depois.
