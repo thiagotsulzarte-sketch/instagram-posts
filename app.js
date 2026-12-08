@@ -591,7 +591,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? bdayCard() + alertCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? bdayCard() + alertCard() + backupCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   const today = S.wods.filter(w => w.date === t);
   if (today.length) {
     h += today.map(w => {
@@ -867,10 +867,43 @@ function alunosView() {
 }
 
 /* ---- Conta ---- */
+/* ---- cópia de segurança (só administradores) ---- */
+const BACKUP_KEY = 'mycross-backup', BACKUP_DAYS = 30;
+const lastBackup = () => { try { return localStorage.getItem(BACKUP_KEY) || ''; } catch { return ''; } };
+const backupDue = () => !!S.me?.is_admin && (!lastBackup() || daysSince(lastBackup()) >= BACKUP_DAYS);
+function backupCard() {
+  if (!backupDue()) return '';
+  return `<button class="alert gold" data-act="go-backup"><span class="cake">💾</span><span><b>${lastBackup() ? `Faz ${daysSince(lastBackup())} dias da última cópia dos dados` : 'Faça uma cópia de segurança dos dados'}</b><br><span class="small">Leva 10 segundos. Toque aqui</span></span><span class="spacer"></span>›</button>`;
+}
+async function doBackup() {
+  const tables = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins'];
+  const data = {};
+  for (const t of tables) data[t] = await DB.all(t);
+  const t = todayStr(), name = `${GYM.toLowerCase().replace(/\W+/g, '')}-backup-${t}.json`;
+  const json = JSON.stringify({ app: 'MyCross PRs', created_at: new Date().toISOString(), counts: Object.fromEntries(tables.map(k => [k, data[k].length])), data }, null, 1);
+  const file = new File([json], name, { type: 'application/json' });
+  let done = false;
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); done = true; }
+    catch (err) { if (err.name === 'AbortError') return; }
+  }
+  if (!done) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  try { localStorage.setItem(BACKUP_KEY, t); } catch {}
+  render(); toast(`Cópia feita: ${data.members.length} alunos, ${data.pr_results.length} PRs, ${data.checkins.length} check-ins`);
+}
+
 function contaView() {
+  const lb = lastBackup();
   return `<h1 class="h1">Conta</h1>
     <div class="stats"><div class="stat"><div class="small">Nome</div><div class="card-t">${esc(S.me.name)}</div></div>
     <div class="stat"><div class="small">E-mail</div><div class="card-t" style="overflow-wrap:anywhere">${esc(S.me.email)}</div></div></div>
+    ${S.me.is_admin ? `<div class="group" id="backup">Cópia de segurança</div>
+    <div class="invite">Baixa um arquivo com todos os dados do app: alunos, PRs, treinos, scores e check-ins. Guarde no Arquivos do iPhone, no e-mail ou no WhatsApp. Se um dia der algum problema, dá para restaurar tudo a partir dele.<br><br>
+      <b>Faça uma vez por mês.</b> ${lb ? `Última cópia neste celular: <b>${fmtDate(lb)}</b>.` : 'Você ainda não fez nenhuma cópia neste celular.'}
+      <button class="btn wide" style="margin-top:12px" data-act="backup">💾 Baixar cópia dos dados</button></div>` : ''}
     <div class="group">Instalar no celular</div>
     <div class="invite"><b>iPhone:</b> abra no Safari, toque em Compartilhar <span aria-hidden="true">⎋</span> e depois em <b>Adicionar à Tela de Início</b>.<br><br>
     <b>Android:</b> no Chrome, toque nos três pontinhos e em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</div>
@@ -1098,6 +1131,8 @@ const ACT = {
     S.freqMonth = Math.min(0, (S.freqMonth || 0) + Number(el.dataset.d));
     if (S.ctx?.freq) $('#freqbox').innerHTML = freqHTML(S.ctx.member.id, false); else render();
   },
+  backup: el => guard(async () => { el.disabled = true; try { await doBackup(); } finally { el.disabled = false; } }),
+  'go-backup': () => { S.tab = 'conta'; S.view = null; render(); $('#backup')?.scrollIntoView({ block: 'start' }); },
   'go-alerts': () => { S.tab = 'checkin'; S.ciMode = 'freq'; S.view = null; render(); scrollTo(0, 0); },
   contacted: el => guard(async () => {
     await DB.update('members', el.dataset.id, { contacted_at: todayStr() });
