@@ -248,7 +248,7 @@ function demoBackend() {
       }
       if (fn === 'checkin_counts') {
         const m = {}; D.checkins.filter(c => c.date === a.p_date).forEach(c => { m[c.time] = (m[c.time] || 0) + 1; });
-        return Object.entries(m).map(([time, total]) => ({ time, total }));
+        return Object.entries(m).map(([slot, total]) => ({ slot, total }));
       }
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
@@ -665,7 +665,7 @@ async function loadCounts(date) {
   if (coach()) return;
   try {
     const rows = await DB.rpc('checkin_counts', { p_date: date }) || [];
-    S.ciCounts[date] = Object.fromEntries(rows.map(r => [r.time, Number(r.total)]));
+    S.ciCounts[date] = Object.fromEntries(rows.map(r => [r.slot ?? r.time, Number(r.total)]));
   } catch (err) { S.ciCounts[date] = {}; toast(err.message); }
   if (S.tab === 'checkin' && S.ciDate === date && !S.view) render();
 }

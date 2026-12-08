@@ -302,19 +302,20 @@ begin
   if v_member is null then raise exception 'Faça login primeiro'; end if;
   if p_date <> v_now::date then raise exception 'O check-in só pode ser feito no dia da aula'; end if;
   if p_date + p_time::time < v_now - interval '10 minutes' then raise exception 'Essa aula já começou'; end if;
-  select capacity into v_cap from class_slots where weekday = extract(dow from p_date)::int and time = p_time;
+  select s.capacity into v_cap from class_slots s where s.weekday = extract(dow from p_date)::int and s.time = p_time;
   if not found then raise exception 'Não há aula nesse horário'; end if;
-  if exists (select 1 from checkins where member_id = v_member and date = p_date and time <> p_time) then
+  if exists (select 1 from checkins c where c.member_id = v_member and c.date = p_date and c.time <> p_time) then
     raise exception 'Você já fez check-in neste dia. Cancele para trocar de horário.';
   end if;
-  if v_cap is not null and (select count(*) from checkins where date = p_date and time = p_time) >= v_cap then
+  if v_cap is not null and (select count(*) from checkins c where c.date = p_date and c.time = p_time) >= v_cap then
     raise exception 'Aula lotada';
   end if;
   insert into checkins (member_id, date, time) values (v_member, p_date, p_time) on conflict do nothing;
 end $$;
 
 -- Quantas pessoas confirmaram em cada aula do dia (o aluno vê o número, não os nomes).
-create or replace function public.checkin_counts(p_date date) returns table (time text, total int)
+drop function if exists public.checkin_counts(date);
+create or replace function public.checkin_counts(p_date date) returns table (slot text, total int)
 language sql stable security definer set search_path = public as $$
   select c.time, count(*)::int from checkins c where c.date = p_date and my_member_id() is not null group by c.time
 $$;
