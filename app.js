@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 42;
+const APP_VERSION = 43;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -67,13 +67,13 @@ const pill = (k, t) => `<span class="pill ${k}">${esc(t)}</span>`;
 function valueFields(unit, v) {
   if (unit === 'tempo') {
     const m = v != null ? Math.floor(v / 60) : '', s = v != null ? Math.round(v % 60) : '';
-    return `<div class="two"><label class="f">Minutos<input name="vm" inputmode="numeric" pattern="[0-9]*" value="${m}" required></label>
-      <label class="f">Segundos<input name="vs" inputmode="numeric" pattern="[0-9]*" value="${s}" placeholder="0"></label></div>`;
+    return `<div class="two"><label class="f">Minutos<input name="vm" inputmode="numeric" value="${m}" required></label>
+      <label class="f">Segundos<input name="vs" inputmode="numeric" value="${s}" placeholder="0"></label></div>`;
   }
   if (unit === 'rounds') {
     const r = v != null ? Math.floor(v / 1000) : '', x = v != null ? Math.round(v % 1000) : '';
-    return `<div class="two"><label class="f">Rounds<input name="vr" inputmode="numeric" pattern="[0-9]*" value="${r}" required></label>
-      <label class="f">Reps a mais<input name="vx" inputmode="numeric" pattern="[0-9]*" value="${x}" placeholder="0"></label></div>`;
+    return `<div class="two"><label class="f">Rounds<input name="vr" inputmode="numeric" value="${r}" required></label>
+      <label class="f">Reps a mais<input name="vx" inputmode="numeric" value="${x}" placeholder="0"></label></div>`;
   }
   const lab = { kg: 'Carga (kg)', reps: 'Repetições', metros: 'Metros' }[unit] || 'Valor';
   return `<label class="f">${lab}<input name="v" inputmode="decimal" value="${v != null ? String(v).replace('.', ',') : ''}" required></label>`;
@@ -81,7 +81,11 @@ function valueFields(unit, v) {
 function readValue(unit, fd) {
   const n = k => { const s = String(fd.get(k) ?? '').trim().replace(',', '.'); return s === '' ? 0 : Number(s); };
   let v;
-  if (unit === 'tempo') { if (n('vs') >= 60) throw new Error('Segundos vão de 0 a 59'); v = n('vm') * 60 + n('vs'); }
+  if (unit === 'tempo') {
+    const raw = String(fd.get('vm') ?? '').trim(), mm = raw.match(/^(\d+)\s*[:'’]\s*(\d{1,2})$/);
+    if (mm) v = Number(mm[1]) * 60 + Number(mm[2]);
+    else { if (n('vs') >= 60) throw new Error('Segundos vão de 0 a 59'); v = n('vm') * 60 + n('vs'); }
+  }
   else if (unit === 'rounds') { if (n('vx') >= 1000) throw new Error('Reps a mais inválidas'); v = n('vr') * 1000 + n('vx'); }
   else v = n('v');
   if (!isFinite(v) || v <= 0) throw new Error('Informe um valor válido');
@@ -1612,7 +1616,7 @@ function loadFields(o) {
   h += `<div id="k-reps"${kind === 'reps' ? '' : ' hidden'}>`;
   if (!o.locked) h += `<div class="flabel">Qual % do 1RM?</div><div class="chips">${radio('pct', '', !o.pct, 'Sem %')}${PCTS.map(p => radio('pct', p, o.pct == p, p + '%')).join('')}</div>`;
   h += `<div class="two"><label class="f">Carga usada (kg)<input name="load" inputmode="decimal" data-input="load" value="${numStr(load)}"></label>
-    <label class="f">Repetições feitas<input name="reps" inputmode="numeric" pattern="[0-9]*" value="${kind === 'reps' ? numStr(o.value) : ''}"></label></div>
+    <label class="f">Repetições feitas<input name="reps" inputmode="numeric" value="${kind === 'reps' ? numStr(o.value) : ''}"></label></div>
     <p class="small" id="pctinfo">${pctInfo(rm1, o.pct, load)}</p></div></div>`;
   return h;
 }
@@ -1720,7 +1724,7 @@ function sheetWodResult(w, memberId, existing) {
   openSheet(`${sheetHead(esc(w.title), `${fmtDate(w.date)}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}`)}
     ${w.description ? `<div class="invite small" style="white-space:pre-wrap;color:var(--ink)">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
     ${mid ? compareBox(w, mid) : ''}
-    <form data-form="wodresult">
+    <form data-form="wodresult" novalidate>
       ${admin && !mid ? `<label class="f">Aluno<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label>`
         : admin ? `<p><b>${esc(memById(mid)?.name)}</b></p>` : ''}
       <div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Como fez?</div>
