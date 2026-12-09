@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 23;
+const APP_VERSION = 24;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -275,6 +275,7 @@ function demoBackend() {
       }
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
+      if (fn === 'tenure_ranking') return D.members.filter(m => m.active).map(m => ({ member_id: m.id, name: m.name, joined: m.joined_at || String(m.created_at).slice(0, 10) }));
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
     }
@@ -883,6 +884,7 @@ function bdayView() {
   let h = '';
   h += `<div class="group">Próximos 30 dias</div>${soon.length ? `<div class="list">${soon.map(row).join('')}</div>` : '<div class="empty">Ninguém faz aniversário nos próximos 30 dias.</div>'}`;
   if (later.length) h += `<div class="group">Depois</div><div class="list">${later.map(row).join('')}</div>`;
+  h += ageView();
   if (missing) h += `<p class="small">${plural(missing, 'aluno')} sem data de nascimento. Abra o aluno em “Alunos” para cadastrar.</p>`;
   return h;
 }
@@ -929,6 +931,34 @@ function tenureCoachCard() {
     `<div class="alert gold" style="cursor:default"><span class="cake">🏅</span><span><b>${esc(x.m.name)} ${x.ms.days === 0 ? 'completa hoje' : 'completou'} ${esc(x.ms.label)} de ${esc(GYM)}</b><br><span class="small">Entrou em ${fmtDate(joinedOf(x.m))}</span></span><span class="spacer"></span>
     <span class="row" style="gap:6px;flex-wrap:nowrap">${waBtn(x.m, tenureMsg(x.m, x.ms), 'Parabéns')}<button class="x" data-act="ms-ok" data-id="${esc(x.m.id)}" data-n="${x.ms.n}" aria-label="Já falei">×</button></span></div>`).join('');
 }
+function tenureRankHTML(list) {
+  const rows = list.slice().sort((a, b) => a.ds.localeCompare(b.ds) || a.name.localeCompare(b.name, 'pt-BR'));
+  let pos = 0; rows.forEach((r, i) => { if (i === 0 || r.ds !== rows[i - 1].ds) pos = i + 1; r.pos = pos; });
+  return `<div>${rows.map(r => { const me = r.id === S.me.id, act = coach() ? `data-act="open-member" data-id="${esc(r.id)}"` : '';
+    const inner = `<div class="card-t">${esc(r.name)}${me ? ' <span class="pill blue">Você</span>' : ''}</div><div class="card-s">desde ${fmtDate(r.ds)}${coach() && r.noDate ? ' (data do cadastro)' : ''}</div>`;
+    return `<div class="rank${me ? ' me' : ''}${r.pos <= 3 ? ' top' : ''}"><div class="pos">${r.pos <= 3 ? MEDAL[r.pos - 1] : r.pos + 'º'}</div>
+    ${act ? `<button ${act}>${inner}</button>` : `<div class="rk-name">${inner}</div>`}
+    <div class="card-v small" style="text-align:right;font-weight:700;color:var(--ink)">${esc(tenureTxt(r.ds))}</div></div>`; }).join('')}</div>`;
+}
+async function loadTenure() {
+  try { S.tenRk = ((await DB.rpc('tenure_ranking')) || []).map(r => ({ id: r.member_id, name: r.name, ds: String(r.joined).slice(0, 10) })); }
+  catch (err) { S.tenRk = []; }
+  if (S.tab === 'conta' && !S.view) render();
+}
+function tenureMeRank() {
+  if (S.tenRk == null) { S.tenRk = 'loading'; loadTenure(); }
+  if (!Array.isArray(S.tenRk) || !S.tenRk.length) return '';
+  return `<div class="group">🏅 Ranking de tempo de ${esc(GYM)}</div>${tenureRankHTML(S.tenRk)}`;
+}
+function ageView() {
+  const list = S.members.filter(m => m.active && m.birth_date).map(m => ({ m, age: nextBday(m).age - (nextBday(m).days === 0 ? 0 : 1) }))
+    .sort((a, b) => a.m.birth_date.localeCompare(b.m.birth_date));
+  if (!list.length) return '';
+  let pos = 0; list.forEach((x, i) => { if (i === 0 || x.m.birth_date !== list[i - 1].m.birth_date) pos = i + 1; x.pos = pos; });
+  return `<div class="group">Mais velhos (só os coaches veem)</div><div>${list.map(x => `<div class="rank${x.pos <= 3 ? ' top' : ''}"><div class="pos">${x.pos <= 3 ? MEDAL[x.pos - 1] : x.pos + 'º'}</div>
+    <button data-act="open-member" data-id="${esc(x.m.id)}"><div class="card-t">${esc(x.m.name)}</div><div class="card-s">nasceu em ${fmtDate(x.m.birth_date)}</div></button>
+    <div class="card-v small" style="text-align:right;font-weight:700;color:var(--ink)">${plural(x.age, 'ano')}</div></div>`).join('')}</div>`;
+}
 function tenureView() {
   const list = S.members.filter(m => m.active && joinedOf(m)).map(m => ({ m, ds: joinedOf(m), ms: milestoneOf(m, 0, 30) }));
   const soon = list.filter(x => x.ms).sort((a, b) => a.ms.days - b.ms.days);
@@ -939,9 +969,7 @@ function tenureView() {
       <div class="card-s">${esc(x.ms.label)} de ${esc(GYM)} · ${x.ms.days === 0 ? '<b>hoje!</b>' : x.ms.days === 1 ? 'amanhã' : `em ${x.ms.days} dias (${fmtShort(x.ms.date).slice(0, 5)})`}</div></button>
       <div class="row" style="gap:6px;justify-content:flex-end">${x.ms.days === 0 ? waBtn(x.m, tenureMsg(x.m, x.ms), 'Parabéns') : ''}</div></div>`).join('')}</div>`
     : '<div class="empty">Ninguém completa 1, 3 ou 6 meses ou mais um ano nos próximos 30 dias.</div>';
-  h += `<div class="group">Mais tempo de ${esc(GYM)}</div><div>${longest.map((x, i) => `<div class="rank"><div class="pos">${i < 3 ? MEDAL[i] : i + 1 + 'º'}</div>
-    <button data-act="open-member" data-id="${esc(x.m.id)}"><div class="card-t">${esc(x.m.name)}</div><div class="card-s">desde ${fmtDate(x.ds)}${x.m.joined_at ? '' : ' (data do cadastro)'}</div></button>
-    <div class="card-v small" style="text-align:right;font-weight:700;color:var(--ink)">${esc(tenureTxt(x.ds))}</div></div>`).join('')}</div>`;
+  h += `<div class="group">Mais tempo de ${esc(GYM)}</div>${tenureRankHTML(longest.map(x => ({ id: x.m.id, name: x.m.name, ds: x.ds, noDate: !x.m.joined_at })))}`;
   if (noDate) h += `<p class="small">${plural(noDate, 'aluno')} sem a data em que entrou. Para os antigos, abra a ficha e preencha “Entrou no ${esc(GYM)} em”. Enquanto isso, o app usa a data do cadastro.</p>`;
   return h;
 }
@@ -1014,6 +1042,7 @@ function contaView() {
     <div class="stats"><div class="stat"><div class="small">Nome</div><div class="card-t">${esc(S.me.name)}</div></div>
     <div class="stat"><div class="small">E-mail</div><div class="card-t" style="overflow-wrap:anywhere">${esc(S.me.email)}</div></div></div>
     ${joinedOf(S.me) ? `<div class="rk-me"><span class="num">🏅</span><span><b>Você está no ${esc(GYM)} há ${esc(tenureTxt(joinedOf(S.me)))}</b><br><span class="small">Desde ${fmtDate(joinedOf(S.me))}. Obrigado por fazer parte! 💪</span></span></div>` : ''}
+    ${coach() ? '' : tenureMeRank()}
     ${S.me.is_admin ? `<div class="group" id="backup">Cópia de segurança</div>
     <div class="invite">Baixa um arquivo com todos os dados do app: alunos, PRs, treinos, scores e check-ins. Guarde no Arquivos do iPhone, no e-mail ou no WhatsApp. Se um dia der algum problema, dá para restaurar tudo a partir dele.<br><br>
       <b>Faça uma vez por mês.</b> ${lb ? `Última cópia neste celular: <b>${fmtDate(lb)}</b>.` : 'Você ainda não fez nenhuma cópia neste celular.'}
@@ -1227,7 +1256,7 @@ function sheetMember(m) {
 }
 
 /* ================= ações ================= */
-async function refresh() { await loadAll(); S.rk = null; render(); }
+async function refresh() { await loadAll(); S.rk = null; S.tenRk = null; render(); }
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {
