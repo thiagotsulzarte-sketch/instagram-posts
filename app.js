@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 20;
+const APP_VERSION = 21;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -270,6 +270,8 @@ function demoBackend() {
         const m = {}; D.checkins.filter(c => c.date === a.p_date).forEach(c => { m[c.time] = (m[c.time] || 0) + 1; });
         return Object.entries(m).map(([slot, total]) => ({ slot, total }));
       }
+      if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
+        return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
     }
@@ -383,8 +385,8 @@ const sexOk = memberId => !S.sex || memById(memberId)?.sex === S.sex;
 function prsView() {
   const admin = coach();
   let h = `<div class="row"><h1 class="h1">PRs</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-event">+ Marcar PR</button>' : ''}</div>`;
-  if (admin) h += seg('prMode', [['dias', 'Dias de PR'], ['ranking', 'Ranking']]);
-  if (admin && S.prMode === 'ranking') return h + rankingView();
+  h += seg('prMode', [['dias', 'Dias de PR'], ['ranking', '🏆 Ranking']]);
+  if (S.prMode === 'ranking') return h + rankingView();
   h += `<p class="sub">${admin ? 'Escolha o movimento, o tipo (RM ou máx. repetições) e a data. Cada aluno lança o próprio resultado.' : 'PRs marcados pelo coach. Toque para lançar ou corrigir o seu resultado.'}</p>`;
   if (!S.pr_events.length) return h + `<div class="empty">${admin ? 'Nenhum PR marcado ainda. Toque em “+ Marcar PR”.' : 'O coach ainda não marcou nenhum PR. Seus PRs antigos você lança na aba Evolução.'}</div>`;
   const t = todayStr();
@@ -411,31 +413,66 @@ function prsView() {
   return h;
 }
 
+const MEDAL = ['🥇', '🥈', '🥉'];
+/** Posições com empate: 1, 1, 3… */
+function withPos(rows, unit) {
+  let pos = 0;
+  return rows.map((r, i) => { if (i === 0 || Number(r.value) !== Number(rows[i - 1].value)) pos = i + 1; return { ...r, pos }; });
+}
 function rankingRows(rows, mv, clickAct) {
   if (!rows.length) return '<div class="empty">Ninguém lançou resultado ainda.</div>';
-  return `<div>${rows.map((r, i) => `<div class="rank"><div class="pos">${i + 1}</div>
-    <button data-act="${clickAct}" data-id="${esc(r.id)}" data-member="${esc(r.member_id)}"><div class="card-t">${esc(memById(r.member_id)?.name || '—')}</div><div class="card-s">${r.sub || ''}</div></button>
-    <div class="card-v">${scoreHTML(mv, r)}</div></div>`).join('')}</div>`;
+  return `<div>${rows.map(r => { const me = r.member_id === S.me.id, act = typeof clickAct === 'function' ? clickAct(r) : clickAct;
+    const inner = `<div class="card-t">${esc(r.name || memById(r.member_id)?.name || '—')}${me ? ' <span class="pill blue">Você</span>' : ''}</div><div class="card-s">${r.sub || ''}</div>`;
+    return `<div class="rank${me ? ' me' : ''}${r.pos <= 3 ? ' top' : ''}"><div class="pos">${r.pos <= 3 ? MEDAL[r.pos - 1] : r.pos + 'º'}</div>
+    ${act ? `<button data-act="${act}" data-id="${esc(r.id)}" data-member="${esc(r.member_id)}">${inner}</button>` : `<div class="rk-name">${inner}</div>`}
+    <div class="card-v">${scoreHTML(mv, r)}</div></div>`; }).join('')}</div>`;
 }
 
 const keyChips = (keys, cur, act) => keys.length > 1 ? `<div class="chips">${keys.map(k => `<button class="chip${k === cur ? ' on' : ''}" data-act="${act}" data-key="${esc(k)}">${esc(seriesLabel(k))}</button>`).join('')}</div>` : '';
 
+/* Ranking: o coach usa os dados que já tem; o aluno busca do banco só nomes e marcas (função ranking_data). */
+function rankSource() {
+  if (coach()) return S.pr_results.map(r => { const m = memById(r.member_id); return m?.active ? { ...r, movement_id: resMov(r), date: resDate(r), name: m.name, sex: m.sex } : null; }).filter(r => r && r.movement_id && r.date);
+  if (S.rk == null) { S.rk = 'loading'; loadRanking(); }
+  return Array.isArray(S.rk) ? S.rk : null;
+}
+async function loadRanking() {
+  try { S.rk = (await DB.rpc('ranking_data')) || []; }
+  catch (err) { S.rk = []; toast(/ranking_data/.test(err.message) ? 'O ranking ainda não foi ativado no banco. Fale com o coach.' : err.message); }
+  if (S.tab === 'prs' && S.prMode === 'ranking' && !S.view) render();
+}
+function gapTxt(rows, mine, unit) {
+  if (mine.pos === 1) return rows.length > 1 ? 'Você é o top 1! 🔥' : 'Por enquanto só você lançou. 🔥';
+  const above = rows.filter(r => r.pos < mine.pos).pop();
+  if (unit === 'rounds') return `Para subir, passe ${firstName(above.name)} (${fmtFull(unit, above.value)}).`;
+  const d = Math.abs(above.value - mine.value);
+  return `Faltam ${unit === 'tempo' ? fmtVal('tempo', d) + ' (min:seg)' : fmtFull(unit, roundLoad(d))} para alcançar ${firstName(above.name)}.`;
+}
 function rankingView() {
-  const used = [...new Set(S.pr_results.map(resMov).filter(Boolean))].map(movById).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const src = rankSource();
+  if (!src) return '<div class="empty">Carregando ranking…</div>';
+  const used = [...new Set(src.map(r => r.movement_id))].map(movById).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   if (!used.length) return '<div class="empty">O ranking aparece quando houver resultados lançados.</div>';
-  if (!used.some(m => m.id === S.rankMov)) S.rankMov = used[0].id;
+  if (!used.some(m => m.id === S.rankMov)) S.rankMov = (used.find(m => src.some(r => r.member_id === S.me.id && r.movement_id === m.id)) || used[0]).id;
   const mv = movById(S.rankMov);
-  const keys = isLoad(mv) ? sortKeys([...new Set(S.pr_results.filter(r => resMov(r) === mv.id).map(seriesKey))]) : [''];
+  const inMov = src.filter(r => r.movement_id === mv.id);
+  const keys = isLoad(mv) ? sortKeys([...new Set(inMov.map(seriesKey))]) : [''];
   if (!keys.includes(S.rankKey)) S.rankKey = keys[0];
   const key = S.rankKey, unit = seriesUnit(mv, key);
-  const rows = S.members.filter(m => sexOk(m.id)).map(m => {
-    const hs = history(m.id, mv.id, key); const b = bestOf(unit, hs);
-    return b && { ...b, sub: `em ${fmtShort(b.date)} · ${hs.length} tentativa${hs.length > 1 ? 's' : ''}` };
-  }).filter(Boolean).sort(sortVals(unit));
+  const byMember = {};
+  inMov.filter(r => !key || !isLoad(mv) || seriesKey(r) === key).filter(r => !S.sex || r.sex === S.sex).forEach(r => { (byMember[r.member_id] ||= []).push(r); });
+  const rows = withPos(Object.values(byMember).map(hs => {
+    const b = bestOf(unit, hs);
+    return { ...b, sub: `em ${fmtShort(b.date)} · ${hs.length} tentativa${hs.length > 1 ? 's' : ''}` };
+  }).sort((a, b) => sortVals(unit)(a, b) || a.date.localeCompare(b.date)), unit);
+  const mine = rows.find(r => r.member_id === S.me.id);
+  const click = coach() ? 'rank-evo' : (r => r.member_id === S.me.id ? 'rank-evo' : '');
   return `<label class="f">Movimento<select data-change="rankMov">${used.map(m => `<option value="${esc(m.id)}"${m.id === mv.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
     ${keyChips(keys, key, 'rank-key')}${sexChips()}
-    <p class="small">Melhor marca de cada aluno${isLoad(mv) ? ` em ${esc(seriesLabel(key))}` : ''}, juntando os PRs do box e os lançados por eles. Toque no nome para ver a evolução.</p>
-    ${rankingRows(rows, mv, 'rank-evo')}`;
+    ${!coach() ? (mine ? `<div class="rk-me"><span class="num">${mine.pos <= 3 ? MEDAL[mine.pos - 1] : mine.pos + 'º'}</span><span><b>Sua posição: ${mine.pos}º de ${rows.length}</b><br><span class="small">${esc(gapTxt(rows, mine, unit))}</span></span></div>`
+      : `<div class="rk-me"><span class="num">–</span><span><b>Você ainda não está neste ranking</b><br><span class="small">Lance seu resultado para aparecer aqui.</span></span></div>`) : ''}
+    <p class="small">Melhor marca de cada aluno${isLoad(mv) ? ` em ${esc(seriesLabel(key))}` : ''}, juntando os PRs do box e os lançados por cada um.${coach() ? ' Toque no nome para ver a evolução.' : ''}</p>
+    ${rankingRows(rows, mv, click)}`;
 }
 
 function eventView(id) {
@@ -445,10 +482,11 @@ function eventView(id) {
     const hs = history(r.member_id, mv.id, seriesKey(r)), i = hs.findIndex(x => x.id === r.id), tr = trend(unit, r.value, i > 0 ? hs[i - 1].value : null);
     return { ...r, sub: pill(tr.k, tr.t) };
   }).sort(sortVals(unit));
+  const ranked = withPos(rows, unit);
   return `${back()}<h1 class="h1">${esc(mv.name)}</h1><p class="sub">${isLoad(mv) ? `<b class="kind">${esc(eventLabel(e))}</b> · ` : ''}${fmtDate(e.date)}${e.notes ? ' · ' + esc(e.notes) : ''}</p>
     <div class="row" style="margin-bottom:16px"><button class="btn sm" data-act="admin-result" data-id="${esc(id)}">+ Lançar para aluno</button>
     <button class="btn sm ghost" data-act="edit-event" data-id="${esc(id)}">Editar</button></div>
-    ${sexChips()}${rankingRows(rows, mv, 'edit-result')}`;
+    ${sexChips()}${rankingRows(ranked, mv, 'edit-result')}`;
 }
 
 /* ---- Evolução ---- */
@@ -1123,7 +1161,7 @@ function sheetMember(m) {
 }
 
 /* ================= ações ================= */
-async function refresh() { await loadAll(); render(); }
+async function refresh() { await loadAll(); S.rk = null; render(); }
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {
@@ -1197,7 +1235,7 @@ const ACT = {
     if (r.event_id) sheetResult(evById(r.event_id), r.member_id, r); else sheetOld(r.member_id, r.movement_id, r, '');
   },
   'edit-result': el => { const r = S.pr_results.find(x => x.id === el.dataset.id); sheetResult(evById(r.event_id), r.member_id, r); },
-  'rank-evo': el => { S.view = { name: 'movement', member: el.dataset.member, mov: S.rankMov, key: S.rankKey }; render(); scrollTo(0, 0); },
+  'rank-evo': el => { if (!coach() && el.dataset.member !== S.me.id) return; S.view = { name: 'movement', member: el.dataset.member, mov: S.rankMov, key: S.rankKey }; render(); scrollTo(0, 0); },
   'open-mov': el => { S.view = { name: 'movement', member: el.dataset.member, mov: el.dataset.mov, key: el.dataset.key }; render(); scrollTo(0, 0); },
   'new-wod': () => sheetWod(null),
   'edit-wod': el => sheetWod(wodById(el.dataset.id)),

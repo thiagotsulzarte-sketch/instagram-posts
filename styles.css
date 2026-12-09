@@ -84,7 +84,6 @@ label.f{display:grid;gap:6px;font-size:14px;font-weight:600;margin-bottom:14px}
 /* ranking */
 .rank{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--line)}
 .rank .pos{font:800 22px "Barlow Condensed",sans-serif;color:var(--muted);text-align:center}
-.rank:nth-child(1) .pos{color:var(--gold)}
 .rank .num{font-size:24px;font-weight:700;white-space:nowrap;text-align:right}
 .rank button{all:unset;cursor:pointer}
 
@@ -190,3 +189,9 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .f input::-webkit-date-and-time-value{text-align:left}
 .f{min-width:0}
 .two>*{min-width:0}
+.rank .pos{font-size:20px}
+.rank.top .pos{font-size:24px;color:var(--ink)}
+.rank.me{background:color-mix(in srgb,var(--blue) 14%,transparent);border-radius:12px;border-bottom-color:transparent}
+.rank .rk-name{min-width:0}
+.rk-me{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--blue);border-radius:14px;padding:12px 14px;margin:4px 0 12px}
+.rk-me .num{font-size:30px;min-width:40px;text-align:center}

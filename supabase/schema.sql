@@ -369,3 +369,16 @@ insert into public.movements (name, category, unit) values
   ('Wall Walk (máx. reps)','Ginástica','reps'),
   ('Rope Climb (máx. subidas)','Ginástica','reps')
 on conflict (name) do nothing;
+
+-- Ranking de PRs para todos os alunos: devolve nome e marcas (só de alunos ativos). O aluno continua sem poder editar o PR dos outros.
+create or replace function public.ranking_data() returns table (id uuid, member_id uuid, name text, sex text, movement_id uuid, date date, kind text, rm_reps int, pct int, load numeric, value numeric)
+language sql stable security definer set search_path = public as $$
+  select r.id, r.member_id, m.name, m.sex, coalesce(e.movement_id, r.movement_id), coalesce(e.date, r.date),
+         coalesce(r.kind, 'rm'), coalesce(r.rm_reps, 1), r.pct, r.load, r.value
+  from pr_results r
+  join members m on m.id = r.member_id and m.active
+  left join pr_events e on e.id = r.event_id
+  where my_member_id() is not null
+$$;
+revoke execute on function public.ranking_data() from public, anon;
+grant execute on function public.ranking_data() to authenticated;
