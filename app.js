@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 40;
+const APP_VERSION = 41;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -895,6 +895,14 @@ function wodView(id) {
 
 
 /* ---- progresso do aluno nos treinos ---- */
+/** Recado sempre positivo: cansaço é normal e faz parte da evolução. */
+function feelMsg(feels, rpeAvg) {
+  const tired = feels.filter(x => x.r.feel === 1).length, good = feels.filter(x => x.r.feel >= 3).length;
+  if (tired >= Math.ceil(feels.length / 2)) return '😮‍💨 Muitos treinos puxados ultimamente? É normal sentir cansaço: é o corpo se adaptando ao treino. Capriche no sono, na alimentação e na água, e conte para o coach como você está. A evolução vem com constância. 💪';
+  if (rpeAvg != null && rpeAvg >= 8) return '🔥 Você está treinando forte! Lembre que o descanso também faz parte do treino.';
+  if (good >= Math.ceil(feels.length / 2)) return '🔥 Você está se sentindo bem nos treinos. Bora manter a constância!';
+  return 'Cansaço depois do treino é normal: é o sinal de que você está trabalhando. O que conta é a constância. 💪';
+}
 const FEEL = { 1: ['😫', 'Cansado'], 2: ['😐', 'Normal'], 3: ['🙂', 'Bem'], 4: ['🔥', 'Voando'] };
 const normTxt = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const GENERIC_TITLES = new Set(['', 'treino', 'treino do dia', 'wod', 'wod do dia']);
@@ -914,8 +922,8 @@ function scoreDelta(w, a, b) {
   const better = c > 0, both = w.score_type !== 'tempo' || a.finished === b.finished;
   let amt = '';
   if (both && w.score_type !== 'rounds') { const diff = Math.abs(a.value - b.value); amt = w.score_type === 'tempo' && a.finished ? ` ${fmtVal('tempo', diff)} min` : ` ${fmtVal(w.score_type === 'tempo' ? 'reps' : w.score_type, diff)} ${w.score_type === 'tempo' ? 'reps' : unitSuf(w.score_type)}`; }
-  if (w.score_type === 'tempo' && a.finished !== b.finished) amt = a.finished ? ' (agora fechou no cap!)' : ' (não fechou no cap)';
-  return { tone: better ? 'up' : 'down', txt: `${better ? 'Melhorou' : 'Piorou'}${amt}` };
+  if (w.score_type === 'tempo' && a.finished !== b.finished) amt = a.finished ? ' (agora fechou no cap!)' : '';
+  return better ? { tone: 'up', txt: `Melhorou${amt}` } : { tone: 'down', txt: 'Dia mais pesado, faz parte' };
 }
 /** Histórico do aluno neste treino (e nos iguais), do mais novo para o mais velho. */
 function sameHistory(w, mid) {
@@ -924,7 +932,7 @@ function sameHistory(w, mid) {
 function compareBox(w, mid) {
   const hist = sameHistory(w, mid); if (hist.length < 2 && !(hist.length === 1 && hist[0].w.id !== w.id)) return '';
   const rows = hist.map((x, i) => { const sc = wodScore(x.w, x.r), prev = hist[i + 1], d = prev ? scoreDelta(x.w, x.r, prev.r) : null;
-    return `<div class="cmp-row"><span>${fmtShort(x.w.date)}${x.w.id === w.id ? ' · <b>este</b>' : ''}</span><span><b>${esc(sc.v)}</b> ${esc(sc.u)} ${pill(x.r.rx ? 'blue' : 'eq', x.r.rx ? 'RX' : 'Sc')}</span>${d ? `<span class="cmp-d ${d.tone}">${d.tone === 'up' ? '▲' : d.tone === 'down' ? '▼' : '='} ${esc(d.txt)}</span>` : '<span class="cmp-d">1ª vez</span>'}</div>`; }).join('');
+    return `<div class="cmp-row"><span>${fmtShort(x.w.date)}${x.w.id === w.id ? ' · <b>este</b>' : ''}</span><span><b>${esc(sc.v)}</b> ${esc(sc.u)} ${pill(x.r.rx ? 'blue' : 'eq', x.r.rx ? 'RX' : 'Sc')}</span>${d ? `<span class="cmp-d ${d.tone}">${d.tone === 'up' ? '▲' : d.tone === 'down' ? '•' : '='} ${esc(d.txt)}</span>` : '<span class="cmp-d">1ª vez</span>'}</div>`; }).join('');
   return `<div class="cmp"><div class="cmp-h">📊 Você já fez este treino ${plural(hist.filter(x => x.w.id !== w.id).length, 'vez', 'vezes')}</div>${rows}</div>`;
 }
 /** Todos os treinos repetidos do aluno: compara a última vez com a anterior. */
@@ -963,10 +971,10 @@ function progressView() {
   const feels = mine.filter(x => x.r.feel).sort((a, b) => b.w.date.localeCompare(a.w.date)).slice(0, 10);
   const rep = repeats(mid), streak = weeksStreak(mid);
   const weekAvg = (() => { const days = Math.max(1, Math.min(30, daysSince(ci.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '') || t) + 1)); return ci.filter(c => c.date > since(30)).length / (days / 7); })();
-  const trend = (a, b, suf) => a == null || b == null || a === b ? '' : `<div class="small" style="color:${a > b ? C_IN : C_OUT}">${a > b ? '▲' : '▼'} ${Math.abs(a - b)}${suf} vs antes</div>`;
+  const trend = (a, b, suf) => a == null || b == null || a <= b ? '' : `<div class="small" style="color:${C_IN}">▲ ${a - b}${suf} vs antes</div>`;
   return `${back()}<h1 class="h1">Meu progresso</h1><p class="sub">Tudo calculado a partir dos seus check-ins e dos scores que você lança. Esforço e "como se sentiu" são opcionais, ao lançar o score.</p>
     <div class="stats">
-      <div class="stat"><div class="num">${cur.n}</div><div class="small">Treinos em ${monthName(cur.k)}</div>${cur.n !== prevSame && prevSame ? `<div class="small" style="color:${cur.n > prevSame ? C_IN : C_OUT}">${cur.n > prevSame ? '▲' : '▼'} ${Math.abs(cur.n - prevSame)} vs mesmo período de ${monthName(prev.k)}</div>` : ''}</div>
+      <div class="stat"><div class="num">${cur.n}</div><div class="small">Treinos em ${monthName(cur.k)}</div>${cur.n > prevSame && prevSame ? `<div class="small" style="color:${C_IN}">▲ ${cur.n - prevSame} vs mesmo período de ${monthName(prev.k)}</div>` : ''}</div>
       <div class="stat"><div class="num">${num1(weekAvg)}</div><div class="small">Treinos por semana (últimos 30 dias)</div></div>
       <div class="stat"><div class="num">${streak}</div><div class="small">${streak === 1 ? 'Semana seguida' : 'Semanas seguidas'} treinando 🔥</div></div>
       <div class="stat"><div class="num">${rxNow == null ? '–' : rxNow + '%'}</div><div class="small">Treinos feitos RX (30 dias)</div>${trend(rxNow, rxBefore, ' pts')}</div>
@@ -978,9 +986,10 @@ function progressView() {
     ${rep.length ? `<div class="list">${rep.map(x => { const a = x.hist[0], b = x.hist[1], sa = wodScore(a.w, a.r), sb = wodScore(b.w, b.r);
       return `<button class="card" data-act="open-wod" data-id="${esc(a.w.id)}"><div class="card-main"><div class="card-t">${esc(a.w.title)}</div>
         <div class="card-s">${fmtShort(b.w.date)}: ${esc(sb.v)} ${esc(sb.u)} → ${fmtShort(a.w.date)}: <b>${esc(sa.v)} ${esc(sa.u)}</b> · feito ${plural(x.hist.length, 'vez', 'vezes')}</div></div>
-        <div class="card-v"><span class="cmp-d ${x.d.tone}">${x.d.tone === 'up' ? '▲' : x.d.tone === 'down' ? '▼' : '='} ${esc(x.d.txt)}</span></div></button>`; }).join('')}</div>`
+        <div class="card-v"><span class="cmp-d ${x.d.tone}">${x.d.tone === 'up' ? '▲' : x.d.tone === 'down' ? '•' : '='} ${esc(x.d.txt)}</span></div></button>`; }).join('')}</div>`
       : '<div class="empty">Quando o coach repetir um treino (mesmo nome ou mesmo texto), a comparação aparece aqui.</div>'}
-    ${feels.length ? `<div class="group">Como você se sentiu (últimos treinos)</div><div class="kcard feel-row">${feels.slice().reverse().map(x => `<span title="${fmtShort(x.w.date)}">${FEEL[x.r.feel][0]}</span>`).join('')}</div>` : ''}
+    ${feels.length ? `<div class="group">Como você se sentiu (últimos treinos)</div><div class="kcard feel-row">${feels.slice().reverse().map(x => `<span title="${fmtShort(x.w.date)}">${FEEL[x.r.feel][0]}</span>`).join('')}</div>
+      <p class="small">${feelMsg(feels, rpeAvg)}</p>` : ''}
     <p class="small">Dica: lance o score de todo treino. Quanto mais você registra, mais completo fica o seu progresso.</p>`;
 }
 
@@ -2031,7 +2040,7 @@ const FORM = {
     closeSheet(); await refresh();
     const prevH = sameHistory(wod, member_id).filter(x => x.w.id !== wod.id && x.w.date < wod.date)[0], now = S.wod_results.find(r => r.wod_id === wod.id && r.member_id === member_id);
     const d = prevH && now ? scoreDelta(wod, now, prevH.r) : null;
-    toast(d ? (d.tone === 'up' ? `Score salvo! 🎉 ${d.txt} desde ${fmtShort(prevH.w.date)}` : `Score salvo. ${d.txt} vs ${fmtShort(prevH.w.date)}`) : 'Score salvo');
+    toast(d ? (d.tone === 'up' ? `Score salvo! 🎉 ${d.txt} desde ${fmtShort(prevH.w.date)}` : 'Score salvo! Dia pesado faz parte da evolução 💪') : 'Score salvo');
   },
   async member(fd) {
     const m = S.ctx.member;

@@ -249,7 +249,7 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .cmp-row>span:nth-child(2){text-align:right}
 .cmp-row .cmp-d{grid-column:1/-1}
 .cmp-d{font-size:13px;font-weight:700;color:var(--muted)}
-.cmp-d.up{color:#3fb87a}.cmp-d.down{color:#e97a2a}
+.cmp-d.up{color:#3fb87a}.cmp-d.down{color:var(--muted)}
 .chips.rpe .chip{min-width:34px;justify-content:center;padding-left:0;padding-right:0}
 .feel-row{display:flex;flex-wrap:wrap;gap:8px;font-size:26px;padding:12px 14px}
 .alert.prog{border-color:var(--line);background:var(--surface)}
