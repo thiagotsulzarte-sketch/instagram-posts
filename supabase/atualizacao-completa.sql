@@ -8,6 +8,8 @@ alter table public.members add column if not exists joined_at date;
 -- ============ MENSALIDADE (vencimento) ============
 -- paid_until = "pago até". Depois dessa data o aluno não vê o treino e não faz check-in. Vazio = nunca bloqueia. Admin nunca bloqueia.
 alter table public.members add column if not exists paid_until date;
+-- Data em que o aluno foi desativado (saiu)
+alter table public.members add column if not exists left_at date;
 create table if not exists public.member_payments (
   id uuid primary key default gen_random_uuid(),
   member_id uuid not null references public.members(id) on delete cascade,

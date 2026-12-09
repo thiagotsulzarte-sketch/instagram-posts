@@ -213,3 +213,17 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.pay-modal,.pay-modal.late .pay-modal-card{animation:none}}
 .idx{flex:none;min-width:28px;height:28px;padding:0 6px;border-radius:14px;background:var(--surface2,#2a2a2a);display:grid;place-items:center;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums}
+.kcard{background:var(--surface);border-radius:16px;padding:12px 10px 6px;margin-bottom:8px}
+.klegend{display:flex;gap:16px;font-size:13px;color:var(--muted);margin:0 4px 4px}
+.klegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.kchart{width:100%;height:auto;display:block}
+.kchart .kv{font-size:11px;font-weight:700;fill:var(--ink)}
+.kchart .kl{font-size:11px;fill:var(--muted)}
+.ktable-wrap{overflow-x:auto;background:var(--surface);border-radius:16px;margin-bottom:8px}
+.ktable{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.ktable th,.ktable td{padding:9px 4px;text-align:right;white-space:nowrap}
+.ktable th:first-child,.ktable td:first-child{text-align:left;padding-left:12px}
+.ktable th:last-child,.ktable td:last-child{padding-right:12px}
+.ktable th{color:var(--muted);font-weight:600;font-size:11px;border-bottom:1px solid var(--line)}
+.ktable tbody tr+tr td{border-top:1px solid var(--line)}
+.seg4 button{font-size:13px;padding-left:4px;padding-right:4px}

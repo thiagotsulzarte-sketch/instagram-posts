@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 35;
+const APP_VERSION = 36;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1117,9 +1117,10 @@ function alunosView() {
   const mode = S.alMode || 'lista';
   const nb = bdayList().filter(x => x.days <= 7).length;
   let h = `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
-    <div class="seg">${[['lista', 'Alunos'], ['pag', `Pagamentos${lateList().length ? '<span class="sdot"></span>' : ''}`], ['datas', 'Datas']]
+    <div class="seg seg4">${[['lista', 'Alunos'], ['pag', `Pagamentos${lateList().length ? '<span class="sdot"></span>' : ''}`], ['datas', 'Datas'], ['kpi', 'Números']]
       .map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="alMode" data-v="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'pag') return h + payView();
+  if (mode === 'kpi') return h + kpiView();
   if (mode === 'datas' || mode === 'niver' || mode === 'casa') return h + datesView();
   const ms = S.members, nAct = ms.filter(m => m.active).length, nPend = ms.filter(m => m.active && !m.user_id).length, nIn = ms.length - nAct;
   return h + `<div class="stats"${nIn ? '' : ' style="grid-template-columns:repeat(3,1fr)"'}><div class="stat"><div class="num">${ms.length}</div><div class="small">Cadastrados</div></div>
@@ -1179,6 +1180,70 @@ function contaView() {
     <p class="small" style="text-align:center;margin-top:16px">Versão ${APP_VERSION}</p>`;
 }
 
+
+
+/* ---- números do box (coach): entradas, saídas, frequência, mês a mês ---- */
+const MES_CURTO = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const GONE_DAYS = 30, KPI_MONTHS = 6;
+const C_IN = '#3fb87a', C_OUT = '#e97a2a';
+function monthKeys(n) { const d = new Date(), out = []; for (let i = n - 1; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push(dstr(x).slice(0, 7)); } return out; }
+const monthEnd = k => { const [y, m] = k.split('-').map(Number); const e = dstr(new Date(y, m, 0)); return e < todayStr() ? e : todayStr(); };
+const monthName = k => { const [y, m] = k.split('-').map(Number); return `${MES_CURTO[m - 1]}/${String(y).slice(2)}`; };
+function kpiData() {
+  const st = S.members.filter(m => !m.is_admin), t = todayStr();
+  const activeAt = (m, end) => { const j = joinedOf(m); if (!j || j > end) return false; return m.active ? true : !!m.left_at && m.left_at > end; };
+  const ci = S.checkins.filter(c => c.date <= t && st.some(m => m.id === c.member_id));
+  const months = monthKeys(KPI_MONTHS).map(k => {
+    const end = monthEnd(k), cs = ci.filter(c => c.date.slice(0, 7) === k);
+    const inn = st.filter(m => joinedOf(m).slice(0, 7) === k), out = st.filter(m => (m.left_at || '').slice(0, 7) === k);
+    return { k, inn: inn.length, out: out.length, active: st.filter(m => activeAt(m, end)).length, came: new Set(cs.map(c => c.member_id)).size, checkins: cs.length, innNames: inn, outNames: out };
+  });
+  // Sumidos: ativos sem check-in há 30+ dias (contando a partir de quando o app começou a ser usado)
+  const start = ci.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '');
+  const gone = !start ? [] : st.filter(m => m.active).map(m => {
+    const last = lastCheckin(m.id), ref = last || [joinedOf(m), start].sort().pop();
+    return { m, last, days: daysSince(ref) };
+  }).filter(x => x.days >= GONE_DAYS).sort((a, b) => b.days - a.days);
+  return { months, gone, activeNow: st.filter(m => m.active).length };
+}
+function kpiChart(months) {
+  const W = 340, H = 150, top = 18, bot = 22, gw = W / months.length, bw = 14, gap = 2;
+  const max = Math.max(1, ...months.flatMap(m => [m.inn, m.out]));
+  const y = v => top + (H - top - bot) * (1 - v / max);
+  const bar = (x, v, c) => { if (!v) return `<rect x="${x}" y="${H - bot - 1}" width="${bw}" height="1" fill="#3a3a3a"/>`;
+    const yy = y(v), r = Math.min(4, (H - bot - yy) / 2);
+    return `<path d="M${x},${H - bot}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${H - bot}Z" fill="${c}"/>
+      <text x="${x + bw / 2}" y="${yy - 4}" text-anchor="middle" class="kv">${v}</text>`; };
+  return `<svg class="kchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas de alunos nos últimos ${months.length} meses">
+    <line x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}" stroke="#2a2a2a"/>
+    ${months.map((m, i) => { const cx = gw * i + gw / 2; return `<g><title>${monthName(m.k)}: ${m.inn} entraram, ${m.out} saíram</title>
+      ${bar(cx - bw - gap / 2, m.inn, C_IN)}${bar(cx + gap / 2, m.out, C_OUT)}
+      <text x="${cx}" y="${H - 6}" text-anchor="middle" class="kl">${monthName(m.k)}</text></g>`; }).join('')}
+  </svg>`;
+}
+function kpiView() {
+  const { months, gone, activeNow } = kpiData(), cur = months[months.length - 1], prev = months[months.length - 2];
+  const diff = cur.active - prev.active;
+  const delta = diff ? `<div class="small" style="color:${diff > 0 ? C_IN : C_OUT}">${diff > 0 ? '▲ +' : '▼ '}${diff} desde o fim de ${monthName(prev.k)}</div>` : `<div class="small">igual ao fim de ${monthName(prev.k)}</div>`;
+  const names = list => list.map(m => esc(firstName(m.name))).join(', ');
+  return `<div class="stats">
+      <div class="stat"><div class="num">${activeNow}</div><div class="small">Alunos ativos</div>${delta}</div>
+      <div class="stat"><div class="num">${gone.length}</div><div class="small">Sem vir há ${GONE_DAYS}+ dias</div></div>
+      <div class="stat"><div class="num" style="color:${C_IN}">${cur.inn}</div><div class="small">Entraram em ${monthName(cur.k)}</div></div>
+      <div class="stat"><div class="num" style="color:${C_OUT}">${cur.out}</div><div class="small">Saíram em ${monthName(cur.k)}</div></div></div>
+    ${cur.inn || cur.out ? `<p class="small" style="margin:-4px 0 12px">${cur.inn ? `Entraram: ${names(cur.innNames)}.` : ''} ${cur.out ? `Saíram: ${names(cur.outNames)}.` : ''}</p>` : ''}
+    <div class="group">Entradas e saídas · últimos ${KPI_MONTHS} meses</div>
+    <div class="kcard"><div class="klegend"><span><i style="background:${C_IN}"></i>Entraram</span><span><i style="background:${C_OUT}"></i>Saíram</span></div>${kpiChart(months)}</div>
+    <div class="group">Mês a mês</div>
+    <div class="ktable-wrap"><table class="ktable"><thead><tr><th>Mês</th><th>Entr.</th><th>Saíd.</th><th>Saldo</th><th>Ativos</th><th>Vieram</th><th>Check-ins</th></tr></thead>
+    <tbody>${months.slice().reverse().map(m => `<tr><td>${monthName(m.k)}</td><td>${m.inn}</td><td>${m.out}</td><td>${m.inn - m.out > 0 ? '+' : ''}${m.inn - m.out}</td><td>${m.active}</td><td>${m.came}</td><td>${m.checkins}</td></tr>`).join('')}</tbody></table></div>
+    <p class="small">Entr. (entraram): pela data "Entrou no MyCross". Saíd. (saíram): quando você desativa o aluno. Ativos: no fim do mês. Vieram: alunos diferentes que fizeram check-in no mês.</p>
+    <div class="group">Sem vir há ${GONE_DAYS} dias ou mais</div>
+    ${gone.length ? `<div class="list">${gone.map(x => `<div class="card"><div class="card-main"><div class="card-t">${esc(x.m.name)}</div>
+      <div class="card-s">${x.last ? `Último check-in: ${fmtShort(x.last)} · há ${plural(x.days, 'dia')}` : `Nenhum check-in no app · há ${plural(x.days, 'dia')}`}</div></div>
+      ${waBtn(x.m, missMsg({ m: x.m, last: x.last, days: x.days }), 'Chamar')}</div>`).join('')}</div>`
+      : `<div class="empty">Ninguém sumido há ${GONE_DAYS} dias ou mais. 💪</div>`}`;
+}
 
 /* ---- notificações no celular ---- */
 const PUSH_KEY = CFG.vapidPublicKey || '';
@@ -1555,7 +1620,7 @@ const ACT = {
   }),
   'toggle-member': () => guard(async () => {
     const m = S.ctx.member;
-    await DB.update('members', m.id, { active: !m.active });
+    await DB.update('members', m.id, { active: !m.active, left_at: m.active ? todayStr() : null });
     closeSheet(); await refresh(); toast(m.active ? 'Aluno desativado' : 'Aluno reativado');
   }),
   'del-event': () => guard(async () => {
