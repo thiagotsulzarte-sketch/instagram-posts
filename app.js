@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 36;
+const APP_VERSION = 37;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -293,6 +293,7 @@ function demoBackend() {
       }
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
+      if (fn === 'coach_whatsapp') return D.members.find(m => m.is_admin && m.phone)?.phone || '11999990000';
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
     }
@@ -1033,10 +1034,18 @@ const payMembers = () => S.members.filter(m => m.active && !m.is_admin);
 const lateList = () => coach() ? payMembers().filter(m => payInfo(m).st === 'late').sort((a, b) => a.paid_until.localeCompare(b.paid_until)) : [];
 
 /** Faixa piscando para o aluno com mensalidade vencida (aparece em todas as abas). */
+/** Caixinha "já paguei": abre o WhatsApp do coach para o aluno mandar o comprovante. */
+async function loadCoachPhone() { if (S.coachPhone !== undefined || !S.me || S.me.is_admin || !meLate()) return; try { S.coachPhone = (await DB.rpc('coach_whatsapp')) || ''; } catch { S.coachPhone = ''; } }
+function receiptBox() {
+  if (!meLate()) return '';
+  const l = waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Já paguei minha mensalidade do ${GYM}. Segue o comprovante de pagamento:`);
+  return `<div class="receipt"><b>💬 Já pagou?</b><span>Se você já pagou e sua mensalidade não está atrasada, envie o comprovante de pagamento. Assim que a administração confirmar, seu acesso é liberado.</span>
+    ${l ? `<a class="btn wide wa" href="${esc(l)}" target="_blank" rel="noopener">📎 Enviar comprovante no WhatsApp</a>` : '<span class="small">Fale com a administração no box.</span>'}</div>`;
+}
 function lateBanner() {
   if (!meLate()) return '';
   const p = payInfo(S.me);
-  return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(p.due).slice(0, 5)}</b><span>Entre em contato com a administração para liberar o treino do dia e o check-in.</span></div>`;
+  return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(p.due).slice(0, 5)}</b><span>Entre em contato com a administração para liberar o treino do dia e o check-in.</span></div>${receiptBox()}`;
 }
 function soonCardMe() {
   if (S.me?.is_admin) return '';
@@ -1643,7 +1652,7 @@ const ACT = {
   'push-off': () => guard(pushDisable),
   'push-later': () => { try { localStorage.setItem(ASK_KEY, todayStr()); } catch { /* ok */ } render(); },
   logout: () => guard(async () => { if (S.pushOn) { const sub = await pushSub().catch(() => null); if (sub) await DB.rpc('remove_push', { p_endpoint: sub.endpoint }).catch(() => {}); S.pushOn = false; }
-    await DB.signOut(); S.me = null; S.view = null; S.tab = 'wod'; loginScreen('login'); })
+    await DB.signOut(); S.me = null; S.coachPhone = undefined; S.view = null; S.tab = 'wod'; loginScreen('login'); })
 };
 
 const CHANGE = {
@@ -1858,6 +1867,7 @@ async function afterLogin() {
   S.me = me;
   await loadAll();
   S.me = S.members.find(m => m.id === me.id) || me;
+  await loadCoachPhone();
   if (location.hash === '#checkin') { S.tab = 'checkin'; history.replaceState(null, '', location.pathname + location.search); }
   render();
   payModal();
@@ -1879,7 +1889,8 @@ function payModal() {
   const el = document.createElement('div');
   el.className = 'pay-modal' + (p.st === 'late' ? ' late' : '');
   el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true');
-  el.innerHTML = `<div class="pay-modal-card"><div class="pm-icon">${icon}</div><h2 class="h2">${esc(title)}</h2><p>${esc(text)}</p><button class="btn wide" data-act="modal-ok">Entendi</button></div>`;
+  const wl = p.st === 'late' ? waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Já paguei minha mensalidade do ${GYM}. Segue o comprovante de pagamento:`) : '';
+  el.innerHTML = `<div class="pay-modal-card"><div class="pm-icon">${icon}</div><h2 class="h2">${esc(title)}</h2><p>${esc(text)}</p>${wl ? `<a class="btn wide wa" style="margin-bottom:10px" href="${esc(wl)}" target="_blank" rel="noopener">📎 Já paguei: enviar comprovante</a>` : ''}<button class="btn wide${wl ? ' ghost' : ''}" data-act="modal-ok">Entendi</button></div>`;
   document.body.appendChild(el);
 }
 
