@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 21;
+const APP_VERSION = 22;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -776,8 +776,8 @@ function checkinView() {
   if (admin) {
     h += `<div class="seg">${[['aulas', 'Aulas'], ['freq', 'Frequência']].map(([v, l]) => `<button class="${(S.ciMode || 'aulas') === v ? 'on' : ''}" data-act="set" data-k="ciMode" data-v="${v}">${l}</button>`).join('')}</div>`;
     if (S.ciMode === 'freq') return h + freqRanking();
-    h += `<div class="days">${Array.from({ length: 7 }, (_, i) => addDays(-i)).map((d, i) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
-      <span>${i === 0 ? 'Hoje' : i === 1 ? 'Ontem' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
+    h += `<div class="days">${Array.from({ length: 7 }, (_, i) => 6 - i).map(n => [addDays(-n), n]).map(([d, n]) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
+      <span>${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
   } else {
     h += `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in abre só no dia da aula.</p>`;
   }
