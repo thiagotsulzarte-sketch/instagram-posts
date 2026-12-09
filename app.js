@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 34;
+const APP_VERSION = 35;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1121,8 +1121,12 @@ function alunosView() {
       .map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="alMode" data-v="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'pag') return h + payView();
   if (mode === 'datas' || mode === 'niver' || mode === 'casa') return h + datesView();
-  return h + `<p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
-    <div class="list">${S.members.map(m => `<button class="card" data-act="open-member" data-id="${esc(m.id)}">
+  const ms = S.members, nAct = ms.filter(m => m.active).length, nPend = ms.filter(m => m.active && !m.user_id).length, nIn = ms.length - nAct;
+  return h + `<div class="stats"${nIn ? '' : ' style="grid-template-columns:repeat(3,1fr)"'}><div class="stat"><div class="num">${ms.length}</div><div class="small">Cadastrados</div></div>
+      <div class="stat"><div class="num">${nAct - nPend}</div><div class="small">Usando o app</div></div>
+      <div class="stat"><div class="num">${nPend}</div><div class="small">Convite pendente</div></div>${nIn ? `<div class="stat"><div class="num">${nIn}</div><div class="small">Inativos</div></div>` : ''}</div>
+    <p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
+    <div class="list">${ms.map((m, i) => `<button class="card" data-act="open-member" data-id="${esc(m.id)}"><span class="idx">${i + 1}</span>
       <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div></div>
       <div class="card-v pills">${st(m)}${m.active && ['late', 'soon'].includes(payInfo(m).st) ? payPill(m) : ''}</div></button>`).join('')}</div>`;
 }
