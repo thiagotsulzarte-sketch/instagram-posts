@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 31;
+const APP_VERSION = 32;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -12,6 +12,11 @@ const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'o
 const pad2 = n => String(n).padStart(2, '0');
 const dstr = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 const todayStr = () => dstr(new Date());
+/** Treino de amanhã libera para os alunos às RELEASE_HOUR do dia anterior (o banco confere o mesmo horário). */
+const RELEASE_HOUR = 23;
+const tomorrowStr = () => { const d = new Date(); d.setDate(d.getDate() + 1); return dstr(d); };
+const releaseDay = date => { const [y, m, d] = date.split('-').map(Number); const x = new Date(y, m - 1, d - 1); return `${pad2(x.getDate())}/${pad2(x.getMonth() + 1)}`; };
+const wodReleased = date => date <= todayStr() || (date === tomorrowStr() && new Date().getHours() >= RELEASE_HOUR);
 const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return dstr(d); };
 const fmtDate = s => { const [y, m, d] = s.split('-'); return `${+d} de ${MESES[m - 1]} de ${y}`; };
 const fmtShort = s => { const [y, m, d] = s.split('-'); return `${d}/${m}/${y.slice(2)}`; };
@@ -189,6 +194,7 @@ function buildDemo() {
     .forEach(([date, value]) => pr_results.push({ id: 'r' + pr_results.length, event_id: null, movement_id: mv('Back Squat').id, date, member_id: 'm1', kind: 'reps', pct: 70, load: 57.5, value, notes: '', created_at: date }));
   pr_events.push({ id: 'e9', movement_id: mv('Back Squat').id, date: addDays(3), kind: 'reps', rm_reps: 1, pct: 75, notes: 'Máximo de repetições com 75% do seu 1RM', created_at: addDays(-1) });
   const wods = [
+    { id: 'w10', date: addDays(1), title: 'EMOM 20', description: 'EMOM 20 min\n1: 12 Cal Row\n2: 10 Toes to Bar\n3: 8 Dumbbell Snatch 22,5/15 kg\n4: Descanso', score_type: 'reps', cap_minutes: 20 },
     { id: 'w9', date: addDays(0), title: 'Chipper de terça', description: 'Aquecimento\n3 rounds: 200 m corrida, 10 air squat, 10 PVC pass-through\n\nForça\nBack Squat 5x5 a 70%\n\nWOD · For time (cap 18 min)\n50 Double Under\n40 Wall Ball 9/6 kg\n30 Kettlebell Swing 24/16 kg\n20 Box Jump 60/50 cm\n10 Power Clean 60/40 kg', score_type: 'tempo', cap_minutes: 18 },
     { id: 'w0', date: addDays(-1), title: 'Thruster + Burpee', description: 'For time · 21-15-9\nThruster 43/30 kg\nBar-facing burpee', score_type: 'tempo', cap_minutes: 10 },
     { id: 'w1', date: addDays(-3), title: 'AMRAP 15', description: 'AMRAP 15 min\n5 Pull-up\n10 Push-up\n15 Air squat', score_type: 'rounds', cap_minutes: 15 },
@@ -239,6 +245,7 @@ function demoBackend() {
     if (t === 'pr_results' || t === 'wod_results' || t === 'checkins') return D[t].filter(r => r.member_id === meId);
     if (t === 'member_payments') return [];
     if (t === 'wods' && me.paid_until && me.paid_until < dstr(new Date())) return [];
+    if (t === 'wods') return D.wods.filter(w => wodReleased(w.date));
     return D[t];
   };
   const defaults = { members: () => ({ is_admin: false, active: true, user_id: null, invite_code: newCode() }), wod_results: () => ({ rx: true, finished: true }) };
@@ -309,6 +316,7 @@ const sortVals = unit => (a, b) => UNITS[unit].lower ? a.value - b.value : b.val
 async function loadAll() {
   const res = await Promise.all(TABLES.map(t => DB.all(t).catch(err => OPTIONAL.has(t) ? [] : Promise.reject(err))));
   TABLES.forEach((t, i) => { S[t] = res[i]; });
+  S.loadedKey = releaseKey();
   S.ciCounts = {}; S.ciNames = {};
   S.members.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
@@ -656,7 +664,9 @@ function wodsView() {
   const admin = coach(), t = todayStr();
   let h = `${admin ? payCard() + bdayCard() + tenureCoachCard() + alertCard() + backupCard() : soonCardMe() + tenureMeCard()}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
-  const today = S.wods.filter(w => w.date === t);
+  const wods = admin ? S.wods : S.wods.filter(w => wodReleased(w.date));
+  const tm = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tm);
+  const today = wods.filter(w => w.date === t);
   if (today.length) {
     h += today.map(w => {
       const rs = S.wod_results.filter(r => r.wod_id === w.id), mine = rs.find(r => r.member_id === S.me.id);
@@ -672,6 +682,10 @@ function wodsView() {
   } else {
     h += `<div class="empty" style="margin-bottom:8px">${admin ? 'Você ainda não publicou o treino de hoje. Toque em “+ Novo treino”.' : 'O treino de hoje ainda não foi publicado.'}</div>`;
   }
+  h += early.map(w => `<div class="wod-today"><div class="small">🌙 Treino de amanhã · ${fmtDate(w.date)}</div>
+    <h2 class="h2" style="margin:6px 0 4px">${esc(w.title)}</h2>
+    <div class="small">${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · time cap ' + esc(w.cap_minutes) + ' min' : ''}</div>
+    ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}${wodPhoto(w)}</div>`).join('');
   if (!admin) {
     const mine = S.wod_results.filter(r => r.member_id === S.me.id);
     const timed = mine.filter(r => wodById(r.wod_id)?.score_type === 'tempo');
@@ -685,11 +699,11 @@ function wodsView() {
     if (admin) right = `<div class="num">${rs.length}</div><div class="small">score${rs.length === 1 ? '' : 's'}</div>`;
     else { const r = rs.find(x => x.member_id === S.me.id); right = r ? wodScoreHTML(w, r) : (w.date <= t ? pill('blue', 'Lançar') : ''); }
     return `<button class="card" data-act="open-wod" data-id="${esc(w.id)}">${dayBadge(w.date, w.date > t)}
-      <div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${w.photo_url ? '📷 ' : ''}${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</div></div>
+      <div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${w.photo_url ? '📷 ' : ''}${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</div>${admin && w.date > t ? `<div class="card-s">${wodReleased(w.date) ? '🌙 Já liberado para os alunos' : `🔒 Alunos veem a partir das ${RELEASE_HOUR}h de ${releaseDay(w.date)}`}</div>` : ''}</div>
       <div class="card-v">${right}</div></button>`;
   };
-  const next = S.wods.filter(w => w.date > t).sort((a, b) => a.date.localeCompare(b.date));
-  const past = S.wods.filter(w => w.date < t).sort((a, b) => b.date.localeCompare(a.date));
+  const next = wods.filter(w => w.date > t && !early.includes(w)).sort((a, b) => a.date.localeCompare(b.date));
+  const past = wods.filter(w => w.date < t).sort((a, b) => b.date.localeCompare(a.date));
   if (next.length) h += `<div class="group">Próximos</div><div class="list">${next.map(card).join('')}</div>`;
   if (past.length) h += `<div class="group">Treinos anteriores</div><div class="list">${past.map(card).join('')}</div>`;
   return h;
@@ -868,7 +882,7 @@ function sheetSlots() {
 }
 
 function wodView(id) {
-  const w = wodById(id); if (!w) { S.view = null; return wodsView(); }
+  const w = wodById(id); if (!w || (!coach() && !wodReleased(w.date))) { S.view = null; return wodsView(); }
   const rs = S.wod_results.filter(r => r.wod_id === id && sexOk(r.member_id)).sort(wodSort(w));
   return `${back()}<h1 class="h1">${esc(w.title)}</h1><p class="sub">${fmtDate(w.date)} · ${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</p>
     ${w.description ? `<div class="invite" style="white-space:pre-wrap">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
@@ -1738,6 +1752,11 @@ async function boot() {
   } catch (err) { loginScreen('login', err.message); }
 }
 boot();
+// Se o app ficou aberto e virou 23h (ou o dia), recarrega os dados ao voltar para ele, para mostrar o treino liberado.
+function releaseKey() { return todayStr() + (new Date().getHours() >= RELEASE_HOUR ? '+' : ''); }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && S.me && S.loadedKey && S.loadedKey !== releaseKey() && $('#sheet').hidden) refresh().catch(() => {});
+});
 
 // Atualização: sempre que abrir o app, procura versão nova; se achar, recarrega sozinho uma vez.
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

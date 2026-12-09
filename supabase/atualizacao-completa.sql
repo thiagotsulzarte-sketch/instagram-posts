@@ -32,8 +32,16 @@ revoke execute on function public.member_ok() from public, anon;
 grant execute on function public.member_ok() to authenticated;
 
 -- Treino do dia só para quem está em dia
+create or replace function public.wod_released(d date) returns boolean
+language sql stable set search_path = public as $$
+  select d <= (now() at time zone 'America/Sao_Paulo')::date
+      or (d = (now() at time zone 'America/Sao_Paulo')::date + 1
+          and (now() at time zone 'America/Sao_Paulo')::time >= time '23:00')
+$$;
+grant execute on function public.wod_released(date) to authenticated;
+
 drop policy if exists sel on public.wods;
-create policy sel on public.wods for select using (is_admin() or member_ok());
+create policy sel on public.wods for select using (is_admin() or (member_ok() and wod_released(date)));
 
 -- Check-in: confere bloqueio manual e mensalidade
 create or replace function public.do_checkin(p_date date, p_time text) returns void
