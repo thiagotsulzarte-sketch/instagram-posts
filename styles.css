@@ -232,3 +232,11 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .receipt .btn{margin-top:4px;text-decoration:none;text-align:center}
 .num.money{font-size:22px;white-space:nowrap}
 .tabs-in.many .tab{font-size:10.5px;white-space:nowrap;letter-spacing:-.01em}
+.insights{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.ins{background:var(--surface);border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.4;border-left:4px solid var(--line)}
+.ins.good{border-left-color:#3fb87a}.ins.warn{border-left-color:#e97a2a}.ins.idea{border-left-color:#f5c518}
+.klist{padding:10px 14px}
+.krow{display:grid;grid-template-columns:44px 1fr 56px;align-items:center;gap:10px;padding:6px 0;font-variant-numeric:tabular-nums}
+.krow .kt{font-weight:700;font-size:14px}.krow .kn{text-align:right;font-weight:700;font-size:14px}.krow .kn small{color:var(--muted);font-weight:500}
+.meter{height:10px;background:#262626;border-radius:5px;overflow:hidden;display:block}
+.meter i{display:block;height:100%;border-radius:5px}

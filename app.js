@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 38;
+const APP_VERSION = 39;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1274,7 +1274,17 @@ function empData() {
   const plans = {}; act.forEach(m => { const k = last[m.id] ? (PLAN_NAMES[last[m.id].months] || `${last[m.id].months} meses`) : 'Sem valor registrado'; plans[k] = (plans[k] || 0) + 1; });
   const year = t.slice(0, 4), yearSum = pays.filter(p => String(p.paid_at).startsWith(year)).reduce((a, p) => a + Number(p.amount), 0);
   const noValue = S.member_payments.length - pays.length;
-  return { months, mrr, ticket, priced: priced.length, act: act.length, late, lateVal, due, dueVal, plans, year, yearSum, noValue };
+  // entradas e saídas do mês em receita
+  const k = t.slice(0, 7), innM = st.filter(m => joinedOf(m).slice(0, 7) === k), outM = st.filter(m => (m.left_at || '').slice(0, 7) === k);
+  const flow = { newN: innM.length, newRev: innM.reduce((a, m) => a + valOf(m), 0), lostN: outM.length, lostRev: outM.reduce((a, m) => a + valOf(m), 0) };
+  // tempo médio de casa (meses) e quanto cada aluno rende nesse tempo
+  const stays = st.filter(m => joinedOf(m)).map(m => (new Date(m.left_at || t) - new Date(joinedOf(m))) / (30.44 * 864e5)).filter(x => x >= 0);
+  const stay = stays.length ? stays.reduce((a, b) => a + b, 0) / stays.length : 0;
+  const stayTxt = stay >= 12 ? `${(stay / 12).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} anos de casa` : `${Math.round(stay)} meses de casa`;
+  // pontualidade: pagou até a data do vencimento anterior
+  const since90 = dstr(new Date(Date.now() - 90 * 864e5)), withPrev = S.member_payments.filter(p => p.prev_until && p.paid_at >= since90);
+  const onTime = withPrev.length ? Math.round(withPrev.filter(p => p.paid_at <= p.prev_until).length / withPrev.length * 100) : null;
+  return { flow, ltv: ticket * stay, stay, stayTxt, onTime, last, valOf, monthly, months, mrr, ticket, priced: priced.length, act: act.length, late, lateVal, due, dueVal, plans, year, yearSum, noValue };
 }
 function empChart(months) {
   const W = 340, H = 150, top = 18, bot = 22, gw = W / months.length, bw = 26;
@@ -1287,13 +1297,100 @@ function empChart(months) {
         <text x="${x + bw / 2}" y="${yy - 4}" text-anchor="middle" class="kv">${short(m.sum)}</text>` : `<rect x="${x}" y="${H - bot - 1}" width="${bw}" height="1" fill="#3a3a3a"/>`}
         <text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="kl">${monthName(m.k)}</text></g>`; }).join('')}</svg>`;
 }
+
+/** Média de check-ins por aula em cada horário (últimos 30 dias, desde que o app começou). */
+function classStats() {
+  const t = todayStr(), ci = S.checkins.filter(c => c.date < t || c.date === t);
+  const first = ci.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '');
+  if (!first) return { slots: [], days: [], range: 0 };
+  const from = [first, dstr(new Date(Date.now() - 29 * 864e5))].sort().pop();
+  const dates = []; for (let d = new Date(from + 'T12:00'); dstr(d) <= t; d.setDate(d.getDate() + 1)) dates.push(dstr(d));
+  const slots = S.class_slots.map(s => {
+    const occ = dates.filter(d => weekdayOf(d) === s.weekday).length;
+    const n = ci.filter(c => c.date >= from && c.time === s.time && weekdayOf(c.date) === s.weekday).length;
+    return { ...s, occ, n, avg: occ ? n / occ : 0 };
+  }).filter(s => s.occ);
+  const byTime = {}; slots.forEach(s => { const x = byTime[s.time] ||= { time: s.time, n: 0, occ: 0, cap: s.capacity }; x.n += s.n; x.occ += s.occ; });
+  const times = Object.values(byTime).map(x => ({ ...x, avg: x.n / x.occ })).sort((a, b) => a.time.localeCompare(b.time));
+  const days = [1, 2, 3, 4, 5, 6, 0].map(wd => { const ss = slots.filter(s => s.weekday === wd); const n = ss.reduce((a, s) => a + s.n, 0), occ = ss.length ? ss[0].occ : 0; return { wd, n, occ, avg: occ ? n / occ : 0 }; }).filter(d => d.occ);
+  return { slots, times, days, range: dates.length };
+}
+const num1 = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+function meter(v, max, color) { return `<span class="meter"><i style="width:${Math.max(2, Math.round(v / Math.max(max, 1e-9) * 100))}%;background:${color}"></i></span>`; }
+function classView() {
+  const c = classStats();
+  if (!c.times.length) return `<div class="empty">Ainda não tem check-ins suficientes. Volte daqui a alguns dias.</div>`;
+  const maxT = Math.max(...c.times.map(x => x.avg)), maxD = Math.max(...c.days.map(x => x.avg));
+  const best = c.times.reduce((a, b) => b.avg > a.avg ? b : a), worst = c.times.reduce((a, b) => b.avg < a.avg ? b : a);
+  return `<p class="sub">Média de pessoas por aula nos últimos ${plural(c.range, 'dia')}${c.range < 30 ? ' (desde que o check-in começou a ser usado)' : ''}.</p>
+    <div class="stats"><div class="stat"><div class="num">${best.time}</div><div class="small">Horário mais cheio · média ${num1(best.avg)}</div></div>
+      <div class="stat"><div class="num">${worst.time}</div><div class="small">Horário mais vazio · média ${num1(worst.avg)}</div></div></div>
+    <div class="group">Por horário</div>
+    <div class="kcard klist">${c.times.map(x => `<div class="krow"><span class="kt">${x.time}</span>${meter(x.avg, maxT, C_IN)}<span class="kn">${num1(x.avg)}${x.cap ? `<small> / ${x.cap}</small>` : ''}</span></div>`).join('')}</div>
+    <div class="group">Por dia da semana</div>
+    <div class="kcard klist">${c.days.map(x => `<div class="krow"><span class="kt">${WEEKDAYS[x.wd].slice(0, 3)}</span>${meter(x.avg, maxD, C_IN)}<span class="kn">${num1(x.avg)}</span></div>`).join('')}</div>
+    <p class="small">Número = média de pessoas por aula. Use para decidir abrir turma nova nos horários cheios ou fazer promoção/mudar os vazios.</p>`;
+}
+function oppData() {
+  const d = empData(), k = kpiData(), t = todayStr(), cs = classStats();
+  const st = S.members.filter(m => !m.is_admin && m.active);
+  const start = S.checkins.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '');
+  // em risco: sem vir há 10-29 dias (30+ já está em "sumidos")
+  const risk = !start ? [] : st.filter(m => payInfo(m).st !== 'late').map(m => { const last = lastCheckin(m.id), ref = last || [joinedOf(m), start].sort().pop(); return { m, last, days: daysSince(ref) }; })
+    .filter(x => x.days >= 10).sort((a, b) => b.days - a.days);
+  const riskVal = risk.reduce((a, x) => a + d.valOf(x.m), 0);
+  // plano mensal há 3+ meses: oferecer trimestral/semestral
+  const since = dstr(new Date(Date.now() - 100 * 864e5));
+  const upsell = st.filter(m => d.last[m.id]?.months === 1 && S.member_payments.filter(p => p.member_id === m.id && p.months === 1 && p.paid_at >= since).length >= 3);
+  const pending = st.filter(m => !m.user_id);
+  const bdays = bdayList().filter(x => !x.m.is_admin && x.days <= 30);
+  const cur = d.months[d.months.length - 1], prev = d.months[d.months.length - 2], km = k.months[k.months.length - 1];
+  const startActive = k.months[k.months.length - 2].active, churn = startActive ? Math.round(km.out / startActive * 1000) / 10 : 0;
+  const lateRate = st.length ? Math.round(d.late.length / st.length * 100) : 0;
+  const ins = [];
+  const add = (tone, txt) => ins.push({ tone, txt });
+  // compara com o mesmo período do mês passado (do dia 1 até o mesmo dia)
+  const dd = t.slice(8, 10), prevSame = S.member_payments.filter(p => Number(p.amount) > 0 && String(p.paid_at).slice(0, 7) === prev.k && String(p.paid_at).slice(8, 10) <= dd).reduce((a, p) => a + Number(p.amount), 0);
+  if (prevSame) { const ch = pct(cur.sum, prevSame); add(ch >= 0 ? 'good' : 'warn', `Faturamento de ${monthName(cur.k)} até o dia ${+dd}: ${brl(cur.sum)}, ${ch >= 0 ? `${ch}% acima` : `${Math.abs(ch)}% abaixo`} do mesmo período de ${monthName(prev.k)} (${brl(prevSame)}).`); }
+  if (km.inn || km.out) add(km.inn >= km.out ? 'good' : 'warn', `${monthName(km.k)}: ${plural(km.inn, 'aluno')} ${km.inn === 1 ? 'entrou' : 'entraram'} e ${km.out} saí${km.out === 1 ? 'u' : 'ram'}. Saldo ${km.inn - km.out >= 0 ? '+' : ''}${km.inn - km.out}.`);
+  add(churn <= 3 ? 'good' : 'warn', `Cancelamento no mês: ${num1(churn)}% dos alunos${churn <= 3 ? ' (saudável: até 3%)' : ' (acima do saudável de 3%)'}.`);
+  if (d.late.length) add('warn', `${plural(d.late.length, 'aluno')} com mensalidade atrasada (${lateRate}% dos ativos): cerca de ${brl(d.lateVal)} para cobrar.`);
+  else add('good', 'Nenhuma mensalidade atrasada. 👏');
+  if (risk.length) add('warn', `${plural(risk.length, 'aluno')} sem vir há 10 dias ou mais: ${brl(riskVal)}/mês em risco de cancelar. Chame antes que saia.`);
+  if (d.onTime != null) add(d.onTime >= 80 ? 'good' : 'warn', `${d.onTime}% dos pagamentos dos últimos 90 dias foram feitos em dia.`);
+  if (upsell.length) add('idea', `${plural(upsell.length, 'aluno')} no plano mensal há 3 meses ou mais: ofereça o trimestral ou semestral com desconto para garantir a permanência.`);
+  if (cs.times && cs.times.length > 1) { const best = cs.times.reduce((a, b) => b.avg > a.avg ? b : a), worst = cs.times.reduce((a, b) => b.avg < a.avg ? b : a);
+    add('idea', `Aula das ${best.time} é a mais cheia (média ${num1(best.avg)}). A das ${worst.time} é a mais vazia (média ${num1(worst.avg)}): vale promoção, aula experimental ou mudar o horário.`); }
+  if (pending.length) add('idea', `${plural(pending.length, 'pessoa')} ${pending.length === 1 ? 'foi cadastrada' : 'foram cadastradas'} e ainda não ${pending.length === 1 ? 'entrou' : 'entraram'} no app. Mande o convite de novo.`);
+  if (bdays.length) add('idea', `${plural(bdays.length, 'aniversariante')} nos próximos 30 dias: um parabéns ou um brinde ajuda a manter o aluno.`);
+  if (d.priced < st.length) add('idea', `${st.length - d.priced} de ${st.length} alunos ativos ainda não têm valor de mensalidade registrado. Preencha o "Valor" no próximo pagamento para os números ficarem completos.`);
+  return { d, ins, risk, riskVal, upsell, pending };
+}
+function oppView() {
+  const o = oppData(), icon = { good: '✅', warn: '⚠️', idea: '💡' }, title = { good: 'O que está dando certo', warn: 'O que precisa de atenção', idea: 'Oportunidades' };
+  const grp = ['warn', 'idea', 'good'].map(tn => { const xs = o.ins.filter(i => i.tone === tn); return xs.length ? `<div class="group">${icon[tn]} ${title[tn]}</div><div class="insights">${xs.map(i => `<div class="ins ${tn}">${esc(i.txt)}</div>`).join('')}</div>` : ''; }).join('');
+  const offer = m => `Oi, ${firstName(m.name)}! Tudo bem? Você já está com a gente há um tempo no plano mensal e queria te oferecer uma condição especial no plano trimestral/semestral. Quer saber os valores? 💪`;
+  return `<p class="sub">🔒 Só você vê esta aba. Leitura automática dos números do box.</p>${grp}
+    ${o.risk.length ? `<div class="group">Em risco de sair · ${brl(o.riskVal)}/mês</div><div class="list">${o.risk.map(x => `<div class="card"><div class="card-main"><div class="card-t">${esc(x.m.name)}</div>
+      <div class="card-s">${x.last ? `Último check-in ${fmtShort(x.last)}` : 'Nenhum check-in no app'} · há ${plural(x.days, 'dia')} · ${brl(o.d.valOf(x.m))}/mês</div></div>${waBtn(x.m, missMsg({ m: x.m, last: x.last, days: x.days }), 'Chamar')}</div>`).join('')}</div>` : ''}
+    ${o.upsell.length ? `<div class="group">Oferecer plano maior</div><div class="list">${o.upsell.map(m => `<div class="card"><div class="card-main"><div class="card-t">${esc(m.name)}</div><div class="card-s">Mensal há 3+ meses · ${brl(o.d.valOf(m))}/mês</div></div>${waBtn(m, offer(m), 'Oferecer')}</div>`).join('')}</div>` : ''}`;
+}
+
 function empView() {
   if (!coach() || !S.me.is_owner) { S.tab = 'wod'; return wodsView(); }
+  const mode = S.empMode || 'opp';
+  const head = `<div class="row"><h1 class="h1">Empresa</h1></div>
+    <div class="seg">${[['opp', 'Oportunidades'], ['fin', 'Faturamento'], ['aulas', 'Aulas']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="empMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+  if (mode === 'opp') return head + oppView();
+  if (mode === 'aulas') return head + classView();
+  return head + finView();
+}
+function finView() {
   const d = empData(), cur = d.months[d.months.length - 1], prev = d.months[d.months.length - 2], ch = pct(cur.sum, prev.sum);
   const delta = ch == null ? `<div class="small">${prev.sum ? '' : `sem registro em ${monthName(prev.k)}`}</div>`
     : `<div class="small" style="color:${ch >= 0 ? C_IN : C_OUT}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch)}% vs ${monthName(prev.k)}</div>`;
-  return `<div class="row"><h1 class="h1">Empresa</h1></div>
-    <p class="sub">🔒 Só você vê esta aba. Os valores vêm do campo "Valor" ao registrar cada pagamento.</p>
+  const flow = d.flow;
+  return `<p class="sub">🔒 Só você vê esta aba. Os valores vêm do campo "Valor" ao registrar cada pagamento.</p>
     <div class="stats">
       <div class="stat"><div class="num money">${brl(cur.sum)}</div><div class="small">Recebido em ${monthName(cur.k)}</div>${delta}</div>
       <div class="stat"><div class="num money">${brl(d.mrr)}</div><div class="small">Receita mensal (média dos planos)</div></div>
@@ -1301,6 +1398,12 @@ function empView() {
       <div class="stat"><div class="num money">${brl(d.yearSum)}</div><div class="small">Recebido em ${d.year}</div></div>
       <div class="stat"><div class="num money" style="color:${C_OUT}">${brl(d.lateVal)}</div><div class="small">Em atraso · ${plural(d.late.length, 'aluno')}</div></div>
       <div class="stat"><div class="num money">${brl(d.dueVal)}</div><div class="small">A receber em 30 dias · ${plural(d.due.length, 'aluno')}</div></div></div>
+    <div class="group">Movimento de ${monthName(cur.k)} (receita por mês)</div>
+    <div class="stats">
+      <div class="stat"><div class="num money" style="color:${C_IN}">+ ${brl(flow.newRev)}</div><div class="small">Receita nova · ${plural(flow.newN, 'aluno')} que entrou</div></div>
+      <div class="stat"><div class="num money" style="color:${C_OUT}">− ${brl(flow.lostRev)}</div><div class="small">Receita perdida · ${plural(flow.lostN, 'aluno')} que saiu</div></div>
+      <div class="stat"><div class="num money">${brl(d.ltv)}</div><div class="small">Quanto cada aluno rende em média enquanto fica (${d.stayTxt})</div></div>
+      <div class="stat"><div class="num money">${d.onTime == null ? '–' : d.onTime + '%'}</div><div class="small">Pagamentos feitos em dia (últimos 90 dias)</div></div></div>
     <div class="group">Faturamento · últimos ${KPI_MONTHS} meses</div>
     <div class="kcard">${empChart(d.months)}</div>
     <div class="ktable-wrap"><table class="ktable"><thead><tr><th>Mês</th><th>Recebido</th><th>Pagamentos</th><th>Média</th></tr></thead>
