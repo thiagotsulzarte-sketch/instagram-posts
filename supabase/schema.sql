@@ -465,3 +465,10 @@ drop trigger if exists guard_owner on public.members;
 create trigger guard_owner before insert or update on public.members for each row execute function public.guard_owner();
 alter table public.wod_results add column if not exists rpe smallint check (rpe between 1 and 10);   -- esforço 1 a 10
 alter table public.wod_results add column if not exists feel smallint check (feel between 1 and 4); -- 1 cansado, 2 normal, 3 bem, 4 voando
+alter table public.members add column if not exists last_seen_at timestamptz;
+create or replace function public.touch_seen() returns void
+language sql security definer set search_path = public as $$
+  update members set last_seen_at = now() where user_id = auth.uid();
+$$;
+revoke execute on function public.touch_seen() from public, anon;
+grant execute on function public.touch_seen() to authenticated;

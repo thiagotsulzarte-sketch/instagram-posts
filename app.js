@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 41;
+const APP_VERSION = 42;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -165,7 +165,7 @@ function buildDemo() {
   const people = [['Coach (você)', 'coach@mycross.com.br', 'M', 1], ['Ana Souza', 'ana@exemplo.com', 'F'], ['Bruno Lima', 'bruno@exemplo.com', 'M'],
     ['Carla Dias', 'carla@exemplo.com', 'F'], ['Diego Rocha', 'diego@exemplo.com', 'M'], ['Fernanda Alves', 'fernanda@exemplo.com', 'F'],
     ['Gabriel Costa', 'gabriel@exemplo.com', 'M'], ['Rafael Nunes', 'rafael@exemplo.com', 'M'], ['Juliana Melo', 'juliana@exemplo.com', 'F', 0, 1]];
-  const members = people.map((p, i) => ({ id: 'm' + i, name: p[0], email: p[1], sex: p[2], is_admin: !!p[3], is_owner: !!p[3], active: true, user_id: p[4] ? null : 'u' + i, invite_code: newCode(), created_at: '2026-01-05', phone: i % 3 === 2 ? null : `(11) 95555-01${pad2(i)}`, contacted_at: null }));
+  const members = people.map((p, i) => ({ id: 'm' + i, name: p[0], email: p[1], sex: p[2], is_admin: !!p[3], is_owner: !!p[3], active: true, user_id: p[4] ? null : 'u' + i, invite_code: newCode(), created_at: '2026-01-05', phone: i % 3 === 2 ? null : `(11) 95555-01${pad2(i)}`, contacted_at: null, last_seen_at: p[4] ? null : new Date(Date.now() - [0, 1, 9, 2, 15, 0, 3, 30, 1, 5][i % 10] * 864e5).toISOString() }));
   members[8].created_at = addDays(-6);
   const evDefs = [['Clean and Jerk', '2026-01-19'], ['Back Squat', '2026-03-10'], ['Fran', '2026-04-20'], ['Murph', '2026-05-25'], ['Clean and Jerk', '2026-06-08'],
     ['Back Squat', '2026-09-15'], ['Fran', '2026-10-20'], ['Clean and Jerk', '2026-12-01'], ['Deadlift', addDays(7)]];
@@ -295,6 +295,7 @@ function demoBackend() {
       }
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
+      if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
       if (fn === 'coach_whatsapp') return D.members.find(m => m.is_admin && m.phone)?.phone || '11999990000';
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
@@ -1218,6 +1219,9 @@ function sheetPay(m) {
 const datesView = () => `<h2 class="h2" style="margin-top:4px">🎂 Aniversários</h2>${bdayView()}<h2 class="h2" style="margin-top:28px">🏅 Tempo de casa</h2>${tenureView()}`;
 
 /* ---- Alunos ---- */
+const OFF_DAYS = 7;
+const seenDays = m => m.last_seen_at ? daysSince(String(new Date(m.last_seen_at).toLocaleDateString('sv-SE'))) : Infinity;
+const seenTxt = m => { const d = seenDays(m); return d === Infinity ? 'Ainda não abriu o app desde a atualização' : d === 0 ? 'Abriu o app hoje' : d === 1 ? 'Abriu o app ontem' : `Abriu o app há ${d} dias`; };
 function alunosView() {
   const away = new Set(awayList().map(x => x.m.id));
   const st = m => !m.active ? pill('eq', 'Inativo') : m.checkin_blocked ? pill('down', '🔒 Bloqueado') : m.user_id ? pill('up', 'Ativo') : pill('gold', 'Convite pendente');
@@ -1230,15 +1234,16 @@ function alunosView() {
   if (mode === 'kpi') return h + kpiView();
   if (mode === 'datas' || mode === 'niver' || mode === 'casa') return h + datesView();
   const ms = S.members, F = S.alFilter || 'all';
-  const groups = { all: ['Cadastrados', () => true], app: ['Usando o app', m => m.active && !!m.user_id], pend: ['Convite pendente', m => m.active && !m.user_id], in: ['Inativos', m => !m.active] };
+  const groups = { all: ['Cadastrados', () => true], app: ['Já criaram a senha', m => m.active && !!m.user_id], pend: ['Convite pendente', m => m.active && !m.user_id],
+    off: [`Sem abrir o app há ${OFF_DAYS}+ dias`, m => m.active && !!m.user_id && !m.is_admin && seenDays(m) >= OFF_DAYS], in: ['Inativos', m => !m.active] };
   const nIn = ms.filter(groups.in[1]).length;
   const tile = k => `<button class="stat stat-btn${F === k ? ' on' : ''}" data-act="set" data-k="alFilter" data-v="${k}"><div class="num">${ms.filter(groups[k][1]).length}</div><div class="small">${groups[k][0]}</div></button>`;
   const shown = ms.filter(groups[F][1]);
-  return h + `<div class="stats"${nIn ? '' : ' style="grid-template-columns:repeat(3,1fr)"'}>${tile('all')}${tile('app')}${tile('pend')}${nIn ? tile('in') : ''}</div>
+  return h + `<div class="stats">${tile('all')}${tile('app')}${tile('pend')}${tile('off')}${nIn ? tile('in') : ''}</div>
     ${F !== 'all' ? `<div class="row" style="margin:-4px 0 10px"><span class="small">Mostrando: <b>${groups[F][0]}</b> (${shown.length})</span><span class="spacer"></span><button class="btn sm ghost" data-act="set" data-k="alFilter" data-v="all">Mostrar todos</button></div>` : ''}
     <p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
     ${shown.length ? '' : '<div class="empty">Ninguém aqui.</div>'}<div class="list">${shown.map((m, i) => `<button class="card" data-act="open-member" data-id="${esc(m.id)}"><span class="idx">${i + 1}</span>
-      <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div></div>
+      <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div>${m.active && m.user_id ? `<div class="card-s">📱 ${seenTxt(m)}</div>` : ''}</div>
       <div class="card-v pills">${st(m)}${m.active && ['late', 'soon'].includes(payInfo(m).st) ? payPill(m) : ''}</div></button>`).join('')}</div>`;
 }
 
@@ -2137,6 +2142,7 @@ async function afterLogin() {
   await loadAll();
   S.me = S.members.find(m => m.id === me.id) || me;
   await loadCoachPhone();
+  touchSeen();
   if (location.hash === '#checkin') { S.tab = 'checkin'; history.replaceState(null, '', location.pathname + location.search); }
   render();
   payModal();
@@ -2172,6 +2178,10 @@ async function boot() {
 }
 boot();
 // Se o app ficou aberto e virou 23h (ou o dia), recarrega os dados ao voltar para ele, para mostrar o treino liberado.
+/** Registra que a pessoa abriu o app (no máximo 1 vez por hora). */
+let lastTouch = 0;
+function touchSeen() { if (!S.me || Date.now() - lastTouch < 36e5) return; lastTouch = Date.now(); DB.rpc('touch_seen').catch(() => { lastTouch = 0; }); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') touchSeen(); });
 function releaseKey() { return todayStr() + (new Date().getHours() >= RELEASE_HOUR ? '+' : ''); }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && S.me && S.loadedKey && S.loadedKey !== releaseKey() && $('#sheet').hidden) refresh().catch(() => {});
