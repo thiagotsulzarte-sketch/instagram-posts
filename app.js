@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 24;
+const APP_VERSION = 25;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -275,7 +275,6 @@ function demoBackend() {
       }
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
-      if (fn === 'tenure_ranking') return D.members.filter(m => m.active).map(m => ({ member_id: m.id, name: m.name, joined: m.joined_at || String(m.created_at).slice(0, 10) }));
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
     }
@@ -940,16 +939,6 @@ function tenureRankHTML(list) {
     ${act ? `<button ${act}>${inner}</button>` : `<div class="rk-name">${inner}</div>`}
     <div class="card-v small" style="text-align:right;font-weight:700;color:var(--ink)">${esc(tenureTxt(r.ds))}</div></div>`; }).join('')}</div>`;
 }
-async function loadTenure() {
-  try { S.tenRk = ((await DB.rpc('tenure_ranking')) || []).map(r => ({ id: r.member_id, name: r.name, ds: String(r.joined).slice(0, 10) })); }
-  catch (err) { S.tenRk = []; }
-  if (S.tab === 'conta' && !S.view) render();
-}
-function tenureMeRank() {
-  if (S.tenRk == null) { S.tenRk = 'loading'; loadTenure(); }
-  if (!Array.isArray(S.tenRk) || !S.tenRk.length) return '';
-  return `<div class="group">🏅 Ranking de tempo de ${esc(GYM)}</div>${tenureRankHTML(S.tenRk)}`;
-}
 function ageView() {
   const list = S.members.filter(m => m.active && m.birth_date).map(m => ({ m, age: nextBday(m).age - (nextBday(m).days === 0 ? 0 : 1) }))
     .sort((a, b) => a.m.birth_date.localeCompare(b.m.birth_date));
@@ -1042,7 +1031,6 @@ function contaView() {
     <div class="stats"><div class="stat"><div class="small">Nome</div><div class="card-t">${esc(S.me.name)}</div></div>
     <div class="stat"><div class="small">E-mail</div><div class="card-t" style="overflow-wrap:anywhere">${esc(S.me.email)}</div></div></div>
     ${joinedOf(S.me) ? `<div class="rk-me"><span class="num">🏅</span><span><b>Você está no ${esc(GYM)} há ${esc(tenureTxt(joinedOf(S.me)))}</b><br><span class="small">Desde ${fmtDate(joinedOf(S.me))}. Obrigado por fazer parte! 💪</span></span></div>` : ''}
-    ${coach() ? '' : tenureMeRank()}
     ${S.me.is_admin ? `<div class="group" id="backup">Cópia de segurança</div>
     <div class="invite">Baixa um arquivo com todos os dados do app: alunos, PRs, treinos, scores e check-ins. Guarde no Arquivos do iPhone, no e-mail ou no WhatsApp. Se um dia der algum problema, dá para restaurar tudo a partir dele.<br><br>
       <b>Faça uma vez por mês.</b> ${lb ? `Última cópia neste celular: <b>${fmtDate(lb)}</b>.` : 'Você ainda não fez nenhuma cópia neste celular.'}
@@ -1256,7 +1244,7 @@ function sheetMember(m) {
 }
 
 /* ================= ações ================= */
-async function refresh() { await loadAll(); S.rk = null; S.tenRk = null; render(); }
+async function refresh() { await loadAll(); S.rk = null; render(); }
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {

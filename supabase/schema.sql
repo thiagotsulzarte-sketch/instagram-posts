@@ -386,12 +386,5 @@ grant execute on function public.ranking_data() to authenticated;
 -- Data em que o aluno entrou no MyCross (tempo de casa)
 alter table public.members add column if not exists joined_at date;
 
--- Ranking de tempo de MyCross para todos: só nome e data de entrada (alunos ativos). Data de nascimento continua só para o coach.
-create or replace function public.tenure_ranking() returns table (member_id uuid, name text, joined date)
-language sql stable security definer set search_path = public as $$
-  select m.id, m.name, coalesce(m.joined_at, m.created_at::date)
-  from members m
-  where m.active and my_member_id() is not null
-$$;
-revoke execute on function public.tenure_ranking() from public, anon;
-grant execute on function public.tenure_ranking() to authenticated;
+-- Ranking de tempo de casa é só do coach (a versão que mostrava para alunos foi removida)
+drop function if exists public.tenure_ranking();
