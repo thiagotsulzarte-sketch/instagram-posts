@@ -204,3 +204,11 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .empty.locked{font-size:16px;line-height:1.5}
 .sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--blue);margin-left:5px;vertical-align:2px}
 .card-v.pills{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.pay-modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);display:grid;place-items:center;padding:24px max(18px,env(safe-area-inset-right,0px)) 24px max(18px,env(safe-area-inset-left,0px));animation:fade .2s ease-out}
+.pay-modal-card{width:min(420px,100%);background:var(--surface);border:2px solid var(--gold);border-radius:22px;padding:26px 22px;text-align:center}
+.pay-modal.late .pay-modal-card{border-color:var(--blue);animation:latepulse 1.2s ease-in-out infinite}
+.pay-modal-card .h2{margin:8px 0 10px;font-size:26px}
+.pay-modal-card p{margin:0 0 20px;color:var(--ink);font-size:16px;line-height:1.45}
+.pm-icon{font-size:48px;line-height:1}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.pay-modal,.pay-modal.late .pay-modal-card{animation:none}}

@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 29;
+const APP_VERSION = 30;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1412,6 +1412,7 @@ const ACT = {
     await DB.update('members', m.id, { paid_until: x.prev_until || null }); await DB.remove('member_payments', x.id);
     await loadAll(); render(); sheetMember(memById(m.id)); toast('Pagamento desfeito');
   }),
+  'modal-ok': () => { document.querySelector('.pay-modal')?.remove(); },
   'go-alerts': () => { S.tab = 'checkin'; S.ciMode = 'freq'; S.view = null; render(); scrollTo(0, 0); },
   contacted: el => guard(async () => {
     await DB.update('members', el.dataset.id, { contacted_at: todayStr() });
@@ -1707,6 +1708,25 @@ async function afterLogin() {
   await loadAll();
   S.me = S.members.find(m => m.id === me.id) || me;
   render();
+  payModal();
+}
+
+/** Janela grande ao abrir o app: 3 dias antes do vencimento, no dia e depois de vencido. Só fecha tocando em "Entendi". */
+const MODAL_DAYS = 3;
+function payModal() {
+  if (!S.me || S.me.is_admin) return;
+  const p = payInfo(S.me); if (p.st === 'free' || (p.st !== 'late' && p.days > MODAL_DAYS)) return;
+  const due = fmtShort(p.due).slice(0, 5);
+  const [icon, title, text] = p.st === 'late'
+    ? ['⚠️', `Sua mensalidade venceu dia ${due}`, 'O treino do dia e o check-in estão bloqueados. Entre em contato com a administração para regularizar.']
+    : p.days === 0 ? ['💳', 'Sua mensalidade vence hoje', 'Faça o pagamento hoje para não perder o acesso ao treino e ao check-in.']
+    : ['💳', `Sua mensalidade vence dia ${due}`, `Faltam ${plural(p.days, 'dia')}. Faça o pagamento para não perder o acesso ao treino e ao check-in.`];
+  document.querySelector('.pay-modal')?.remove();
+  const el = document.createElement('div');
+  el.className = 'pay-modal' + (p.st === 'late' ? ' late' : '');
+  el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true');
+  el.innerHTML = `<div class="pay-modal-card"><div class="pm-icon">${icon}</div><h2 class="h2">${esc(title)}</h2><p>${esc(text)}</p><button class="btn wide" data-act="modal-ok">Entendi</button></div>`;
+  document.body.appendChild(el);
 }
 
 async function boot() {
