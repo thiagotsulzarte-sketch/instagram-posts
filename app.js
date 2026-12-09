@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 26;
+const APP_VERSION = 27;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -269,6 +269,10 @@ function demoBackend() {
         if (!D.checkins.some(c => c.member_id === meId && c.date === a.p_date && c.time === a.p_time)) D.checkins.push({ id: 'c' + (n++), member_id: meId, date: a.p_date, time: a.p_time });
         return null;
       }
+      if (fn === 'checkin_names') {
+        const mine = D.checkins.filter(c => c.member_id === meId && c.date === a.p_date).map(c => c.time);
+        return D.checkins.filter(c => c.date === a.p_date && mine.includes(c.time)).map(c => ({ slot: c.time, name: D.members.find(m => m.id === c.member_id)?.name })).sort((x, y) => x.name.localeCompare(y.name));
+      }
       if (fn === 'checkin_counts') {
         const m = {}; D.checkins.filter(c => c.date === a.p_date).forEach(c => { m[c.time] = (m[c.time] || 0) + 1; });
         return Object.entries(m).map(([slot, total]) => ({ slot, total }));
@@ -297,7 +301,7 @@ const sortVals = unit => (a, b) => UNITS[unit].lower ? a.value - b.value : b.val
 async function loadAll() {
   const res = await Promise.all(TABLES.map(t => DB.all(t)));
   TABLES.forEach((t, i) => { S[t] = res[i]; });
-  S.ciCounts = {};
+  S.ciCounts = {}; S.ciNames = {};
   S.members.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
 }
 
@@ -731,6 +735,12 @@ async function loadCounts(date) {
     const rows = await DB.rpc('checkin_counts', { p_date: date }) || [];
     S.ciCounts[date] = Object.fromEntries(rows.map(r => [r.slot ?? r.time, Number(r.total)]));
   } catch (err) { S.ciCounts[date] = {}; toast(err.message); }
+  // nomes só da aula em que o aluno fez check-in (o banco não devolve os das outras)
+  S.ciNames = S.ciNames || {};
+  if (S.checkins.some(c => c.member_id === S.me.id && c.date === date)) {
+    try { const ns = await DB.rpc('checkin_names', { p_date: date }) || []; const by = {}; ns.forEach(r => { (by[r.slot] ||= []).push(r.name); }); S.ciNames[date] = by; }
+    catch { S.ciNames[date] = {}; }
+  } else S.ciNames[date] = {};
   if (S.tab === 'checkin' && S.ciDate === date && !S.view) render();
 }
 function countAt(date, time) {
@@ -802,10 +812,12 @@ function checkinView() {
     else if (full) btn = pill('down', 'Lotada');
     else if (blocked) btn = pill('eq', '🔒 Bloqueado');
     else btn = `<button class="btn sm" data-act="ci-do" data-time="${esc(s.time)}">Fazer check-in</button>`;
-    const names = admin ? S.checkins.filter(c => c.date === date && c.time === s.time).map(c => memById(c.member_id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR')) : [];
+    const names = admin ? S.checkins.filter(c => c.date === date && c.time === s.time).map(c => memById(c.member_id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+      : mine ? (S.ciNames?.[date]?.[s.time] || [S.me.name]) : [];
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
       <div class="card-main"><div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
-      ${admin ? `<div class="names">${names.length ? names.map(esc).join(' · ') : '<span class="small">Ninguém fez check-in.</span>'}</div>` : ''}</div>`;
+      ${admin ? `<div class="names">${names.length ? names.map(esc).join(' · ') : '<span class="small">Ninguém fez check-in.</span>'}</div>`
+        : mine ? `<div class="names"><span class="small">Quem vai treinar com você:</span><br>${names.map(n => n === S.me.name ? `<b>${esc(n)} (você)</b>` : esc(n)).join(' · ')}</div>` : ''}</div>`;
   }).join('')}</div>`;
   if (!admin) h += `<h2 class="h2">Sua frequência</h2>${freqHTML(S.me.id, true)}`;
   return h;

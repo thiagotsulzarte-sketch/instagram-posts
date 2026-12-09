@@ -388,3 +388,15 @@ alter table public.members add column if not exists joined_at date;
 
 -- Ranking de tempo de casa é só do coach (a versão que mostrava para alunos foi removida)
 drop function if exists public.tenure_ranking();
+
+-- Nomes de quem fez check-in, só da aula em que o próprio aluno fez check-in naquele dia.
+create or replace function public.checkin_names(p_date date) returns table (slot text, name text)
+language sql stable security definer set search_path = public as $$
+  select c.time, m.name
+  from checkins c join members m on m.id = c.member_id
+  where c.date = p_date
+    and c.time in (select x.time from checkins x where x.member_id = my_member_id() and x.date = p_date)
+  order by m.name
+$$;
+revoke execute on function public.checkin_names(date) from public, anon;
+grant execute on function public.checkin_names(date) to authenticated;
