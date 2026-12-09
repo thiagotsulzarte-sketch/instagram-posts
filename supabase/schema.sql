@@ -382,3 +382,6 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.ranking_data() from public, anon;
 grant execute on function public.ranking_data() to authenticated;
+
+-- Data em que o aluno entrou no MyCross (tempo de casa)
+alter table public.members add column if not exists joined_at date;

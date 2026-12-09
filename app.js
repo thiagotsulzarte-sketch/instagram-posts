@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 22;
+const APP_VERSION = 23;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -216,6 +216,9 @@ function buildDemo() {
       checkins.push({ id: 'c' + checkins.length, member_id: m.id, date: ds, time });
     });
   }
+  // tempo de casa de exemplo (Ana completa 1 ano hoje)
+  const ago = n => { const d = new Date(); d.setMonth(d.getMonth() - n); return dstr(d); };
+  [ago(40), ago(12), ago(30), ago(7), ago(20), '2025-03-02', ago(3), ago(2), null].forEach((j, i) => { members[i].joined_at = j; });
   // aniversários de exemplo
   const md = n => addDays(n).slice(5);
   ['1994-' + md(0), '1990-03-12', '1997-' + md(3), '1988-07-21', '1995-' + md(12), '1992-01-30', '1999-09-02', null].forEach((b, i) => { members[i + 1].birth_date = b; });
@@ -638,7 +641,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? bdayCard() + alertCard() + backupCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? bdayCard() + tenureCoachCard() + alertCard() + backupCard() : tenureMeCard()}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   const today = S.wods.filter(w => w.date === t);
   if (today.length) {
     h += today.map(w => {
@@ -884,6 +887,65 @@ function bdayView() {
   return h;
 }
 
+/* ---- tempo de MyCross: reconhecimento nos marcos (1, 3 e 6 meses e cada ano) ---- */
+const joinedOf = m => m?.joined_at || (m?.created_at ? String(m.created_at).slice(0, 10) : '');
+function addMonthsStr(ds, n) {
+  const [y, m, d] = ds.split('-').map(Number), base = new Date(y, m - 1 + n, 1), last = new Date(base.getFullYear(), base.getMonth() + 1, 0).getDate();
+  return `${base.getFullYear()}-${pad2(base.getMonth() + 1)}-${pad2(Math.min(d, last))}`;
+}
+/** "1 ano e 3 meses", "8 meses", "12 dias" */
+function tenureTxt(ds) {
+  if (!ds) return '';
+  const t = todayStr(); if (ds > t) return 'começa em ' + fmtShort(ds);
+  let months = 0; while (addMonthsStr(ds, months + 1) <= t) months++;
+  const y = Math.floor(months / 12), mo = months % 12;
+  if (!months) { const d = dDiff(ds, t); return d === 0 ? 'hoje é o primeiro dia' : plural(d, 'dia'); }
+  return [y ? plural(y, 'ano') : '', mo ? plural(mo, 'mês', 'meses') : ''].filter(Boolean).join(' e ');
+}
+const MS_LABEL = n => n < 12 ? plural(n, 'mês', 'meses') : plural(n / 12, 'ano');
+function milestones(ds, upto) { const out = [1, 3, 6]; for (let n = 12; n <= upto; n += 12) out.push(n); return out; }
+/** Marco mais recente (até `days` dias atrás) ou próximo (até `ahead` dias), para o aluno ou o coach. */
+function milestoneOf(m, back = 6, ahead = 0) {
+  const ds = joinedOf(m); if (!ds) return null;
+  const t = todayStr(), months = Math.max(0, Math.round(dDiff(ds, t) / 30.44)) + 13;
+  for (const n of milestones(ds, months)) {
+    const date = addMonthsStr(ds, n), d = dDiff(t, date);
+    if (d <= ahead && d >= -back) return { n, date, days: d, label: MS_LABEL(n) };
+  }
+  return null;
+}
+const msKey = (m, ms) => `mycross-ms-${m.id}-${ms.n}`;
+const msSeen = (m, ms) => { try { return !!localStorage.getItem(msKey(m, ms)); } catch { return false; } };
+const tenureMsg = (m, ms) => `Parabéns, ${firstName(m.name)}! 🎉 ${ms.days === 0 ? 'Hoje você completa' : 'Você completou'} ${ms.label} de ${GYM}! Obrigado por fazer parte da nossa família, por cada treino e cada PR. Bora pra mais! 💪`;
+/** Card do aluno no início, durante a semana do marco. */
+function tenureMeCard() {
+  const ms = milestoneOf(S.me, 6); if (!ms || msSeen(S.me, ms)) return '';
+  return `<div class="alert gold" style="cursor:default"><span class="cake">🎉</span><span><b>Parabéns, ${esc(firstName(S.me.name))}! ${ms.days === 0 ? 'Hoje você completa' : 'Você completou'} ${esc(ms.label)} de ${esc(GYM)}!</b><br>
+    <span class="small">Obrigado por fazer parte da nossa família. Cada treino conta. Bora pra mais! 💪</span></span><span class="spacer"></span><button class="x" data-act="ms-ok" data-id="${esc(S.me.id)}" data-n="${ms.n}" aria-label="Fechar">×</button></div>`;
+}
+/** Card do coach: quem fez marco nos últimos 3 dias. */
+function tenureCoachCard() {
+  return S.members.filter(m => m.active).map(m => ({ m, ms: milestoneOf(m, 3) })).filter(x => x.ms && !msSeen(x.m, x.ms)).map(x =>
+    `<div class="alert gold" style="cursor:default"><span class="cake">🏅</span><span><b>${esc(x.m.name)} ${x.ms.days === 0 ? 'completa hoje' : 'completou'} ${esc(x.ms.label)} de ${esc(GYM)}</b><br><span class="small">Entrou em ${fmtDate(joinedOf(x.m))}</span></span><span class="spacer"></span>
+    <span class="row" style="gap:6px;flex-wrap:nowrap">${waBtn(x.m, tenureMsg(x.m, x.ms), 'Parabéns')}<button class="x" data-act="ms-ok" data-id="${esc(x.m.id)}" data-n="${x.ms.n}" aria-label="Já falei">×</button></span></div>`).join('');
+}
+function tenureView() {
+  const list = S.members.filter(m => m.active && joinedOf(m)).map(m => ({ m, ds: joinedOf(m), ms: milestoneOf(m, 0, 30) }));
+  const soon = list.filter(x => x.ms).sort((a, b) => a.ms.days - b.ms.days);
+  const longest = list.slice().sort((a, b) => a.ds.localeCompare(b.ds));
+  const noDate = S.members.filter(m => m.active && !m.joined_at).length;
+  let h = `<div class="group">Marcos nos próximos 30 dias</div>`;
+  h += soon.length ? `<div class="list">${soon.map(x => `<div class="away"><button class="card-main lnk" data-act="open-member" data-id="${esc(x.m.id)}"><div class="card-t">${x.ms.days === 0 ? '🏅 ' : ''}${esc(x.m.name)}</div>
+      <div class="card-s">${esc(x.ms.label)} de ${esc(GYM)} · ${x.ms.days === 0 ? '<b>hoje!</b>' : x.ms.days === 1 ? 'amanhã' : `em ${x.ms.days} dias (${fmtShort(x.ms.date).slice(0, 5)})`}</div></button>
+      <div class="row" style="gap:6px;justify-content:flex-end">${x.ms.days === 0 ? waBtn(x.m, tenureMsg(x.m, x.ms), 'Parabéns') : ''}</div></div>`).join('')}</div>`
+    : '<div class="empty">Ninguém completa 1, 3 ou 6 meses ou mais um ano nos próximos 30 dias.</div>';
+  h += `<div class="group">Mais tempo de ${esc(GYM)}</div><div>${longest.map((x, i) => `<div class="rank"><div class="pos">${i < 3 ? MEDAL[i] : i + 1 + 'º'}</div>
+    <button data-act="open-member" data-id="${esc(x.m.id)}"><div class="card-t">${esc(x.m.name)}</div><div class="card-s">desde ${fmtDate(x.ds)}${x.m.joined_at ? '' : ' (data do cadastro)'}</div></button>
+    <div class="card-v small" style="text-align:right;font-weight:700;color:var(--ink)">${esc(tenureTxt(x.ds))}</div></div>`).join('')}</div>`;
+  if (noDate) h += `<p class="small">${plural(noDate, 'aluno')} sem a data em que entrou. Para os antigos, abra a ficha e preencha “Entrou no ${esc(GYM)} em”. Enquanto isso, o app usa a data do cadastro.</p>`;
+  return h;
+}
+
 /* foto do treino: reduz no celular antes de enviar (mais rápido e ocupa menos espaço) */
 function shrinkImage(file, max = 1600) {
   return new Promise((ok, fail) => {
@@ -907,9 +969,10 @@ function alunosView() {
   const mode = S.alMode || 'lista';
   const nb = bdayList().filter(x => x.days <= 7).length;
   let h = `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
-    <div class="seg">${[['lista', 'Alunos'], ['niver', `Aniversários${nb ? '<span class="sdot gold"></span>' : ''}`]]
+    <div class="seg">${[['lista', 'Alunos'], ['niver', 'Aniversários'], ['casa', 'Tempo de casa']]
       .map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="alMode" data-v="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'niver') return h + bdayView();
+  if (mode === 'casa') return h + tenureView();
   return h + `<p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
     <div class="list">${S.members.map(m => `<button class="card" data-act="open-member" data-id="${esc(m.id)}">
       <div class="card-main"><div class="card-t">${away.has(m.id) ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div></div>
@@ -950,6 +1013,7 @@ function contaView() {
   return `<h1 class="h1">Conta</h1>
     <div class="stats"><div class="stat"><div class="small">Nome</div><div class="card-t">${esc(S.me.name)}</div></div>
     <div class="stat"><div class="small">E-mail</div><div class="card-t" style="overflow-wrap:anywhere">${esc(S.me.email)}</div></div></div>
+    ${joinedOf(S.me) ? `<div class="rk-me"><span class="num">🏅</span><span><b>Você está no ${esc(GYM)} há ${esc(tenureTxt(joinedOf(S.me)))}</b><br><span class="small">Desde ${fmtDate(joinedOf(S.me))}. Obrigado por fazer parte! 💪</span></span></div>` : ''}
     ${S.me.is_admin ? `<div class="group" id="backup">Cópia de segurança</div>
     <div class="invite">Baixa um arquivo com todos os dados do app: alunos, PRs, treinos, scores e check-ins. Guarde no Arquivos do iPhone, no e-mail ou no WhatsApp. Se um dia der algum problema, dá para restaurar tudo a partir dele.<br><br>
       <b>Faça uma vez por mês.</b> ${lb ? `Última cópia neste celular: <b>${fmtDate(lb)}</b>.` : 'Você ainda não fez nenhuma cópia neste celular.'}
@@ -1129,15 +1193,16 @@ function sheetMember(m) {
         <label class="f">E-mail<input name="email" type="email" required autocomplete="off" autocapitalize="off"></label>
         <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" placeholder="(11) 91234-5678" autocomplete="off"></label>
         <label class="f">Sexo (para o ranking)<select name="sex"><option value="">Não informar</option><option value="F">Feminino</option><option value="M">Masculino</option></select></label>
-      <div class="flabel" style="margin-top:6px">Aniversário (só os administradores veem)</div>
+      <div class="flabel" style="margin-top:6px">Datas</div>
       <label class="f">Data de nascimento<input type="date" name="birth_date" value="${esc(({}).birth_date || '')}"></label>
+      <label class="f">Entrou no ${esc(GYM)} em<input type="date" name="joined_at" max="${todayStr()}" value="${esc(({}).joined_at || todayStr())}"></label>
         <button class="btn wide">Adicionar e gerar convite</button>
       </form>`, {});
     return;
   }
   const pending = !m.user_id;
   const wa = waLink(m, `Oi, ${firstName(m.name)}! Tudo bem?`);
-  openSheet(`${sheetHead(esc(m.name), esc(m.email))}${m.checkin_blocked ? `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Check-in bloqueado</b><br><span class="small">Toque em “Desbloquear check-in” lá embaixo para liberar.</span></span></div>` : ''}
+  openSheet(`${sheetHead(esc(m.name), `${esc(m.email)}<br>🏅 No ${esc(GYM)} há <b>${esc(tenureTxt(joinedOf(m)))}</b>${m.joined_at ? '' : ' (pela data do cadastro)'} · cadastro no app em ${fmtShort(String(m.created_at || todayStr()).slice(0, 10))}`)}${m.checkin_blocked ? `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Check-in bloqueado</b><br><span class="small">Toque em “Desbloquear check-in” lá embaixo para liberar.</span></span></div>` : ''}
     ${wa ? `<a class="btn wa wide" style="margin-bottom:14px" href="${esc(wa)}" target="_blank" rel="noopener">Conversar no WhatsApp</a>` : ''}
     ${m.id !== S.me.id ? `<div class="invite"><div class="small">${pending ? 'Código de convite' : 'Já fez o primeiro acesso. Código usado'}</div><div class="code">${esc(m.invite_code)}</div>
       ${pending ? `<div class="row" style="margin-top:12px"><a class="btn sm wa" href="${esc(waLink(m, inviteText(m)) || 'https://wa.me/?text=' + encodeURIComponent(inviteText(m)))}" target="_blank" rel="noopener">Enviar convite no WhatsApp</a>
@@ -1146,8 +1211,9 @@ function sheetMember(m) {
       <label class="f">Nome<input name="name" value="${esc(m.name)}" required></label>
       <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" value="${esc(m.phone || '')}" placeholder="(11) 91234-5678"></label>
       <label class="f">Sexo (para o ranking)<select name="sex"><option value="">Não informar</option><option value="F"${m.sex === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${m.sex === 'M' ? ' selected' : ''}>Masculino</option></select></label>
-      <div class="flabel" style="margin-top:6px">Aniversário (só os administradores veem)</div>
+      <div class="flabel" style="margin-top:6px">Datas</div>
       <label class="f">Data de nascimento<input type="date" name="birth_date" value="${esc(m.birth_date || '')}"></label>
+      <label class="f">Entrou no ${esc(GYM)} em<input type="date" name="joined_at" max="${todayStr()}" value="${esc(m.joined_at || '')}"></label>
       <button class="btn wide">Salvar</button>
     </form>
     <div class="list" style="margin-top:12px">
@@ -1198,6 +1264,7 @@ const ACT = {
       <button class="btn wide">Salvar nova senha</button>
       <p class="small">Esqueceu a senha atual? Saia do app e toque em “Esqueci a senha” na tela de entrar.</p>
     </form>`, {}),
+  'ms-ok': el => { try { localStorage.setItem(`mycross-ms-${el.dataset.id}-${el.dataset.n}`, '1'); } catch {} render(); },
   'go-alerts': () => { S.tab = 'checkin'; S.ciMode = 'freq'; S.view = null; render(); scrollTo(0, 0); },
   contacted: el => guard(async () => {
     await DB.update('members', el.dataset.id, { contacted_at: todayStr() });
@@ -1392,7 +1459,7 @@ const FORM = {
   },
   async member(fd) {
     const m = S.ctx.member;
-    const extra = { birth_date: fd.get('birth_date') || null };
+    const extra = { birth_date: fd.get('birth_date') || null, joined_at: fd.get('joined_at') || null };
     if (m) {
       await DB.update('members', m.id, { name: String(fd.get('name')).trim(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null, ...extra });
       closeSheet(); await refresh(); toast('Salvo'); return;

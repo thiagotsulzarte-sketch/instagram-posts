@@ -195,3 +195,4 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .rank .rk-name{min-width:0}
 .rk-me{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--blue);border-radius:14px;padding:12px 14px;margin:4px 0 12px}
 .rk-me .num{font-size:30px;min-width:40px;text-align:center}
+.alert .x{color:var(--muted);font-size:24px;padding:0 2px 0 6px}
