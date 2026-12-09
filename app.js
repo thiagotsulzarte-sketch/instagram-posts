@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 30;
+const APP_VERSION = 31;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1712,7 +1712,7 @@ async function afterLogin() {
 }
 
 /** Janela grande ao abrir o app: 3 dias antes do vencimento, no dia e depois de vencido. Só fecha tocando em "Entendi". */
-const MODAL_DAYS = 3;
+const MODAL_DAYS = 2;
 function payModal() {
   if (!S.me || S.me.is_admin) return;
   const p = payInfo(S.me); if (p.st === 'free' || (p.st !== 'late' && p.days > MODAL_DAYS)) return;
@@ -1720,6 +1720,7 @@ function payModal() {
   const [icon, title, text] = p.st === 'late'
     ? ['⚠️', `Sua mensalidade venceu dia ${due}`, 'O treino do dia e o check-in estão bloqueados. Entre em contato com a administração para regularizar.']
     : p.days === 0 ? ['💳', 'Sua mensalidade vence hoje', 'Faça o pagamento hoje para não perder o acesso ao treino e ao check-in.']
+    : p.days === 1 ? ['💳', 'Sua mensalidade vence amanhã', `Vence dia ${due}. Faça o pagamento para não perder o acesso ao treino e ao check-in.`]
     : ['💳', `Sua mensalidade vence dia ${due}`, `Faltam ${plural(p.days, 'dia')}. Faça o pagamento para não perder o acesso ao treino e ao check-in.`];
   document.querySelector('.pay-modal')?.remove();
   const el = document.createElement('div');
