@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 33;
+const APP_VERSION = 34;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1227,7 +1227,7 @@ function pushCard() {
   const st = pushState(); if (st !== 'off' && st !== 'install') return '';
   const t = (() => { try { return localStorage.getItem(ASK_KEY); } catch { return null; } })();
   if (t && daysSince(t) < ASK_DAYS) return '';
-  return `<div class="alert gold"><span class="cake">🔔</span><span><b>Ative as notificações</b><br><span class="small">${esc(pushWhat())}</span><br>
+  return `<div class="alert gold"><span class="cake">🔔</span><span><b>Ative as notificações para ficar por dentro de tudo!</b><br><span class="small">${esc(pushWhat())} Toque em Ativar aqui ou na aba Conta.</span><br>
     <button class="btn sm" style="margin-top:8px" data-act="push-on">Ativar</button></span><span class="spacer"></span><button class="x" data-act="push-later" aria-label="Agora não">×</button></div>`;
 }
 function pushBox() {
