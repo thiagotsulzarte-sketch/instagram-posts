@@ -12,6 +12,9 @@
 | 2026-12-08 | Adaptar não é ser fraco (RX x ego, 3 sinais, 3 botões: carga, volume, movimento) | Opinião de coach | Fazer RX com técnica ruim não é ser forte. | Sessão reiniciou na rotina; ficou pronto 15:46. Agendado hoje 16:15 a pedido do Thiago (Metricool 459764226) |
 | 2026-12-08 | Reels de teste: Adaptar não é ser fraco | Opinião de coach | Pausa o vídeo no slide dos 3 sinais | TRIAL_REEL hoje 16:30 (Metricool 459764285) |
 | 2026-12-08 | MyCross News: brasileiros no pódio do Argentina Throwdown, Mundial do DEKA, Frodeno e HYROX, bike x noite mal dormida | News | Brasileiros tomaram o pódio na Argentina | Agendado 18:00 (Metricool 459763202) |
+| 2026-12-09 | 4 erros no wall ball (agachamento raso, arremessar com o braço, bola longe, pegar parado) + treino pra corrigir | Ensinar | Wall ball tá acabando com seu fôlego? | Agendado 12:00 (Metricool 460754326) |
+| 2026-12-09 | Reels de teste: 4 erros no wall ball | Ensinar | Pausa em cada erro e vê qual é o seu | TRIAL_REEL 12:15 (Metricool 460754348) |
+| 2026-12-09 | MyCross News: Games 2027 em Pamplona, Copa Sur em Brasília, vagas do Mundial HYROX, injeção no tendão de Aquiles | News | Os Games saíram dos EUA. E agora? | Agendado 18:00 (Metricool 460754942) |
 
 ## Aprendizados
 - 2026-12-07: o Metricool às vezes fica preso em "publicando" num carrossel e depois publica com atraso. Não crie cópia enquanto o original estiver em PUBLISHING (risco de duplicar): avise o Thiago e confira de novo depois.
