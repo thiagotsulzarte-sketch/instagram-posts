@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 25;
+const APP_VERSION = 26;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -387,10 +387,11 @@ const sexOk = memberId => !S.sex || memById(memberId)?.sex === S.sex;
 /* ---- PRs ---- */
 function prsView() {
   const admin = coach();
-  let h = `<div class="row"><h1 class="h1">PRs</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-event">+ Marcar PR</button>' : ''}</div>`;
+  let h = `<div class="row"><h1 class="h1">PRs</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-event">+ Marcar PR</button>' : `<button class="btn sm" data-act="add-old" data-member="${esc(S.me.id)}">+ Lançar meu PR</button>`}</div>`;
   h += seg('prMode', [['dias', 'Dias de PR'], ['ranking', '🏆 Ranking']]);
   if (S.prMode === 'ranking') return h + rankingView();
-  h += `<p class="sub">${admin ? 'Escolha o movimento, o tipo (RM ou máx. repetições) e a data. Cada aluno lança o próprio resultado.' : 'PRs marcados pelo coach. Toque para lançar ou corrigir o seu resultado.'}</p>`;
+  h += admin ? `<p class="sub">Escolha o movimento, o tipo (RM ou máx. repetições) e a data. Cada aluno lança o próprio resultado.</p>`
+    : `<p class="sub">Já fez um PR antes do app ou fora do dia marcado? Toque em <b>“+ Lançar meu PR”</b>, escolha o movimento e a data em que fez. Abaixo, os PRs marcados pelo coach.</p>`;
   if (!S.pr_events.length) return h + `<div class="empty">${admin ? 'Nenhum PR marcado ainda. Toque em “+ Marcar PR”.' : 'O coach ainda não marcou nenhum PR. Seus PRs antigos você lança na aba Evolução.'}</div>`;
   const t = todayStr();
   const next = S.pr_events.filter(e => e.date > t).sort((a, b) => a.date.localeCompare(b.date));
@@ -473,7 +474,7 @@ function rankingView() {
   return `<label class="f">Movimento<select data-change="rankMov">${used.map(m => `<option value="${esc(m.id)}"${m.id === mv.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>
     ${keyChips(keys, key, 'rank-key')}${sexChips()}
     ${!coach() ? (mine ? `<div class="rk-me"><span class="num">${mine.pos <= 3 ? MEDAL[mine.pos - 1] : mine.pos + 'º'}</span><span><b>Sua posição: ${mine.pos}º de ${rows.length}</b><br><span class="small">${esc(gapTxt(rows, mine, unit))}</span></span></div>`
-      : `<div class="rk-me"><span class="num">–</span><span><b>Você ainda não está neste ranking</b><br><span class="small">Lance seu resultado para aparecer aqui.</span></span></div>`) : ''}
+      : `<div class="rk-me"><span class="num">–</span><span><b>Você ainda não está neste ranking</b><br><span class="small">Já fez esse movimento? Lance seu PR para aparecer aqui.</span></span><span class="spacer"></span><button class="btn sm" data-act="add-old" data-member="${esc(S.me.id)}" data-mov="${esc(mv.id)}" data-key="${esc(key)}">Lançar</button></div>`) : ''}
     <p class="small">Melhor marca de cada aluno${isLoad(mv) ? ` em ${esc(seriesLabel(key))}` : ''}, juntando os PRs do box e os lançados por cada um.${coach() ? ' Toque no nome para ver a evolução.' : ''}</p>
     ${rankingRows(rows, mv, click)}`;
 }
@@ -503,7 +504,7 @@ function evoView() {
   const mid = evoTarget(), admin = coach();
   let h = `<div class="row"><h1 class="h1">Evolução</h1><span class="spacer"></span><button class="btn sm" data-act="add-old" data-member="${esc(mid)}">+ Adicionar PR</button></div>`;
   if (admin) h += `<label class="f">Aluno<select data-change="evoMember">${S.members.map(m => `<option value="${esc(m.id)}"${m.id === mid ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`;
-  else h += '<p class="sub">Seus recordes e como você está evoluindo. Já tem PRs de antes? Toque em “+ Adicionar PR” e coloque a data em que fez. Só você vê esses números.</p>';
+  else h += '<p class="sub">Seus recordes e como você está evoluindo. Já tem PRs de antes? Toque em “+ Adicionar PR” e coloque a data em que fez. Sua melhor marca entra no ranking; o histórico completo só você vê.</p>';
   const mine = S.pr_results.filter(r => r.member_id === mid);
   const movIds = [...new Set(mine.map(resMov).filter(Boolean))].filter(movById);
   let records = 0;
