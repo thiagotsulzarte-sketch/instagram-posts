@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 43;
+const APP_VERSION = 44;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -850,6 +850,52 @@ function checkinView() {
   return h;
 }
 
+
+/* ---- presença: quantos vieram e quantos não vieram (dia e média do mês) ---- */
+function presenceData() {
+  const st = S.members.filter(m => m.active && !m.is_admin), ids = new Set(st.map(m => m.id)), t = todayStr();
+  const came = d => new Set(S.checkins.filter(c => c.date === d && ids.has(c.member_id)).map(c => c.member_id));
+  const hasClass = d => S.class_slots.some(s => s.weekday === weekdayOf(d));
+  const back = n => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
+  const firstCi = S.checkins.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '');
+  // dias com aula nos últimos 14 dias (desde que o check-in começou)
+  const days = []; for (let i = 20; i >= 0 && days.length < 30; i--) { const d = back(i); if (hasClass(d) && (!firstCi || d >= firstCi)) days.push({ d, n: came(d).size }); }
+  const last14 = days.slice(-14);
+  const mk = t.slice(0, 7), monthDays = []; for (let d = new Date(mk + '-01T12:00'); dstr(d) <= t; d.setDate(d.getDate() + 1)) { const ds = dstr(d); if (hasClass(ds) && (!firstCi || ds >= firstCi)) monthDays.push({ d: ds, n: came(ds).size }); }
+  const done = monthDays.filter(x => x.d < t), base = done.length ? done : monthDays;
+  const avg = base.length ? base.reduce((a, x) => a + x.n, 0) / base.length : 0;
+  const best = base.reduce((a, x) => !a || x.n > a.n ? x : a, null);
+  const monthCame = new Set(S.checkins.filter(c => c.date.slice(0, 7) === mk && c.date <= t && ids.has(c.member_id)).map(c => c.member_id));
+  return { st, came, last14, avg, best, base, monthCame };
+}
+function presenceBlock() {
+  const P = presenceData(), off = Number(S.fqDay || 0), d = (() => { const x = new Date(); x.setDate(x.getDate() + off); return dstr(x); })();
+  const c = P.came(d), total = P.st.length, nc = total - c.size, pctv = total ? Math.round(c.size / total * 100) : 0;
+  const label = off === 0 ? 'Hoje' : off === -1 ? 'Ontem' : off === 1 ? 'Amanhã' : WEEKDAYS[weekdayOf(d)];
+  const avgPct = total ? Math.round(P.avg / total * 100) : 0;
+  const W = 340, H = 130, top = 16, bot = 20, n = P.last14.length, gw = n ? W / n : W, bw = Math.min(16, gw * 0.6);
+  const max = Math.max(1, ...P.last14.map(x => x.n), P.avg), y = v => top + (H - top - bot) * (1 - v / max);
+  const chart = n ? `<svg class="kchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alunos por dia">
+      <line x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}" stroke="#2a2a2a"/>
+      ${P.last14.map((x, i) => { const bx = gw * i + (gw - bw) / 2, yy = y(x.n), r = Math.min(4, (H - bot - yy) / 2), sel = x.d === d, o = dDiff(todayStr(), x.d);
+        return `<g data-act="set" data-k="fqDay" data-v="${o}" style="cursor:pointer"><title>${fmtShort(x.d)}: ${x.n} alunos</title><rect x="${gw * i}" y="0" width="${gw}" height="${H}" fill="transparent"/>
+        ${x.n ? `<path d="M${bx},${H - bot}V${yy + r}Q${bx},${yy} ${bx + r},${yy}H${bx + bw - r}Q${bx + bw},${yy} ${bx + bw},${yy + r}V${H - bot}Z" fill="${sel ? '#7fd8a8' : C_IN}"/>` : ''}
+        ${sel || i === n - 1 ? `<text x="${bx + bw / 2}" y="${yy - 4}" text-anchor="middle" class="kv">${x.n}</text>` : ''}
+        <text x="${bx + bw / 2}" y="${H - 5}" text-anchor="middle" class="kl"${sel ? ' style="fill:#fff;font-weight:700"' : ''}>${x.d.slice(8)}</text></g>`; }).join('')}
+      <line x1="0" x2="${W}" y1="${y(P.avg)}" y2="${y(P.avg)}" stroke="#a6a6a6" stroke-dasharray="4 4" stroke-width="1.5"/>
+      <text x="${W - 2}" y="${y(P.avg) - 4}" text-anchor="end" class="kl">média ${num1(P.avg)}</text></svg>` : '';
+  return `<div class="row" style="margin:4px 0 8px"><button class="btn sm ghost" data-act="set" data-k="fqDay" data-v="${off - 1}" aria-label="Dia anterior">‹</button>
+      <div style="flex:1;text-align:center"><b>${label}</b><div class="small">${fmtDate(d)}</div></div>
+      <button class="btn sm ghost" data-act="set" data-k="fqDay" data-v="${off + 1}" aria-label="Próximo dia"${off >= 1 ? ' disabled' : ''}>›</button></div>
+    <div class="stats">
+      <div class="stat"><div class="num">${total}</div><div class="small">Alunos ativos</div></div>
+      <div class="stat"><div class="num" style="color:${C_IN}">${c.size}</div><div class="small">${off > 0 ? 'Já fizeram check-in' : 'Vieram'} · ${pctv}%</div></div>
+      <div class="stat"><div class="num">${nc}</div><div class="small">Não vieram</div></div>
+      <div class="stat"><div class="num">${num1(P.avg)}</div><div class="small">Média por dia no mês · ${avgPct}%</div></div></div>
+    ${P.best ? `<p class="small" style="margin:-4px 0 10px">Melhor dia do mês: <b>${fmtShort(P.best.d).slice(0, 5)} (${WEEKDAYS[weekdayOf(P.best.d)]})</b> com ${plural(P.best.n, 'aluno')}. ${P.monthCame.size} de ${total} alunos vieram pelo menos 1 vez no mês e ${total - P.monthCame.size} ainda não vieram.</p>` : ''}
+    ${chart ? `<div class="group">Alunos por dia · últimos dias com aula</div><div class="kcard">${chart}</div><p class="small">Toque numa barra para ver o dia. A linha tracejada é a média do mês.</p>` : ''}`;
+}
+
 function freqRanking() {
   const mk = monthKey(0);
   const rows = S.members.filter(m => m.active).map(m => { const f = freqStats(m.id); return { m, n: f.month, prev: f.prevMonth }; })
@@ -857,7 +903,7 @@ function freqRanking() {
   const max = Math.max(1, ...rows.map(r => r.n));
   const tot = rows.reduce((a, r) => a + r.n, 0), prevTot = rows.reduce((a, r) => a + r.prev, 0), came = rows.filter(r => r.n > 0).length;
   const alerts = awayList(true);
-  return `<div class="stats">
+  return `${presenceBlock()}<div class="group">Mês de ${MESES_LONGOS[+mk.slice(5) - 1]} (acumulado)</div><div class="stats">
       <div class="stat"><div class="num">${tot}</div><div class="small">Treinos em ${MESES[+mk.slice(5) - 1]}</div></div>
       <div class="stat"><div class="num">${came}<span class="small">/${rows.length}</span></div><div class="small">Alunos que vieram</div></div>
       <div class="stat"><div class="num">${came ? (tot / came).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : 0}</div><div class="small">Média por aluno</div></div>
