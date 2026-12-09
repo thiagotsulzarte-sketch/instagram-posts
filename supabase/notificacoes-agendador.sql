@@ -6,6 +6,7 @@ select cron.schedule('mycross-notify', '*/5 * * * *', $$
   select net.http_post(
     url := 'https://gtvfrsvbfyvxwhbqdcqw.supabase.co/functions/v1/notify',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select cron_secret from public.push_config where id = 1)),
-    body := '{}'::jsonb
+    body := '{}'::jsonb,
+    timeout_milliseconds := 30000
   );
 $$);
