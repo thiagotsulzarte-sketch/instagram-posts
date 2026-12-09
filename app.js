@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 39;
+const APP_VERSION = 40;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -198,6 +198,7 @@ function buildDemo() {
     { id: 'w9', date: addDays(0), title: 'Chipper de terça', description: 'Aquecimento\n3 rounds: 200 m corrida, 10 air squat, 10 PVC pass-through\n\nForça\nBack Squat 5x5 a 70%\n\nWOD · For time (cap 18 min)\n50 Double Under\n40 Wall Ball 9/6 kg\n30 Kettlebell Swing 24/16 kg\n20 Box Jump 60/50 cm\n10 Power Clean 60/40 kg', score_type: 'tempo', cap_minutes: 18 },
     { id: 'w0', date: addDays(-1), title: 'Thruster + Burpee', description: 'For time · 21-15-9\nThruster 43/30 kg\nBar-facing burpee', score_type: 'tempo', cap_minutes: 10 },
     { id: 'w1', date: addDays(-3), title: 'AMRAP 15', description: 'AMRAP 15 min\n5 Pull-up\n10 Push-up\n15 Air squat', score_type: 'rounds', cap_minutes: 15 },
+    { id: 'w11', date: addDays(-40), title: 'AMRAP 15', description: 'AMRAP 15 min\n5 Pull-up\n10 Push-up\n15 Air squat', score_type: 'rounds', cap_minutes: 15 },
     { id: 'w2', date: addDays(-5), title: 'Força: Front Squat 3RM', description: 'Encontre a carga máxima para 3 repetições de Front Squat.', score_type: 'kg', cap_minutes: null }
   ];
   const wod_results = [];
@@ -231,6 +232,7 @@ function buildDemo() {
   // aniversários de exemplo
   const md = n => addDays(n).slice(5);
   ['1994-' + md(0), '1990-03-12', '1997-' + md(3), '1988-07-21', '1995-' + md(12), '1992-01-30', '1999-09-02', null].forEach((b, i) => { members[i + 1].birth_date = b; });
+  wod_results.filter(r => r.wod_id === 'w1').forEach(r => wod_results.push({ ...r, id: r.id + 'b', wod_id: 'w11', value: r.value - 1000 - 3, rx: false, rpe: 8, feel: 2 }));
   return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments };
 }
 
@@ -398,6 +400,7 @@ function view() {
   if (v?.name === 'event') return eventView(v.id);
   if (v?.name === 'movement') return movementView(v.member, v.mov, v.key);
   if (v?.name === 'wod') return wodView(v.id);
+  if (v?.name === 'progress') return progressView();
   return ({ prs: prsView, evo: evoView, wod: wodsView, checkin: checkinView, alunos: alunosView, emp: empView, conta: contaView }[S.tab] || wodsView)();
 }
 
@@ -688,13 +691,7 @@ function wodsView() {
     <h2 class="h2" style="margin:6px 0 4px">${esc(w.title)}</h2>
     <div class="small">${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · time cap ' + esc(w.cap_minutes) + ' min' : ''}</div>
     ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}${wodPhoto(w)}</div>`).join('');
-  if (!admin) {
-    const mine = S.wod_results.filter(r => r.member_id === S.me.id);
-    const timed = mine.filter(r => wodById(r.wod_id)?.score_type === 'tempo');
-    if (mine.length) h += `<div class="stats" style="margin-top:14px"><div class="stat"><div class="num">${mine.length}</div><div class="small">Scores lançados</div></div>
-      <div class="stat"><div class="num">${timed.filter(r => r.finished).length}/${timed.length}</div><div class="small">Fechou no cap</div></div>
-      <div class="stat"><div class="num">${mine.filter(r => r.rx).length}</div><div class="small">Feitos RX</div></div></div>`;
-  }
+  if (!admin) h += progressCard();
   const card = w => {
     const rs = S.wod_results.filter(r => r.wod_id === w.id);
     let right;
@@ -894,6 +891,97 @@ function wodView(id) {
       <button data-act="edit-wod-result" data-id="${esc(r.id)}"><div class="card-t">${esc(memById(r.member_id)?.name || '—')}</div>
       <div class="row" style="gap:6px;margin-top:3px">${pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}${w.score_type === 'tempo' ? pill(r.finished ? 'up' : 'down', r.finished ? 'Fechou no cap' : 'Não fechou') : ''}</div></button>
       <div class="num">${esc(sc.v)} <span class="small">${esc(sc.u)}</span></div></div>`; }).join('') : '<div class="empty">Ninguém lançou score ainda.</div>'}`;
+}
+
+
+/* ---- progresso do aluno nos treinos ---- */
+const FEEL = { 1: ['😫', 'Cansado'], 2: ['😐', 'Normal'], 3: ['🙂', 'Bem'], 4: ['🔥', 'Voando'] };
+const normTxt = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const GENERIC_TITLES = new Set(['', 'treino', 'treino do dia', 'wod', 'wod do dia']);
+/** Outros treinos iguais: mesma descrição escrita, ou mesmo nome (ex.: "Fran"), e mesmo tipo de score. */
+function sameWods(w) {
+  const d = normTxt(w.description), t = normTxt(w.title);
+  return S.wods.filter(x => x.id !== w.id && x.score_type === w.score_type &&
+    ((d.length >= 15 && normTxt(x.description) === d) || (!GENERIC_TITLES.has(t) && t.length > 2 && normTxt(x.title) === t)));
+}
+/** >0 se o resultado a é melhor que b. */
+function scoreCmp(w, a, b) {
+  if (w.score_type === 'tempo') { if (a.finished !== b.finished) return a.finished ? 1 : -1; return a.finished ? b.value - a.value : a.value - b.value; }
+  return a.value - b.value;
+}
+function scoreDelta(w, a, b) {
+  const c = scoreCmp(w, a, b); if (!c) return { tone: 'eq', txt: 'Igual à última vez' };
+  const better = c > 0, both = w.score_type !== 'tempo' || a.finished === b.finished;
+  let amt = '';
+  if (both && w.score_type !== 'rounds') { const diff = Math.abs(a.value - b.value); amt = w.score_type === 'tempo' && a.finished ? ` ${fmtVal('tempo', diff)} min` : ` ${fmtVal(w.score_type === 'tempo' ? 'reps' : w.score_type, diff)} ${w.score_type === 'tempo' ? 'reps' : unitSuf(w.score_type)}`; }
+  if (w.score_type === 'tempo' && a.finished !== b.finished) amt = a.finished ? ' (agora fechou no cap!)' : ' (não fechou no cap)';
+  return { tone: better ? 'up' : 'down', txt: `${better ? 'Melhorou' : 'Piorou'}${amt}` };
+}
+/** Histórico do aluno neste treino (e nos iguais), do mais novo para o mais velho. */
+function sameHistory(w, mid) {
+  return [w, ...sameWods(w)].map(x => ({ w: x, r: S.wod_results.find(r => r.wod_id === x.id && r.member_id === mid) })).filter(x => x.r).sort((a, b) => b.w.date.localeCompare(a.w.date));
+}
+function compareBox(w, mid) {
+  const hist = sameHistory(w, mid); if (hist.length < 2 && !(hist.length === 1 && hist[0].w.id !== w.id)) return '';
+  const rows = hist.map((x, i) => { const sc = wodScore(x.w, x.r), prev = hist[i + 1], d = prev ? scoreDelta(x.w, x.r, prev.r) : null;
+    return `<div class="cmp-row"><span>${fmtShort(x.w.date)}${x.w.id === w.id ? ' · <b>este</b>' : ''}</span><span><b>${esc(sc.v)}</b> ${esc(sc.u)} ${pill(x.r.rx ? 'blue' : 'eq', x.r.rx ? 'RX' : 'Sc')}</span>${d ? `<span class="cmp-d ${d.tone}">${d.tone === 'up' ? '▲' : d.tone === 'down' ? '▼' : '='} ${esc(d.txt)}</span>` : '<span class="cmp-d">1ª vez</span>'}</div>`; }).join('');
+  return `<div class="cmp"><div class="cmp-h">📊 Você já fez este treino ${plural(hist.filter(x => x.w.id !== w.id).length, 'vez', 'vezes')}</div>${rows}</div>`;
+}
+/** Todos os treinos repetidos do aluno: compara a última vez com a anterior. */
+function repeats(mid) {
+  const seen = new Set(), out = [];
+  S.wods.slice().sort((a, b) => b.date.localeCompare(a.date)).forEach(w => {
+    if (seen.has(w.id)) return; const hist = sameHistory(w, mid); [w, ...sameWods(w)].forEach(x => seen.add(x.id));
+    if (hist.length >= 2) out.push({ w: hist[0].w, hist, d: scoreDelta(hist[0].w, hist[0].r, hist[1].r) });
+  });
+  return out;
+}
+function weeksStreak(mid) {
+  const wk = ds => { const d = new Date(ds + 'T12:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dstr(d); };
+  const set = new Set(S.checkins.filter(c => c.member_id === mid && c.date <= todayStr()).map(c => wk(c.date)));
+  let n = 0, d = new Date(wk(todayStr()) + 'T12:00'); if (!set.has(dstr(d))) d.setDate(d.getDate() - 7);
+  while (set.has(dstr(d))) { n++; d.setDate(d.getDate() - 7); }
+  return n;
+}
+function progressCard() {
+  if (coach()) return '';
+  const n = S.wod_results.filter(r => r.member_id === S.me.id).length, rep = repeats(S.me.id), up = rep.filter(x => x.d.tone === 'up').length;
+  return `<button class="alert prog" data-act="progress"><span class="cake">📈</span><span><b>Meu progresso</b><br><span class="small">${n ? `${plural(n, 'treino registrado', 'treinos registrados')}${rep.length ? ` · melhorou em ${up} de ${plural(rep.length, 'treino repetido', 'treinos repetidos')}` : ''}` : 'Registre seus scores e acompanhe sua evolução'}</span></span><span class="spacer"></span>›</button>`;
+}
+function progressView() {
+  const mid = S.me.id, t = todayStr(), mine = S.wod_results.filter(r => r.member_id === mid).map(r => ({ r, w: wodById(r.wod_id) })).filter(x => x.w);
+  const ci = S.checkins.filter(c => c.member_id === mid && c.date <= t);
+  const months = monthKeys(6).map(k => ({ k, n: ci.filter(c => c.date.slice(0, 7) === k).length }));
+  const cur = months[5], prev = months[4], maxM = Math.max(1, ...months.map(m => m.n));
+  const prevSame = ci.filter(c => c.date.slice(0, 7) === prev.k && c.date.slice(8, 10) <= t.slice(8, 10)).length; // mesmo período do mês passado
+  const since = d => dstr(new Date(Date.now() - d * 864e5));
+  const win = (a, b) => mine.filter(x => x.w.date > since(a) && x.w.date <= since(b));
+  const rxPct = xs => xs.length ? Math.round(xs.filter(x => x.r.rx).length / xs.length * 100) : null;
+  const rxNow = rxPct(win(30, 0)), rxBefore = rxPct(win(90, 30));
+  const timed = mine.filter(x => x.w.score_type === 'tempo'), capPct = timed.length ? Math.round(timed.filter(x => x.r.finished).length / timed.length * 100) : null;
+  const rpes = mine.filter(x => x.r.rpe).sort((a, b) => b.w.date.localeCompare(a.w.date)), rpeAvg = rpes.length ? rpes.slice(0, 10).reduce((a, x) => a + x.r.rpe, 0) / Math.min(10, rpes.length) : null;
+  const feels = mine.filter(x => x.r.feel).sort((a, b) => b.w.date.localeCompare(a.w.date)).slice(0, 10);
+  const rep = repeats(mid), streak = weeksStreak(mid);
+  const weekAvg = (() => { const days = Math.max(1, Math.min(30, daysSince(ci.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '') || t) + 1)); return ci.filter(c => c.date > since(30)).length / (days / 7); })();
+  const trend = (a, b, suf) => a == null || b == null || a === b ? '' : `<div class="small" style="color:${a > b ? C_IN : C_OUT}">${a > b ? '▲' : '▼'} ${Math.abs(a - b)}${suf} vs antes</div>`;
+  return `${back()}<h1 class="h1">Meu progresso</h1><p class="sub">Tudo calculado a partir dos seus check-ins e dos scores que você lança. Esforço e "como se sentiu" são opcionais, ao lançar o score.</p>
+    <div class="stats">
+      <div class="stat"><div class="num">${cur.n}</div><div class="small">Treinos em ${monthName(cur.k)}</div>${cur.n !== prevSame && prevSame ? `<div class="small" style="color:${cur.n > prevSame ? C_IN : C_OUT}">${cur.n > prevSame ? '▲' : '▼'} ${Math.abs(cur.n - prevSame)} vs mesmo período de ${monthName(prev.k)}</div>` : ''}</div>
+      <div class="stat"><div class="num">${num1(weekAvg)}</div><div class="small">Treinos por semana (últimos 30 dias)</div></div>
+      <div class="stat"><div class="num">${streak}</div><div class="small">${streak === 1 ? 'Semana seguida' : 'Semanas seguidas'} treinando 🔥</div></div>
+      <div class="stat"><div class="num">${rxNow == null ? '–' : rxNow + '%'}</div><div class="small">Treinos feitos RX (30 dias)</div>${trend(rxNow, rxBefore, ' pts')}</div>
+      ${capPct != null ? `<div class="stat"><div class="num">${capPct}%</div><div class="small">Fechou no time cap</div></div>` : ''}
+      ${rpeAvg != null ? `<div class="stat"><div class="num">${num1(rpeAvg)}<small style="font-size:14px">/10</small></div><div class="small">Esforço médio (${rpes.length === 1 ? 'último treino' : `últimos ${Math.min(10, rpes.length)} treinos`})</div></div>` : ''}</div>
+    <div class="group">Check-ins por mês</div>
+    <div class="kcard klist">${months.map(m => `<div class="krow"><span class="kt">${monthName(m.k).slice(0, 3)}</span>${meter(m.n, maxM, C_IN)}<span class="kn">${m.n}</span></div>`).join('')}</div>
+    <div class="group">Treinos repetidos</div>
+    ${rep.length ? `<div class="list">${rep.map(x => { const a = x.hist[0], b = x.hist[1], sa = wodScore(a.w, a.r), sb = wodScore(b.w, b.r);
+      return `<button class="card" data-act="open-wod" data-id="${esc(a.w.id)}"><div class="card-main"><div class="card-t">${esc(a.w.title)}</div>
+        <div class="card-s">${fmtShort(b.w.date)}: ${esc(sb.v)} ${esc(sb.u)} → ${fmtShort(a.w.date)}: <b>${esc(sa.v)} ${esc(sa.u)}</b> · feito ${plural(x.hist.length, 'vez', 'vezes')}</div></div>
+        <div class="card-v"><span class="cmp-d ${x.d.tone}">${x.d.tone === 'up' ? '▲' : x.d.tone === 'down' ? '▼' : '='} ${esc(x.d.txt)}</span></div></button>`; }).join('')}</div>`
+      : '<div class="empty">Quando o coach repetir um treino (mesmo nome ou mesmo texto), a comparação aparece aqui.</div>'}
+    ${feels.length ? `<div class="group">Como você se sentiu (últimos treinos)</div><div class="kcard feel-row">${feels.slice().reverse().map(x => `<span title="${fmtShort(x.w.date)}">${FEEL[x.r.feel][0]}</span>`).join('')}</div>` : ''}
+    <p class="small">Dica: lance o score de todo treino. Quanto mais você registra, mais completo fica o seu progresso.</p>`;
 }
 
 /* ---- Aniversários (só administradores) ---- */
@@ -1132,12 +1220,15 @@ function alunosView() {
   if (mode === 'pag') return h + payView();
   if (mode === 'kpi') return h + kpiView();
   if (mode === 'datas' || mode === 'niver' || mode === 'casa') return h + datesView();
-  const ms = S.members, nAct = ms.filter(m => m.active).length, nPend = ms.filter(m => m.active && !m.user_id).length, nIn = ms.length - nAct;
-  return h + `<div class="stats"${nIn ? '' : ' style="grid-template-columns:repeat(3,1fr)"'}><div class="stat"><div class="num">${ms.length}</div><div class="small">Cadastrados</div></div>
-      <div class="stat"><div class="num">${nAct - nPend}</div><div class="small">Usando o app</div></div>
-      <div class="stat"><div class="num">${nPend}</div><div class="small">Convite pendente</div></div>${nIn ? `<div class="stat"><div class="num">${nIn}</div><div class="small">Inativos</div></div>` : ''}</div>
+  const ms = S.members, F = S.alFilter || 'all';
+  const groups = { all: ['Cadastrados', () => true], app: ['Usando o app', m => m.active && !!m.user_id], pend: ['Convite pendente', m => m.active && !m.user_id], in: ['Inativos', m => !m.active] };
+  const nIn = ms.filter(groups.in[1]).length;
+  const tile = k => `<button class="stat stat-btn${F === k ? ' on' : ''}" data-act="set" data-k="alFilter" data-v="${k}"><div class="num">${ms.filter(groups[k][1]).length}</div><div class="small">${groups[k][0]}</div></button>`;
+  const shown = ms.filter(groups[F][1]);
+  return h + `<div class="stats"${nIn ? '' : ' style="grid-template-columns:repeat(3,1fr)"'}>${tile('all')}${tile('app')}${tile('pend')}${nIn ? tile('in') : ''}</div>
+    ${F !== 'all' ? `<div class="row" style="margin:-4px 0 10px"><span class="small">Mostrando: <b>${groups[F][0]}</b> (${shown.length})</span><span class="spacer"></span><button class="btn sm ghost" data-act="set" data-k="alFilter" data-v="all">Mostrar todos</button></div>` : ''}
     <p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
-    <div class="list">${ms.map((m, i) => `<button class="card" data-act="open-member" data-id="${esc(m.id)}"><span class="idx">${i + 1}</span>
+    ${shown.length ? '' : '<div class="empty">Ninguém aqui.</div>'}<div class="list">${shown.map((m, i) => `<button class="card" data-act="open-member" data-id="${esc(m.id)}"><span class="idx">${i + 1}</span>
       <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div></div>
       <div class="card-v pills">${st(m)}${m.active && ['late', 'soon'].includes(payInfo(m).st) ? payPill(m) : ''}</div></button>`).join('')}</div>`;
 }
@@ -1614,6 +1705,7 @@ function sheetWodResult(w, memberId, existing) {
   const radio = (name, val, on, label) => `<label class="chip${on ? ' on' : ''}"><input type="radio" name="${name}" value="${val}"${on ? ' checked' : ''} hidden data-change="radio">${label}</label>`;
   openSheet(`${sheetHead(esc(w.title), `${fmtDate(w.date)}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}`)}
     ${w.description ? `<div class="invite small" style="white-space:pre-wrap;color:var(--ink)">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
+    ${mid ? compareBox(w, mid) : ''}
     <form data-form="wodresult">
       ${admin && !mid ? `<label class="f">Aluno<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label>`
         : admin ? `<p><b>${esc(memById(mid)?.name)}</b></p>` : ''}
@@ -1625,6 +1717,10 @@ function sheetWodResult(w, memberId, existing) {
         <div id="fin-no"${fin ? ' hidden' : ''}><label class="f">Repetições feitas até o cap<input name="reps" inputmode="numeric" value="${!fin && existing ? esc(existing.value) : ''}"></label></div>`
         : valueFields(w.score_type, existing?.value)}
       <label class="f">Observação (opcional)<input name="notes" value="${esc(existing?.notes || '')}" placeholder="Ex.: pull-up com elástico"></label>
+      <div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Esforço de 1 a 10 (opcional)</div>
+      <div class="chips rpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => radio('rpe', n, existing?.rpe === n, n)).join('')}</div>
+      <div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Como se sentiu? (opcional)</div>
+      <div class="chips">${[1, 2, 3, 4].map(n => radio('feel', n, existing?.feel === n, FEEL[n].join(' '))).join('')}</div>
       <button class="btn wide">Salvar score</button>
       ${existing ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-wod-result">Apagar score</button>' : ''}
     </form>`, { wod: w, member: mid, existing });
@@ -1767,6 +1863,7 @@ const ACT = {
   'edit-result': el => { const r = S.pr_results.find(x => x.id === el.dataset.id); sheetResult(evById(r.event_id), r.member_id, r); },
   'rank-evo': el => { if (!coach() && el.dataset.member !== S.me.id) return; S.view = { name: 'movement', member: el.dataset.member, mov: S.rankMov, key: S.rankKey }; render(); scrollTo(0, 0); },
   'open-mov': el => { S.view = { name: 'movement', member: el.dataset.member, mov: el.dataset.mov, key: el.dataset.key }; render(); scrollTo(0, 0); },
+  progress: () => { S.view = { name: 'progress' }; render(); scrollTo(0, 0); },
   'new-wod': () => sheetWod(null),
   'edit-wod': el => sheetWod(wodById(el.dataset.id)),
   'open-wod': el => {
@@ -1927,10 +2024,14 @@ const FORM = {
       if (finished) value = readValue('tempo', fd);
       else { value = Number(String(fd.get('reps') || '').trim()); if (!(value > 0)) throw new Error('Informe as repetições feitas'); }
     } else value = readValue(wod.score_type, fd);
-    const row = { wod_id: wod.id, member_id, value, rx, finished, notes: String(fd.get('notes') || '').trim() || null };
-    if (existing) await DB.update('wod_results', existing.id, { value, rx, finished, notes: row.notes });
+    const opt = k => fd.get(k) ? Number(fd.get(k)) : (existing ? existing[k] ?? null : null);
+    const row = { wod_id: wod.id, member_id, value, rx, finished, notes: String(fd.get('notes') || '').trim() || null, rpe: opt('rpe'), feel: opt('feel') };
+    if (existing) await DB.update('wod_results', existing.id, { value, rx, finished, notes: row.notes, rpe: row.rpe, feel: row.feel });
     else await DB.upsert('wod_results', row, 'wod_id,member_id');
-    closeSheet(); await refresh(); toast('Score salvo');
+    closeSheet(); await refresh();
+    const prevH = sameHistory(wod, member_id).filter(x => x.w.id !== wod.id && x.w.date < wod.date)[0], now = S.wod_results.find(r => r.wod_id === wod.id && r.member_id === member_id);
+    const d = prevH && now ? scoreDelta(wod, now, prevH.r) : null;
+    toast(d ? (d.tone === 'up' ? `Score salvo! 🎉 ${d.txt} desde ${fmtShort(prevH.w.date)}` : `Score salvo. ${d.txt} vs ${fmtShort(prevH.w.date)}`) : 'Score salvo');
   },
   async member(fd) {
     const m = S.ctx.member;
