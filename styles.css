@@ -196,3 +196,10 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .rk-me{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--blue);border-radius:14px;padding:12px 14px;margin:4px 0 12px}
 .rk-me .num{font-size:30px;min-width:40px;text-align:center}
 .alert .x{color:var(--muted);font-size:24px;padding:0 2px 0 6px}
+
+.late-banner{display:flex;flex-direction:column;gap:4px;border:2px solid var(--blue);background:color-mix(in srgb,var(--blue) 22%,var(--bg));color:var(--ink);border-radius:16px;padding:14px 16px;margin-bottom:16px;font-size:15px;animation:latepulse 1.2s ease-in-out infinite}
+.late-banner b{font-size:17px}
+@keyframes latepulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--blue) 60%,transparent);border-color:var(--blue)}50%{box-shadow:0 0 0 8px transparent;border-color:#ff8a80}}
+@media(prefers-reduced-motion:reduce){.late-banner{animation:none}}
+.empty.locked{font-size:16px;line-height:1.5}
+.sdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--blue);margin-left:5px;vertical-align:2px}

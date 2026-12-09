@@ -266,6 +266,36 @@ alter table public.members add column if not exists checkin_blocked boolean not 
 alter table public.members add column if not exists phone text;
 alter table public.members add column if not exists contacted_at date;
 
+-- ============ MENSALIDADE (vencimento) ============
+-- paid_until = "pago até". Depois dessa data o aluno não vê o treino e não faz check-in. Vazio = nunca bloqueia. Admin nunca bloqueia.
+alter table public.members add column if not exists paid_until date;
+create table if not exists public.member_payments (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references public.members(id) on delete cascade,
+  paid_at date not null default current_date,
+  months int not null default 1 check (months between 1 and 24),
+  amount numeric check (amount >= 0),
+  prev_until date,
+  new_until date not null,
+  created_at timestamptz not null default now()
+);
+alter table public.member_payments enable row level security;
+drop policy if exists adm on public.member_payments;
+create policy adm on public.member_payments for all using (is_admin()) with check (is_admin());
+grant select, insert, update, delete on public.member_payments to authenticated;
+
+create or replace function public.member_ok() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from members where user_id = auth.uid() and active
+    and (is_admin or paid_until is null or paid_until >= (now() at time zone 'America/Sao_Paulo')::date))
+$$;
+revoke execute on function public.member_ok() from public, anon;
+grant execute on function public.member_ok() to authenticated;
+
+-- Treino do dia só para quem está em dia
+drop policy if exists sel on public.wods;
+create policy sel on public.wods for select using (is_admin() or member_ok());
+
 -- ============ CHECK-IN ============
 create table if not exists public.class_slots (
   id uuid primary key default gen_random_uuid(),
@@ -305,6 +335,9 @@ begin
   if v_member is null then raise exception 'Faça login primeiro'; end if;
   if exists (select 1 from members where id = v_member and checkin_blocked) then
     raise exception 'Seu check-in está bloqueado. Entre em contato com o administrador.';
+  end if;
+  if not member_ok() then
+    raise exception 'Sua mensalidade está vencida. Entre em contato com a administração.';
   end if;
   if p_date <> v_now::date then raise exception 'O check-in só pode ser feito no dia da aula'; end if;
   if p_date + p_time::time < v_now - interval '10 minutes' then raise exception 'Essa aula já começou'; end if;

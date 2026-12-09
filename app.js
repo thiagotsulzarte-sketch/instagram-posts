@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 27;
+const APP_VERSION = 28;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -216,13 +216,16 @@ function buildDemo() {
       checkins.push({ id: 'c' + checkins.length, member_id: m.id, date: ds, time });
     });
   }
+  // vencimentos de exemplo (Ana vence em 2 dias; Diego e Gabriel vencidos)
+  [null, addDays(2), addDays(20), addDays(5), addDays(-4), addDays(15), addDays(-9), addDays(25), null].forEach((d, i) => { members[i].paid_until = d; });
+  const member_payments = [['m2', -10, 1, 180], ['m7', -5, 1, 180], ['m5', -15, 3, 500]].map(([mid, off, months, amount], i) => ({ id: 'mp' + i, member_id: mid, paid_at: addDays(off), months, amount, prev_until: null, new_until: members.find(m => m.id === mid).paid_until, created_at: addDays(off) }));
   // tempo de casa de exemplo (Ana completa 1 ano hoje)
   const ago = n => { const d = new Date(); d.setMonth(d.getMonth() - n); return dstr(d); };
   [ago(40), ago(12), ago(30), ago(7), ago(20), '2025-03-02', ago(3), ago(2), null].forEach((j, i) => { members[i].joined_at = j; });
   // aniversários de exemplo
   const md = n => addDays(n).slice(5);
   ['1994-' + md(0), '1990-03-12', '1997-' + md(3), '1988-07-21', '1995-' + md(12), '1992-01-30', '1999-09-02', null].forEach((b, i) => { members[i + 1].birth_date = b; });
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins };
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments };
 }
 
 function demoBackend() {
@@ -234,6 +237,8 @@ function demoBackend() {
     if (me.is_admin) return D[t];
     if (t === 'members') return D.members.filter(m => m.id === meId);
     if (t === 'pr_results' || t === 'wod_results' || t === 'checkins') return D[t].filter(r => r.member_id === meId);
+    if (t === 'member_payments') return [];
+    if (t === 'wods' && me.paid_until && me.paid_until < dstr(new Date())) return [];
     return D[t];
   };
   const defaults = { members: () => ({ is_admin: false, active: true, user_id: null, invite_code: newCode() }), wod_results: () => ({ rx: true, finished: true }) };
@@ -263,7 +268,9 @@ function demoBackend() {
     },
     async rpc(fn, a) {
       if (fn === 'do_checkin') {
-        if (D.members.find(m => m.id === meId)?.checkin_blocked) throw new Error('Seu check-in está bloqueado. Entre em contato com o administrador.');
+        const meM = D.members.find(m => m.id === meId);
+        if (!meM.is_admin && meM.paid_until && meM.paid_until < dstr(new Date())) throw new Error('Sua mensalidade está vencida. Entre em contato com a administração.');
+        if (meM?.checkin_blocked) throw new Error('Seu check-in está bloqueado. Entre em contato com o administrador.');
         const other = D.checkins.find(c => c.member_id === meId && c.date === a.p_date && c.time !== a.p_time);
         if (other) throw new Error(`Você já fez check-in às ${other.time} neste dia. Cancele para trocar de horário.`);
         if (!D.checkins.some(c => c.member_id === meId && c.date === a.p_date && c.time === a.p_time)) D.checkins.push({ id: 'c' + (n++), member_id: meId, date: a.p_date, time: a.p_time });
@@ -288,9 +295,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins'];
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments'];
+const OPTIONAL = new Set(['member_payments']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -299,7 +307,7 @@ const wodById = id => S.wods.find(w => w.id === id);
 const sortVals = unit => (a, b) => UNITS[unit].lower ? a.value - b.value : b.value - a.value;
 
 async function loadAll() {
-  const res = await Promise.all(TABLES.map(t => DB.all(t)));
+  const res = await Promise.all(TABLES.map(t => DB.all(t).catch(err => OPTIONAL.has(t) ? [] : Promise.reject(err))));
   TABLES.forEach((t, i) => { S[t] = res[i]; });
   S.ciCounts = {}; S.ciNames = {};
   S.members.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -361,7 +369,7 @@ const IC = {
 
 /* ================= telas principais ================= */
 function render() {
-  const nAway = awayList().length;
+  const nAway = awayList().length, nLate = lateList().length;
   const tabs = [['wod', 'Treino'], ['checkin', 'Check-in'], ['prs', 'PRs'], ['evo', 'Evolução']].concat(coach() ? [['alunos', 'Alunos']] : []).concat([['conta', 'Conta']]);
   const right = S.me.is_admin
     ? `<div class="mode" role="group" aria-label="Visão"><button class="${coach() ? 'on' : ''}" data-act="mode" data-v="coach">Coach</button><button class="${coach() ? '' : 'on'}" data-act="mode" data-v="aluno">Eu</button></div>`
@@ -370,8 +378,8 @@ function render() {
     : S.tab !== 'wod' ? `<button class="hb" data-act="home" aria-label="Voltar para o início">‹ Início</button>` : '';
   $('#app').innerHTML = `${DEMO ? '<div class="demo">Modo demonstração · dados de exemplo</div>' : ''}
   <header class="top"><div class="top-in">${nav}<button class="brand" data-act="home" aria-label="Início"><img src="icons/logo.jpg" alt=""><span><b>MY</b>CROSS<small>PRs</small></span></button>${right}</div></header>
-  <main class="main">${view()}</main>
-  <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}${k === 'checkin' && nAway ? `<span class="badge">${nAway}</span>` : ''}</button>`).join('')}</div></nav>`;
+  <main class="main">${lateBanner()}${view()}</main>
+  <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}${k === 'checkin' && nAway ? `<span class="badge">${nAway}</span>` : ''}${k === 'alunos' && nLate ? `<span class="badge">${nLate}</span>` : ''}</button>`).join('')}</div></nav>`;
   mountChart();
 }
 
@@ -646,7 +654,8 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? bdayCard() + tenureCoachCard() + alertCard() + backupCard() : tenureMeCard()}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + tenureCoachCard() + alertCard() + backupCard() : soonCardMe() + tenureMeCard()}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
   const today = S.wods.filter(w => w.date === t);
   if (today.length) {
     h += today.map(w => {
@@ -795,8 +804,8 @@ function checkinView() {
   } else {
     h += `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in abre só no dia da aula.</p>`;
   }
-  const blocked = !admin && !!S.me.checkin_blocked;
-  if (blocked) h += `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Seu check-in está bloqueado</b><br><span class="small">Entre em contato com o administrador para liberar.</span></span></div>`;
+  const blocked = !admin && (!!S.me.checkin_blocked || meLate());
+  if (!admin && S.me.checkin_blocked) h += `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Seu check-in está bloqueado</b><br><span class="small">Entre em contato com o administrador para liberar.</span></span></div>`;
   const slots = slotsFor(date);
   const dayMine = S.checkins.some(c => c.member_id === S.me.id && c.date === date);
   if (!slots.length) h += `<div class="empty">Sem aulas ${date === t ? 'hoje' : 'neste dia'}.</div>`;
@@ -992,6 +1001,101 @@ function shrinkImage(file, max = 1600) {
 }
 const wodPhoto = w => w.photo_url ? `<a class="wod-img" href="${esc(w.photo_url)}" target="_blank" rel="noopener"><img src="${esc(w.photo_url)}" alt="Foto do treino" loading="lazy"></a>` : '';
 
+
+/* ---- Mensalidade: data de vencimento ("pago até") por aluno ---- */
+const SOON_DAYS = 7;
+/** Status do aluno: 'free' (sem vencimento), 'ok', 'soon' (vence em até 7 dias), 'late' (venceu). */
+function payInfo(m) {
+  if (!m?.paid_until || m.is_admin) return { st: 'free' };
+  const d = dDiff(todayStr(), m.paid_until);
+  if (d < 0) return { st: 'late', days: -d, due: m.paid_until };
+  return { st: d <= SOON_DAYS ? 'soon' : 'ok', days: d, due: m.paid_until };
+}
+const meLate = () => !S.me?.is_admin && payInfo(S.me).st === 'late';
+const payPill = m => { const p = payInfo(m); return p.st === 'late' ? pill('down', `Vencido há ${plural(p.days, 'dia')}`) : p.st === 'soon' ? pill('gold', p.days === 0 ? 'Vence hoje' : `Vence em ${plural(p.days, 'dia')}`) : p.st === 'ok' ? pill('up', 'Em dia') : ''; };
+const chargeMsg = m => `Oi, ${firstName(m.name)}! Tudo bem? Sua mensalidade do ${GYM} venceu dia ${fmtShort(m.paid_until).slice(0, 5)}. Assim que fizer o pagamento, me manda o comprovante que eu libero seu acesso ao treino e ao check-in. Obrigado! 💪`;
+const remindMsg = m => { const p = payInfo(m); return `Oi, ${firstName(m.name)}! Tudo bem? Passando para lembrar que sua mensalidade do ${GYM} vence ${p.days === 0 ? 'hoje' : 'dia ' + fmtShort(m.paid_until).slice(0, 5)}. Obrigado! 💪`; };
+const payMembers = () => S.members.filter(m => m.active && !m.is_admin);
+const lateList = () => coach() ? payMembers().filter(m => payInfo(m).st === 'late').sort((a, b) => a.paid_until.localeCompare(b.paid_until)) : [];
+
+/** Faixa piscando para o aluno com mensalidade vencida (aparece em todas as abas). */
+function lateBanner() {
+  if (!meLate()) return '';
+  const p = payInfo(S.me);
+  return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(p.due).slice(0, 5)}</b><span>Entre em contato com a administração para liberar o treino do dia e o check-in.</span></div>`;
+}
+function soonCardMe() {
+  if (S.me?.is_admin) return '';
+  const p = payInfo(S.me); if (p.st !== 'soon') return '';
+  return `<div class="alert gold" style="cursor:default"><span class="cake">💳</span><span><b>Sua mensalidade vence ${p.days === 0 ? 'hoje' : p.days === 1 ? 'amanhã' : `em ${p.days} dias`} (${fmtShort(p.due).slice(0, 5)})</b><br><span class="small">Depois do vencimento, o treino e o check-in ficam bloqueados até o pagamento.</span></span></div>`;
+}
+function payCard() {
+  if (!coach()) return '';
+  const ms = payMembers(), late = ms.filter(m => payInfo(m).st === 'late').length, soon = ms.filter(m => payInfo(m).st === 'soon').length;
+  if (!late && !soon) return '';
+  return `<button class="alert" data-act="go-pay"><span class="dot"></span><span><b>${late ? `${plural(late, 'mensalidade vencida', 'mensalidades vencidas')}` : 'Nenhuma mensalidade vencida'}</b><br><span class="small">${soon ? `${soon} vence${soon > 1 ? 'm' : ''} nos próximos ${SOON_DAYS} dias · ` : ''}Toque para ver e cobrar</span></span><span class="spacer"></span>›</button>`;
+}
+
+function payView() {
+  const ms = payMembers(), t = todayStr(), mk = t.slice(0, 7);
+  const late = ms.filter(m => payInfo(m).st === 'late').sort((a, b) => a.paid_until.localeCompare(b.paid_until));
+  const soon = ms.filter(m => payInfo(m).st === 'soon').sort((a, b) => a.paid_until.localeCompare(b.paid_until));
+  const ok = ms.filter(m => payInfo(m).st === 'ok'), free = ms.filter(m => payInfo(m).st === 'free');
+  const paidMonth = S.member_payments.filter(p => String(p.paid_at).slice(0, 7) === mk);
+  const sum = paidMonth.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const came7 = new Set(S.checkins.filter(c => c.date > addDays(-7) && c.date <= t).map(c => c.member_id));
+  const came30 = new Set(S.checkins.filter(c => c.date > addDays(-30) && c.date <= t).map(c => c.member_id));
+  const paying = ms.filter(m => ['ok', 'soon'].includes(payInfo(m).st));
+  const row = (m, sub, btns) => `<div class="away"><button class="card-main lnk" data-act="open-member" data-id="${esc(m.id)}"><div class="card-t">${payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}</div><div class="card-s">${sub}</div></button>
+    <div class="row" style="gap:6px;justify-content:flex-end">${btns}</div></div>`;
+  const payBtn = m => `<button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
+  let h = `<div class="stats">
+      <div class="stat"><div class="num">${paying.length}<span class="small">/${ms.length - free.length}</span></div><div class="small">Em dia (pagando)</div></div>
+      <div class="stat"><div class="num" style="color:${late.length ? 'var(--accent-text)' : 'inherit'}">${late.length}</div><div class="small">Vencidos (bloqueados)</div></div>
+      <div class="stat"><div class="num">${soon.length}</div><div class="small">Vencem em ${SOON_DAYS} dias</div></div>
+      <div class="stat"><div class="num">${paidMonth.length}</div><div class="small">Pagaram em ${MESES_LONGOS[+mk.slice(5) - 1]}${sum ? ` · ${brl(sum)}` : ''}</div></div>
+      <div class="stat"><div class="num">${came7.size}</div><div class="small">Treinaram nos últimos 7 dias</div></div>
+      <div class="stat"><div class="num">${came30.size}</div><div class="small">Treinaram nos últimos 30 dias</div></div></div>`;
+  h += `<div class="group">Vencidos · não conseguem fazer check-in nem ver o treino</div>${late.length ? `<div class="list">${late.map(m => row(m, `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso${came30.has(m.id) ? '' : ' · sem treinar há 30 dias'}`, `${waBtn(m, chargeMsg(m), 'Cobrar')}${payBtn(m)}`)).join('')}</div>` : '<div class="empty">Ninguém vencido. 🙌</div>'}`;
+  if (soon.length) h += `<div class="group">Vencem nos próximos ${SOON_DAYS} dias</div><div class="list">${soon.map(m => row(m, `${payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`}`, `${waBtn(m, remindMsg(m), 'Lembrar')}${payBtn(m)}`)).join('')}</div>`;
+  if (paidMonth.length) h += `<div class="group">Pagamentos em ${MESES_LONGOS[+mk.slice(5) - 1]}</div><div class="list">${paidMonth.slice().sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))).map(p => { const m = memById(p.member_id); return m ? row(m, `Pagou ${fmtShort(p.paid_at)} · ${plural(p.months, 'mês', 'meses')}${p.amount ? ' · ' + brl(p.amount) : ''} · agora vence ${fmtShort(p.new_until)}`, pill('up', '✓ Pago')) : ''; }).join('')}</div>`;
+  if (ok.length) h += `<div class="group">Em dia</div><div class="list">${ok.sort((a, b) => a.paid_until.localeCompare(b.paid_until)).map(m => row(m, `Pago até ${fmtShort(m.paid_until)}`, pill('up', 'Em dia'))).join('')}</div>`;
+  if (free.length) h += `<div class="group">Sem vencimento cadastrado (não são bloqueados)</div><div class="chips">${free.map(m => `<button class="chip" data-act="open-member" data-id="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>
+    <p class="small">Abra o aluno e preencha o “Vencimento” para ele entrar no controle. Administradores nunca são bloqueados.</p>`;
+  return h;
+}
+
+const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function parseMoney(v) {
+  let s = String(v ?? '').replace(/[^\d,.]/g, ''); if (!s) return null;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s); return isFinite(n) && n >= 0 ? n : null;
+}
+const payBase = m => m.paid_until || todayStr();
+function payBox(m) {
+  const p = payInfo(m), hist = S.member_payments.filter(x => x.member_id === m.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return `<div class="invite"><div class="row" style="justify-content:space-between"><b>💰 Mensalidade</b>${payPill(m) || pill('eq', 'Sem vencimento')}</div>
+    <div class="small" style="margin:6px 0 10px">${m.paid_until ? `Pago até <b>${fmtDate(m.paid_until)}</b>${p.st === 'late' ? ' · treino e check-in bloqueados' : ''}` : 'Sem vencimento: nunca é bloqueado. Preencha o “Vencimento” abaixo para controlar.'}</div>
+    <div class="row" style="gap:8px"><button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Registrar pagamento</button>${p.st === 'late' ? waBtn(m, chargeMsg(m), 'Cobrar') : p.st === 'soon' ? waBtn(m, remindMsg(m), 'Lembrar') : ''}</div>
+    ${hist.length ? `<div class="small" style="margin-top:12px">${hist.slice(0, 6).map((x, i) => `<div class="row" style="justify-content:space-between;padding:4px 0">${fmtShort(x.paid_at)} · ${plural(x.months, 'mês', 'meses')}${x.amount ? ' · ' + brl(x.amount) : ''} → até ${fmtShort(x.new_until)}${i === 0 ? `<button class="link" style="padding:0" data-act="pay-undo" data-id="${esc(x.id)}">Desfazer</button>` : ''}</div>`).join('')}</div>` : ''}</div>`;
+}
+function sheetPay(m) {
+  const base = payBase(m);
+  openSheet(`${sheetHead('Registrar pagamento', `${esc(m.name)}${m.paid_until ? ` · vencimento atual ${fmtShort(m.paid_until)}` : ''}`)}
+    <form data-form="pay">
+      <div class="flabel">Pagou quantos meses?</div>
+      <div class="chips">${[1, 2, 3, 6, 12].map(n => radio('n', n, n === 1, n === 1 ? '1 mês' : n + ' meses')).join('')}</div>
+      <label class="f">Novo vencimento<input type="date" name="new_until" value="${addMonthsStr(base, 1)}" required></label>
+      <p class="small" style="margin-top:-6px">O app soma os meses a partir do vencimento atual${m.paid_until ? '' : ' (ou de hoje)'}. Se quiser outra data, é só mudar.</p>
+      <div class="two"><label class="f">Data do pagamento<input type="date" name="paid_at" value="${todayStr()}" max="${todayStr()}" required></label>
+      <label class="f">Valor (R$, opcional)<input name="amount" inputmode="decimal" placeholder="Ex.: 180"></label></div>
+      <button class="btn wide">Confirmar pagamento</button>
+    </form>`, { member: m, pay: true });
+}
+
+/* ---- Datas: aniversários + tempo de casa ---- */
+const datesView = () => `<h2 class="h2" style="margin-top:4px">🎂 Aniversários</h2>${bdayView()}<h2 class="h2" style="margin-top:28px">🏅 Tempo de casa</h2>${tenureView()}`;
+
 /* ---- Alunos ---- */
 function alunosView() {
   const away = new Set(awayList().map(x => x.m.id));
@@ -999,14 +1103,14 @@ function alunosView() {
   const mode = S.alMode || 'lista';
   const nb = bdayList().filter(x => x.days <= 7).length;
   let h = `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
-    <div class="seg">${[['lista', 'Alunos'], ['niver', 'Aniversários'], ['casa', 'Tempo de casa']]
+    <div class="seg">${[['lista', 'Alunos'], ['pag', `Pagamentos${lateList().length ? '<span class="sdot"></span>' : ''}`], ['datas', 'Datas']]
       .map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="alMode" data-v="${v}">${l}</button>`).join('')}</div>`;
-  if (mode === 'niver') return h + bdayView();
-  if (mode === 'casa') return h + tenureView();
+  if (mode === 'pag') return h + payView();
+  if (mode === 'datas' || mode === 'niver' || mode === 'casa') return h + datesView();
   return h + `<p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
     <div class="list">${S.members.map(m => `<button class="card" data-act="open-member" data-id="${esc(m.id)}">
-      <div class="card-main"><div class="card-t">${away.has(m.id) ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div></div>
-      <div class="card-v">${st(m)}</div></button>`).join('')}</div>`;
+      <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div></div>
+      <div class="card-v">${m.active && ['late', 'soon'].includes(payInfo(m).st) ? payPill(m) : st(m)}</div></button>`).join('')}</div>`;
 }
 
 /* ---- Conta ---- */
@@ -1019,9 +1123,9 @@ function backupCard() {
   return `<button class="alert gold" data-act="go-backup"><span class="cake">💾</span><span><b>${lastBackup() ? `Faz ${daysSince(lastBackup())} dias da última cópia dos dados` : 'Faça uma cópia de segurança dos dados'}</b><br><span class="small">Leva 10 segundos. Toque aqui</span></span><span class="spacer"></span>›</button>`;
 }
 async function doBackup() {
-  const tables = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins'];
+  const tables = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments'];
   const data = {};
-  for (const t of tables) data[t] = await DB.all(t);
+  for (const t of tables) data[t] = await DB.all(t).catch(err => OPTIONAL.has(t) ? [] : Promise.reject(err));
   const t = todayStr(), name = `${GYM.toLowerCase().replace(/\W+/g, '')}-backup-${t}.json`;
   const json = JSON.stringify({ app: 'MyCross PRs', created_at: new Date().toISOString(), counts: Object.fromEntries(tables.map(k => [k, data[k].length])), data }, null, 1);
   const file = new File([json], name, { type: 'application/json' });
@@ -1226,6 +1330,8 @@ function sheetMember(m) {
       <div class="flabel" style="margin-top:6px">Datas</div>
       <label class="f">Data de nascimento<input type="date" name="birth_date" value="${esc(({}).birth_date || '')}"></label>
       <label class="f">Entrou no ${esc(GYM)} em<input type="date" name="joined_at" max="${todayStr()}" value="${esc(({}).joined_at || todayStr())}"></label>
+      <label class="f">Vencimento da mensalidade (pago até)<input type="date" name="paid_until" value="${esc(({}).paid_until || '')}"></label>
+      <p class="small" style="margin-top:-6px">Depois dessa data, o aluno fica sem treino e sem check-in até você registrar o pagamento. Deixe em branco para quem não paga.</p>
         <button class="btn wide">Adicionar e gerar convite</button>
       </form>`, {});
     return;
@@ -1234,6 +1340,7 @@ function sheetMember(m) {
   const wa = waLink(m, `Oi, ${firstName(m.name)}! Tudo bem?`);
   openSheet(`${sheetHead(esc(m.name), `${esc(m.email)}<br>🏅 No ${esc(GYM)} há <b>${esc(tenureTxt(joinedOf(m)))}</b>${m.joined_at ? '' : ' (pela data do cadastro)'} · cadastro no app em ${fmtShort(String(m.created_at || todayStr()).slice(0, 10))}`)}${m.checkin_blocked ? `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Check-in bloqueado</b><br><span class="small">Toque em “Desbloquear check-in” lá embaixo para liberar.</span></span></div>` : ''}
     ${wa ? `<a class="btn wa wide" style="margin-bottom:14px" href="${esc(wa)}" target="_blank" rel="noopener">Conversar no WhatsApp</a>` : ''}
+    ${!m.is_admin ? payBox(m) : ''}
     ${m.id !== S.me.id ? `<div class="invite"><div class="small">${pending ? 'Código de convite' : 'Já fez o primeiro acesso. Código usado'}</div><div class="code">${esc(m.invite_code)}</div>
       ${pending ? `<div class="row" style="margin-top:12px"><a class="btn sm wa" href="${esc(waLink(m, inviteText(m)) || 'https://wa.me/?text=' + encodeURIComponent(inviteText(m)))}" target="_blank" rel="noopener">Enviar convite no WhatsApp</a>
       <button class="btn sm ghost" data-act="copy-invite">Copiar mensagem</button></div>` : ''}</div>` : ''}
@@ -1244,6 +1351,8 @@ function sheetMember(m) {
       <div class="flabel" style="margin-top:6px">Datas</div>
       <label class="f">Data de nascimento<input type="date" name="birth_date" value="${esc(m.birth_date || '')}"></label>
       <label class="f">Entrou no ${esc(GYM)} em<input type="date" name="joined_at" max="${todayStr()}" value="${esc(m.joined_at || '')}"></label>
+      <label class="f">Vencimento da mensalidade (pago até)<input type="date" name="paid_until" value="${esc(m.paid_until || '')}"></label>
+      <p class="small" style="margin-top:-6px">Depois dessa data, o aluno fica sem treino e sem check-in até você registrar o pagamento. Deixe em branco para quem não paga.</p>
       <button class="btn wide">Salvar</button>
     </form>
     <div class="list" style="margin-top:12px">
@@ -1295,6 +1404,14 @@ const ACT = {
       <p class="small">Esqueceu a senha atual? Saia do app e toque em “Esqueci a senha” na tela de entrar.</p>
     </form>`, {}),
   'ms-ok': el => { try { localStorage.setItem(`mycross-ms-${el.dataset.id}-${el.dataset.n}`, '1'); } catch {} render(); },
+  'go-pay': () => { S.tab = 'alunos'; S.alMode = 'pag'; S.view = null; render(); scrollTo(0, 0); },
+  pay: el => sheetPay(memById(el.dataset.id)),
+  'pay-undo': el => guard(async () => {
+    const x = S.member_payments.find(p => p.id === el.dataset.id), m = memById(x.member_id);
+    if (!confirm(`Desfazer o pagamento de ${fmtShort(x.paid_at)}? O vencimento volta para ${x.prev_until ? fmtShort(x.prev_until) : 'vazio'}.`)) return;
+    await DB.update('members', m.id, { paid_until: x.prev_until || null }); await DB.remove('member_payments', x.id);
+    await loadAll(); render(); sheetMember(memById(m.id)); toast('Pagamento desfeito');
+  }),
   'go-alerts': () => { S.tab = 'checkin'; S.ciMode = 'freq'; S.view = null; render(); scrollTo(0, 0); },
   contacted: el => guard(async () => {
     await DB.update('members', el.dataset.id, { contacted_at: todayStr() });
@@ -1389,6 +1506,7 @@ const CHANGE = {
   },
   radio: el => {
     el.closest('.chips').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.querySelector('input').checked));
+    if (el.name === 'n' && S.ctx?.pay) $('[name=new_until]').value = addMonthsStr(payBase(S.ctx.member), parseInt(el.value, 10));
     if (el.name === 'fin') { $('#fin-yes').hidden = el.value !== '1'; $('#fin-no').hidden = el.value === '1'; }
     if (el.name === 'kind') { $('#k-rm').hidden = el.value !== 'rm'; $('#k-reps').hidden = el.value !== 'reps'; }
     if (el.name === 'pct' && $('#lf')) {
@@ -1442,6 +1560,13 @@ const FORM = {
     closeSheet(); await refresh();
     toast(prevBest && isBetter(unit, data.value, prevBest.value) ? `Novo recorde! ${deltaTxt(unit, data.value, prevBest.value)}` : 'PR salvo');
   },
+  async pay(fd) {
+    const m = S.ctx.member, months = parseInt(fd.get('n'), 10) || 1, new_until = fd.get('new_until'), paid_at = fd.get('paid_at') || todayStr();
+    if (!new_until) throw new Error('Informe o novo vencimento');
+    await DB.insert('member_payments', { member_id: m.id, paid_at, months, amount: parseMoney(fd.get('amount')), prev_until: m.paid_until || null, new_until });
+    await DB.update('members', m.id, { paid_until: new_until });
+    await loadAll(); render(); sheetMember(memById(m.id)); toast(`Pago! Agora vence em ${fmtShort(new_until)}`);
+  },
   async changepw(fd) {
     const cur = String(fd.get('current') || ''), pw = String(fd.get('password') || ''), pw2 = String(fd.get('password2') || '');
     if (pw.length < 6) throw new Error('A nova senha precisa ter pelo menos 6 caracteres.');
@@ -1489,7 +1614,7 @@ const FORM = {
   },
   async member(fd) {
     const m = S.ctx.member;
-    const extra = { birth_date: fd.get('birth_date') || null, joined_at: fd.get('joined_at') || null };
+    const extra = { birth_date: fd.get('birth_date') || null, joined_at: fd.get('joined_at') || null, paid_until: fd.get('paid_until') || null };
     if (m) {
       await DB.update('members', m.id, { name: String(fd.get('name')).trim(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null, ...extra });
       closeSheet(); await refresh(); toast('Salvo'); return;
