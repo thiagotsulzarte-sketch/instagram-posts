@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 32;
+const APP_VERSION = 33;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -662,7 +662,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + tenureCoachCard() + alertCard() + backupCard() : soonCardMe() + tenureMeCard()}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + tenureMeCard() + pushCard()}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => wodReleased(w.date));
   const tm = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tm);
@@ -1166,12 +1166,76 @@ function contaView() {
     <div class="invite">Baixa um arquivo com todos os dados do app: alunos, PRs, treinos, scores e check-ins. Guarde no Arquivos do iPhone, no e-mail ou no WhatsApp. Se um dia der algum problema, dá para restaurar tudo a partir dele.<br><br>
       <b>Faça uma vez por mês.</b> ${lb ? `Última cópia neste celular: <b>${fmtDate(lb)}</b>.` : 'Você ainda não fez nenhuma cópia neste celular.'}
       <button class="btn wide" style="margin-top:12px" data-act="backup">💾 Baixar cópia dos dados</button></div>` : ''}
+    ${pushBox()}
     <div class="group">Instalar no celular</div>
     <div class="invite"><b>iPhone:</b> abra no Safari, toque em Compartilhar <span aria-hidden="true">⎋</span> e depois em <b>Adicionar à Tela de Início</b>.<br><br>
     <b>Android:</b> no Chrome, toque nos três pontinhos e em <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.</div>
     <button class="btn ghost wide" style="margin-bottom:10px" data-act="change-pw">🔑 Mudar senha</button>
     <button class="btn danger wide" data-act="logout">Sair</button>
     <p class="small" style="text-align:center;margin-top:16px">Versão ${APP_VERSION}</p>`;
+}
+
+
+/* ---- notificações no celular ---- */
+const PUSH_KEY = CFG.vapidPublicKey || '';
+const ASK_KEY = 'mycross-push-ask', ASK_DAYS = 7;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushCapable = () => location.protocol === 'https:' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+/** on | off | install (iPhone fora da Tela de Início) | denied | unsupported */
+function pushState() {
+  if (DB.demo) return S.pushDemo || 'off';
+  if (!PUSH_KEY) return 'unsupported';
+  if (!pushCapable()) return isIOS && !standalone() ? 'install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  return S.pushOn ? 'on' : 'off';
+}
+const b64u = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+const savePushSub = sub => { const j = sub.toJSON(); return DB.rpc('save_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth }); };
+async function pushSub() { if (!pushCapable() || !PUSH_KEY) return null; const reg = await navigator.serviceWorker.getRegistration(); return reg ? reg.pushManager.getSubscription() : null; }
+/** Ao entrar: descobre se este aparelho já está com as notificações ligadas e confirma no banco. */
+async function pushCheck() {
+  try { const sub = await pushSub(); S.pushOn = !!sub && Notification.permission === 'granted'; if (S.pushOn) await savePushSub(sub); render(); } catch { /* sem notificação, segue normal */ }
+}
+async function pushEnable() {
+  if (DB.demo) { S.pushDemo = 'on'; render(); return toast('Notificações ativadas!'); }
+  const st = pushState();
+  if (st === 'install') return openSheet(installHelp(), {});
+  if (st === 'denied') return openSheet(deniedHelp(), {});
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') { render(); return toast('Notificações não foram permitidas'); }
+  const reg = await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(PUSH_KEY) });
+  await savePushSub(sub); S.pushOn = true; render(); toast('Notificações ativadas! 🔔');
+}
+async function pushDisable() {
+  if (DB.demo) { S.pushDemo = 'off'; render(); return toast('Notificações desligadas'); }
+  const sub = await pushSub(); if (sub) { await DB.rpc('remove_push', { p_endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
+  S.pushOn = false; render(); toast('Notificações desligadas neste celular');
+}
+const installHelp = () => `<h2 class="h2">Ativar notificações no iPhone</h2>
+  <div class="invite">No iPhone, as notificações só funcionam com o app instalado na Tela de Início:<br><br>
+  1. Abra o app no <b>Safari</b><br>2. Toque em <b>Compartilhar</b> <span aria-hidden="true">⎋</span><br>3. Toque em <b>Adicionar à Tela de Início</b><br>4. Abra o app pelo ícone novo e toque em <b>Ativar notificações</b></div>`;
+const deniedHelp = () => `<h2 class="h2">Notificações bloqueadas</h2>
+  <div class="invite">Você não permitiu as notificações neste celular. Para liberar:<br><br>
+  <b>iPhone:</b> Ajustes › Notificações › MyCross › Permitir Notificações.<br><br>
+  <b>Android:</b> Configurações › Apps › Chrome (ou MyCross) › Notificações.<br><br>Depois volte aqui e toque em Ativar.</div>`;
+const pushWhat = () => coach()
+  ? 'Você recebe o resumo de cada aula 30 minutos antes e um aviso quando um aluno volta depois de 5 dias ou mais sem vir.'
+  : 'Você recebe lembretes da mensalidade e um recado do coach quando ficar uns dias sem treinar.';
+function pushCard() {
+  const st = pushState(); if (st !== 'off' && st !== 'install') return '';
+  const t = (() => { try { return localStorage.getItem(ASK_KEY); } catch { return null; } })();
+  if (t && daysSince(t) < ASK_DAYS) return '';
+  return `<div class="alert gold"><span class="cake">🔔</span><span><b>Ative as notificações</b><br><span class="small">${esc(pushWhat())}</span><br>
+    <button class="btn sm" style="margin-top:8px" data-act="push-on">Ativar</button></span><span class="spacer"></span><button class="x" data-act="push-later" aria-label="Agora não">×</button></div>`;
+}
+function pushBox() {
+  const st = pushState();
+  const txt = { on: '✅ <b>Ativadas neste celular.</b>', off: 'Desligadas neste celular.', install: 'No iPhone, primeiro adicione o app à Tela de Início.', denied: '🚫 Bloqueadas nos ajustes do celular.', unsupported: 'Este navegador não recebe notificações. Use o app instalado na tela de início (iPhone com iOS 16.4 ou mais novo, ou Android).' }[st];
+  const btn = st === 'on' ? '<button class="btn ghost wide" style="margin-top:12px" data-act="push-off">Desligar notificações</button>'
+    : st === 'unsupported' ? '' : '<button class="btn wide" style="margin-top:12px" data-act="push-on">🔔 Ativar notificações</button>';
+  return `<div class="group">Notificações</div><div class="invite">${txt}<br><span class="small">${esc(pushWhat())}</span>${btn}</div>`;
 }
 
 /* ================= formulários (folhas) ================= */
@@ -1506,7 +1570,11 @@ const ACT = {
     if (!confirm('Apagar este score?')) return;
     await DB.remove('wod_results', S.ctx.existing.id); closeSheet(); await refresh(); toast('Score apagado');
   }),
-  logout: () => guard(async () => { await DB.signOut(); S.me = null; S.view = null; S.tab = 'wod'; loginScreen('login'); })
+  'push-on': () => guard(pushEnable),
+  'push-off': () => guard(pushDisable),
+  'push-later': () => { try { localStorage.setItem(ASK_KEY, todayStr()); } catch { /* ok */ } render(); },
+  logout: () => guard(async () => { if (S.pushOn) { const sub = await pushSub().catch(() => null); if (sub) await DB.rpc('remove_push', { p_endpoint: sub.endpoint }).catch(() => {}); S.pushOn = false; }
+    await DB.signOut(); S.me = null; S.view = null; S.tab = 'wod'; loginScreen('login'); })
 };
 
 const CHANGE = {
@@ -1721,8 +1789,10 @@ async function afterLogin() {
   S.me = me;
   await loadAll();
   S.me = S.members.find(m => m.id === me.id) || me;
+  if (location.hash === '#checkin') { S.tab = 'checkin'; history.replaceState(null, '', location.pathname + location.search); }
   render();
   payModal();
+  pushCheck();
 }
 
 /** Janela grande ao abrir o app: 3 dias antes do vencimento, no dia e depois de vencido. Só fecha tocando em "Entendi". */

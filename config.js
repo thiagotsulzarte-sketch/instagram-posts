@@ -4,5 +4,7 @@
 window.MYCROSS_CONFIG = {
   supabaseUrl: 'https://gtvfrsvbfyvxwhbqdcqw.supabase.co',
   supabaseKey: 'sb_publishable_o0MftSPXuu6__Fwg_QSrGQ_oH2vA45V',
-  gymName: 'MyCross'
+  gymName: 'MyCross',
+  // Chave pública das notificações (pública por natureza; a privada fica só no banco)
+  vapidPublicKey: 'BEN18KCHl7zrq_r6nO21wuDxm1_A54Oetdja-QT78T4xTzsXKqC9T7LmOYl78hX99jkNZUyzoDTHIRFHDqGXX3I'
 };
