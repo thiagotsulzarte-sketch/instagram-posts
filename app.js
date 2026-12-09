@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 37;
+const APP_VERSION = 38;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -165,7 +165,7 @@ function buildDemo() {
   const people = [['Coach (você)', 'coach@mycross.com.br', 'M', 1], ['Ana Souza', 'ana@exemplo.com', 'F'], ['Bruno Lima', 'bruno@exemplo.com', 'M'],
     ['Carla Dias', 'carla@exemplo.com', 'F'], ['Diego Rocha', 'diego@exemplo.com', 'M'], ['Fernanda Alves', 'fernanda@exemplo.com', 'F'],
     ['Gabriel Costa', 'gabriel@exemplo.com', 'M'], ['Rafael Nunes', 'rafael@exemplo.com', 'M'], ['Juliana Melo', 'juliana@exemplo.com', 'F', 0, 1]];
-  const members = people.map((p, i) => ({ id: 'm' + i, name: p[0], email: p[1], sex: p[2], is_admin: !!p[3], active: true, user_id: p[4] ? null : 'u' + i, invite_code: newCode(), created_at: '2026-01-05', phone: i % 3 === 2 ? null : `(11) 95555-01${pad2(i)}`, contacted_at: null }));
+  const members = people.map((p, i) => ({ id: 'm' + i, name: p[0], email: p[1], sex: p[2], is_admin: !!p[3], is_owner: !!p[3], active: true, user_id: p[4] ? null : 'u' + i, invite_code: newCode(), created_at: '2026-01-05', phone: i % 3 === 2 ? null : `(11) 95555-01${pad2(i)}`, contacted_at: null }));
   members[8].created_at = addDays(-6);
   const evDefs = [['Clean and Jerk', '2026-01-19'], ['Back Squat', '2026-03-10'], ['Fran', '2026-04-20'], ['Murph', '2026-05-25'], ['Clean and Jerk', '2026-06-08'],
     ['Back Squat', '2026-09-15'], ['Fran', '2026-10-20'], ['Clean and Jerk', '2026-12-01'], ['Deadlift', addDays(7)]];
@@ -368,6 +368,7 @@ function scoreHTML(mv, r) {
 
 /* ================= ícones ================= */
 const IC = {
+  emp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg>',
   prs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12h20"/><rect x="5" y="6" width="3" height="12" rx="1"/><rect x="16" y="6" width="3" height="12" rx="1"/><path d="M3 9v6M21 9v6"/></svg>',
   evo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20h18"/><path d="M4 16l5-5 4 3 7-8"/><path d="M15 6h5v5"/></svg>',
   wod: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 2h6v4H9zM8 11h8M8 15h5"/></svg>',
@@ -379,7 +380,7 @@ const IC = {
 /* ================= telas principais ================= */
 function render() {
   const nAway = awayList().length, nLate = lateList().length;
-  const tabs = [['wod', 'Treino'], ['checkin', 'Check-in'], ['prs', 'PRs'], ['evo', 'Evolução']].concat(coach() ? [['alunos', 'Alunos']] : []).concat([['conta', 'Conta']]);
+  const tabs = [['wod', 'Treino'], ['checkin', 'Check-in'], ['prs', 'PRs'], ['evo', 'Evolução']].concat(coach() ? [['alunos', 'Alunos']] : []).concat(coach() && S.me.is_owner ? [['emp', 'Empresa']] : []).concat([['conta', 'Conta']]);
   const right = S.me.is_admin
     ? `<div class="mode" role="group" aria-label="Visão"><button class="${coach() ? 'on' : ''}" data-act="mode" data-v="coach">Coach</button><button class="${coach() ? '' : 'on'}" data-act="mode" data-v="aluno">Eu</button></div>`
     : `<div class="who">${esc(firstName(S.me.name))}<br>Aluno</div>`;
@@ -388,7 +389,7 @@ function render() {
   $('#app').innerHTML = `${DEMO ? '<div class="demo">Modo demonstração · dados de exemplo</div>' : ''}
   <header class="top"><div class="top-in">${nav}<button class="brand" data-act="home" aria-label="Início"><img src="icons/logo.jpg" alt=""><span><b>MY</b>CROSS<small>PRs</small></span></button>${right}</div></header>
   <main class="main">${lateBanner()}${view()}</main>
-  <nav class="tabs"><div class="tabs-in">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}${k === 'checkin' && nAway ? `<span class="badge">${nAway}</span>` : ''}${k === 'alunos' && nLate ? `<span class="badge">${nLate}</span>` : ''}</button>`).join('')}</div></nav>`;
+  <nav class="tabs"><div class="tabs-in${tabs.length > 6 ? ' many' : ''}">${tabs.map(([k, l]) => `<button class="tab${S.tab === k ? ' on' : ''}" data-act="tab" data-k="${k}">${IC[k]}${l}${k === 'checkin' && nAway ? `<span class="badge">${nAway}</span>` : ''}${k === 'alunos' && nLate ? `<span class="badge">${nLate}</span>` : ''}</button>`).join('')}</div></nav>`;
   mountChart();
 }
 
@@ -397,7 +398,7 @@ function view() {
   if (v?.name === 'event') return eventView(v.id);
   if (v?.name === 'movement') return movementView(v.member, v.mov, v.key);
   if (v?.name === 'wod') return wodView(v.id);
-  return ({ prs: prsView, evo: evoView, wod: wodsView, checkin: checkinView, alunos: alunosView, conta: contaView }[S.tab] || wodsView)();
+  return ({ prs: prsView, evo: evoView, wod: wodsView, checkin: checkinView, alunos: alunosView, emp: empView, conta: contaView }[S.tab] || wodsView)();
 }
 
 const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${S[key] === v ? 'on' : ''}" data-act="set" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
@@ -1252,6 +1253,61 @@ function kpiView() {
       <div class="card-s">${x.last ? `Último check-in: ${fmtShort(x.last)} · há ${plural(x.days, 'dia')}` : `Nenhum check-in no app · há ${plural(x.days, 'dia')}`}</div></div>
       ${waBtn(x.m, missMsg({ m: x.m, last: x.last, days: x.days }), 'Chamar')}</div>`).join('')}</div>`
       : `<div class="empty">Ninguém sumido há ${GONE_DAYS} dias ou mais. 💪</div>`}`;
+}
+
+
+/* ---- Empresa (só o dono): faturamento e KPIs em R$ ---- */
+const PLAN_NAMES = { 1: 'Mensal', 3: 'Trimestral', 6: 'Semestral', 12: 'Anual' };
+const pct = (a, b) => b ? Math.round((a - b) / b * 100) : null;
+function empData() {
+  const t = todayStr(), st = S.members.filter(m => !m.is_admin);
+  const pays = S.member_payments.filter(p => p.amount != null && Number(p.amount) > 0);
+  const months = monthKeys(KPI_MONTHS).map(k => { const ps = pays.filter(p => String(p.paid_at).slice(0, 7) === k); const sum = ps.reduce((a, p) => a + Number(p.amount), 0); return { k, sum, n: ps.length }; });
+  // valor mensal de cada aluno ativo = último pagamento com valor ÷ meses do plano
+  const last = {}; pays.slice().sort((a, b) => String(a.paid_at).localeCompare(String(b.paid_at))).forEach(p => { last[p.member_id] = p; });
+  const act = st.filter(m => m.active), monthly = m => last[m.id] ? Number(last[m.id].amount) / (last[m.id].months || 1) : null;
+  const priced = act.filter(m => monthly(m) != null), mrr = priced.reduce((a, m) => a + monthly(m), 0), ticket = priced.length ? mrr / priced.length : 0;
+  const valOf = m => monthly(m) ?? ticket;
+  const late = act.filter(m => payInfo(m).st === 'late'), lateVal = late.reduce((a, m) => a + valOf(m), 0);
+  const in30 = dstr(new Date(Date.now() + 30 * 864e5)), due = act.filter(m => m.paid_until && m.paid_until >= t && m.paid_until <= in30);
+  const dueVal = due.reduce((a, m) => a + (last[m.id] ? Number(last[m.id].amount) : ticket), 0);
+  const plans = {}; act.forEach(m => { const k = last[m.id] ? (PLAN_NAMES[last[m.id].months] || `${last[m.id].months} meses`) : 'Sem valor registrado'; plans[k] = (plans[k] || 0) + 1; });
+  const year = t.slice(0, 4), yearSum = pays.filter(p => String(p.paid_at).startsWith(year)).reduce((a, p) => a + Number(p.amount), 0);
+  const noValue = S.member_payments.length - pays.length;
+  return { months, mrr, ticket, priced: priced.length, act: act.length, late, lateVal, due, dueVal, plans, year, yearSum, noValue };
+}
+function empChart(months) {
+  const W = 340, H = 150, top = 18, bot = 22, gw = W / months.length, bw = 26;
+  const max = Math.max(1, ...months.map(m => m.sum)), y = v => top + (H - top - bot) * (1 - v / max);
+  const short = v => v >= 1000 ? (v / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + 'k' : String(Math.round(v));
+  return `<svg class="kchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Faturamento dos últimos ${months.length} meses">
+    <line x1="0" x2="${W}" y1="${H - bot}" y2="${H - bot}" stroke="#2a2a2a"/>
+    ${months.map((m, i) => { const x = gw * i + (gw - bw) / 2, yy = y(m.sum), r = Math.min(4, (H - bot - yy) / 2);
+      return `<g><title>${monthName(m.k)}: ${brl(m.sum)}</title>${m.sum ? `<path d="M${x},${H - bot}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${H - bot}Z" fill="${C_IN}"/>
+        <text x="${x + bw / 2}" y="${yy - 4}" text-anchor="middle" class="kv">${short(m.sum)}</text>` : `<rect x="${x}" y="${H - bot - 1}" width="${bw}" height="1" fill="#3a3a3a"/>`}
+        <text x="${x + bw / 2}" y="${H - 6}" text-anchor="middle" class="kl">${monthName(m.k)}</text></g>`; }).join('')}</svg>`;
+}
+function empView() {
+  if (!coach() || !S.me.is_owner) { S.tab = 'wod'; return wodsView(); }
+  const d = empData(), cur = d.months[d.months.length - 1], prev = d.months[d.months.length - 2], ch = pct(cur.sum, prev.sum);
+  const delta = ch == null ? `<div class="small">${prev.sum ? '' : `sem registro em ${monthName(prev.k)}`}</div>`
+    : `<div class="small" style="color:${ch >= 0 ? C_IN : C_OUT}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch)}% vs ${monthName(prev.k)}</div>`;
+  return `<div class="row"><h1 class="h1">Empresa</h1></div>
+    <p class="sub">🔒 Só você vê esta aba. Os valores vêm do campo "Valor" ao registrar cada pagamento.</p>
+    <div class="stats">
+      <div class="stat"><div class="num money">${brl(cur.sum)}</div><div class="small">Recebido em ${monthName(cur.k)}</div>${delta}</div>
+      <div class="stat"><div class="num money">${brl(d.mrr)}</div><div class="small">Receita mensal (média dos planos)</div></div>
+      <div class="stat"><div class="num money">${brl(d.ticket)}</div><div class="small">Ticket médio por aluno/mês</div></div>
+      <div class="stat"><div class="num money">${brl(d.yearSum)}</div><div class="small">Recebido em ${d.year}</div></div>
+      <div class="stat"><div class="num money" style="color:${C_OUT}">${brl(d.lateVal)}</div><div class="small">Em atraso · ${plural(d.late.length, 'aluno')}</div></div>
+      <div class="stat"><div class="num money">${brl(d.dueVal)}</div><div class="small">A receber em 30 dias · ${plural(d.due.length, 'aluno')}</div></div></div>
+    <div class="group">Faturamento · últimos ${KPI_MONTHS} meses</div>
+    <div class="kcard">${empChart(d.months)}</div>
+    <div class="ktable-wrap"><table class="ktable"><thead><tr><th>Mês</th><th>Recebido</th><th>Pagamentos</th><th>Média</th></tr></thead>
+    <tbody>${d.months.slice().reverse().map(m => `<tr><td>${monthName(m.k)}</td><td>${brl(m.sum)}</td><td>${m.n}</td><td>${m.n ? brl(m.sum / m.n) : '–'}</td></tr>`).join('')}</tbody></table></div>
+    <div class="group">Planos dos alunos ativos</div>
+    <div class="list">${Object.entries(d.plans).sort((a, b) => b[1] - a[1]).map(([k, n]) => `<div class="card"><div class="card-main"><div class="card-t">${esc(k)}</div></div><div class="card-v"><div class="num">${n}</div><div class="small">${Math.round(n / Math.max(1, d.act) * 100)}%</div></div></div>`).join('')}</div>
+    <p class="small">Receita mensal: soma do valor por mês de cada aluno ativo (plano trimestral de R$ 450 conta como R$ 150/mês), com base no último pagamento de cada um (${d.priced} de ${d.act} alunos têm valor registrado). Em atraso: estimativa pelo valor mensal de cada aluno.${d.noValue ? ` ${plural(d.noValue, 'pagamento')} sem valor não entra${d.noValue > 1 ? 'm' : ''} nas contas.` : ''}</p>`;
 }
 
 /* ---- notificações no celular ---- */
