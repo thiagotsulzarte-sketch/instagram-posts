@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 50;
+const APP_VERSION = 51;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1968,7 +1968,8 @@ function sheetMember(m) {
       ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in' : '🔒 Bloquear check-in'}</button>` : ''}
       ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? 'Tirar de administrador' : 'Tornar administrador(a)'}</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>
-      <button class="btn danger wide" data-act="toggle-member">${m.active ? 'Desativar aluno' : 'Reativar aluno'}</button>` : ''}
+      <button class="btn danger wide" data-act="toggle-member">${m.active ? 'Desativar aluno' : 'Reativar aluno'}</button>
+      <button class="btn danger wide" data-act="del-member" style="margin-top:4px">🗑️ Excluir aluno de vez</button>` : ''}
     </div>`, { member: m });
 }
 
@@ -2085,6 +2086,13 @@ const ACT = {
     const m = S.ctx.member;
     await DB.update('members', m.id, { active: !m.active, left_at: m.active ? todayStr() : null });
     closeSheet(); await refresh(); toast(m.active ? 'Aluno desativado' : 'Aluno reativado');
+  }),
+  'del-member': () => guard(async () => {
+    const m = S.ctx.member; if (m.is_admin) return;
+    if (!confirm(`Excluir ${m.name} DE VEZ?\n\nApaga também todos os PRs, scores, check-ins e pagamentos dele(a). Não dá pra desfazer.\n\nSe a pessoa só parou de treinar, use "Desativar aluno" (guarda o histórico e conta nas saídas).`)) return;
+    const typed = prompt(`Para confirmar, digite EXCLUIR`);
+    if ((typed || '').trim().toUpperCase() !== 'EXCLUIR') { toast('Exclusão cancelada'); return; }
+    await DB.remove('members', m.id); closeSheet(); await refresh(); toast('Aluno excluído');
   }),
   'del-event': () => guard(async () => {
     if (!confirm('Excluir este PR e todos os resultados lançados nele?')) return;
