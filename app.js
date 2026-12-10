@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 55;
+const APP_VERSION = 56;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -967,9 +967,37 @@ function fqDetail(k) {
   if (k === 'all') return S2('Alunos ativos', plural(P.st.length, 'pessoa'), list(byName(P.st), m => `${c.has(m.id) ? '✅ Veio ' + dayTxt : '— Não veio ' + dayTxt} · ${lastTxt(m)}`));
   if (k === 'came') return S2(`Vieram ${dayTxt}`, plural(c.size, 'pessoa'), list(byName(P.st.filter(m => c.has(m.id))), m => `Aula das ${ciOf(m)}`));
   if (k === 'not') return S2(`Não vieram ${dayTxt}`, plural(P.st.length - c.size, 'pessoa'), list(P.st.filter(m => !c.has(m.id)).sort((a, b) => (lastCheckin(b.id) || '').localeCompare(lastCheckin(a.id) || '') || a.name.localeCompare(b.name, 'pt-BR')), lastTxt));
+  if (k === 'reg') { const xs = regularsMissing(P, d, c); return S2(`Costumam vir ${weekdayOf(d) === 0 || weekdayOf(d) === 6 ? 'aos' : 'às'} ${WEEKDAYS[weekdayOf(d)].toLowerCase()}s`, `${plural(xs.length, 'pessoa')} sem check-in ${dayTxt}`, list(xs, lastTxt, m => waBtn(m, `Oi, ${firstName(m.name)}! Hoje tem treino no ${GYM}, bora? 💪 Faz o check-in no app pra garantir sua vaga.`, 'Chamar'))); }
   if (k === 'month0') { const xs = byName(P.st.filter(m => !P.monthCame.has(m.id))); return S2('Não vieram nenhuma vez no mês', plural(xs.length, 'pessoa'), list(xs, lastTxt, m => waBtn(m, miss(m), 'Chamar'))); }
   if (k === 'avg') { const rows = P.base.slice().reverse();
     return S2('Alunos por dia no mês', `Média ${num1(P.avg)} por dia${P.base.length < 2 ? '' : ` em ${plural(P.base.length, 'dia')} com aula`}`, rows.length ? `<div class="ktable-wrap"><table class="ktable"><thead><tr><th>Dia</th><th>Alunos</th></tr></thead><tbody>${rows.map(x => `<tr><td>${fmtShort(x.d).slice(0, 5)} · ${WEEKDAYS[weekdayOf(x.d)]}</td><td>${x.n}</td></tr>`).join('')}</tbody></table></div><p class="small" style="margin-top:10px">O dia de hoje entra na média só depois que acabar.</p>` : '<div class="empty">Ainda sem dias com aula no mês.</div>'); }
+}
+const plusMin = (hm, m) => { const [h, mi] = hm.split(':').map(Number), t = h * 60 + mi + m; return `${pad2(Math.floor(t / 60) % 24)}:${pad2(t % 60)}`; };
+/** Quem costuma vir nesse dia da semana (2+ vezes nas últimas 4 semanas) e não marcou check-in no dia. */
+function regularsMissing(P, d, c) {
+  const prev = [7, 14, 21, 28].map(n => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - n); return dstr(x); });
+  return P.st.filter(m => !c.has(m.id) && prev.filter(pd => S.checkins.some(k => k.member_id === m.id && k.date === pd)).length >= 2)
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+/** Raio-X do dia: aulas, quem já treinou x quem ainda vai, meta da média, comparação com a semana passada. */
+function dayXray(P, d, c, off) {
+  const slots = slotsFor(d); if (!slots.length) return '';
+  const isToday = off === 0, hm = nowHM(), cis = S.checkins.filter(k => k.date === d && P.st.some(m => m.id === k.member_id));
+  const st = s => !isToday ? (off < 0 ? 'done' : 'next') : plusMin(s.time, 60) <= hm ? 'done' : s.time <= hm ? 'now' : 'next';
+  const doneIds = new Set(cis.filter(k => { const s = slots.find(x => x.time === k.time); return !s || st(s) !== 'next'; }).map(k => k.member_id));
+  const later = c.size - doneIds.size;
+  const wk = (() => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - 7); return dstr(x); })(), wkN = P.came(wk).size;
+  const reg = regularsMissing(P, d, c), avg = Math.round(P.avg), ins = [];
+  if (isToday && later > 0) ins.push(['good', `✅ ${plural(doneIds.size, 'aluno já treinou', 'alunos já treinaram')} e ⏳ ${plural(later, 'marcou', 'marcaram')} check-in para as próximas aulas.`]);
+  if (avg) ins.push(c.size >= avg ? ['good', `🔥 ${isToday ? 'Hoje já' : 'Nesse dia'} ${c.size === avg ? 'empatou com' : 'passou'} a média do mês (${avg} por dia).`]
+    : ['idea', `🎯 ${avg - c.size === 1 ? (isToday ? 'Falta' : 'Faltou') : (isToday ? 'Faltam' : 'Faltaram')} ${plural(avg - c.size, 'aluno')} para chegar na média do mês (${avg} por dia).`]);
+  if (wkN || c.size) { const df = c.size - wkN; ins.push([df >= 0 ? 'good' : 'warn', `📅 ${WEEKDAYS[weekdayOf(wk)]} passada (${fmtShort(wk).slice(0, 5)}) vieram ${wkN}. ${isToday ? 'Hoje, até agora' : 'Nesse dia'}: ${c.size} (${df > 0 ? '+' : ''}${df}).`]); }
+  const lbl = { done: '✅ já foi', now: '🔴 agora', next: '⏳ vai começar' };
+  return `<div class="group">📋 Raio-X ${isToday ? 'de hoje' : 'do dia'}</div>
+    <div class="insights">${ins.map(([t, x]) => `<div class="ins ${t}">${esc(x)}</div>`).join('')}</div>
+    ${reg.length ? `<button class="alert" data-act="fq-det" data-k="reg"><span class="cake">👀</span><span><b>${plural(reg.length, 'aluno costuma', 'alunos costumam')} vir ${weekdayOf(d) === 0 || weekdayOf(d) === 6 ? 'aos' : 'às'} ${WEEKDAYS[weekdayOf(d)].toLowerCase()}s e ${reg.length === 1 ? (isToday ? 'ainda não marcou' : 'não veio') : (isToday ? 'ainda não marcaram' : 'não vieram')}</b><br><span class="small">Toque para ver quem e chamar no WhatsApp</span></span><span class="spacer"></span>›</button>` : ''}
+    <div class="ktable-wrap"><table class="ktable"><thead><tr><th>Aula</th><th>Check-ins</th>${isToday ? '<th>Situação</th>' : ''}</tr></thead><tbody>${slots.map(s => { const n = cis.filter(k => k.time === s.time).length;
+      return `<tr><td>${esc(s.time)}</td><td>${n}${s.capacity ? `<span class="small"> / ${s.capacity}</span>` : ''}</td>${isToday ? `<td>${lbl[st(s)]}</td>` : ''}</tr>`; }).join('')}</tbody></table></div>`;
 }
 function presenceBlock() {
   const P = presenceData(), off = Number(S.fqDay || 0), d = (() => { const x = new Date(); x.setDate(x.getDate() + off); return dstr(x); })();
@@ -996,6 +1024,7 @@ function presenceBlock() {
       ${fTile('not', nc, off > 0 ? 'Sem check-in' : 'Não vieram')}
       ${fTile('avg', num1(P.avg), `Média por dia no mês · ${avgPct}%`)}</div>
     ${P.monthCame.size < total ? `<button class="btn sm ghost" data-act="fq-det" data-k="month0" style="margin:-2px 0 10px">Ver quem não veio nenhuma vez no mês (${total - P.monthCame.size}) ›</button>` : ''}
+    ${dayXray(P, d, c, off)}
     ${P.best ? `<p class="small" style="margin:-4px 0 10px">Melhor dia do mês: <b>${fmtShort(P.best.d).slice(0, 5)} (${WEEKDAYS[weekdayOf(P.best.d)]})</b> com ${plural(P.best.n, 'aluno')}. ${P.monthCame.size} de ${total} alunos vieram pelo menos 1 vez no mês e ${total - P.monthCame.size} ainda não vieram.</p>` : ''}
     ${chart ? `<div class="group">Alunos por dia · últimos dias com aula</div><div class="kcard">${chart}</div><p class="small">Toque numa barra para ver o dia. A linha tracejada é a média do mês.</p>` : ''}`;
 }
