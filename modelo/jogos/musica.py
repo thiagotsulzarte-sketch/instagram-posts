@@ -4,6 +4,7 @@ import sys, wave, numpy as np
 out, dur = sys.argv[1], float(sys.argv[2])
 dings = [float(x) for x in sys.argv[3].split(',')] if len(sys.argv) > 3 and sys.argv[3] else []
 ticks = [float(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 and sys.argv[4] else []
+whooshes = [float(x) for x in sys.argv[5].split(',')] if len(sys.argv) > 5 and sys.argv[5] else []  # transição de slide
 SR = 44100; N = int(SR * dur); t = np.arange(N) / SR
 mix = np.zeros(N)
 bpm = 118; beat = 60 / bpm
@@ -51,6 +52,13 @@ for d in dings:  # "ding" da resposta
     add(tone(1318.5, .6, 'sine', .25) + .5 * tone(1975.5, .6, 'sine', .18), d, .35)
 for k in ticks:  # tique do cronômetro
     add(tone(2000, .03, 'sine', .01), k, .25)
+for k in whooshes:  # whoosh: ruído com volume em sino e brilho subindo
+    n = int(.32 * SR); x = np.linspace(0, 1, n)
+    r = np.random.default_rng(int(k * 100)).uniform(-1, 1, n)
+    a = .35; lp = np.zeros(n); y = 0.0
+    for j in range(n):
+        a = .05 + .55 * x[j]; y += a * (r[j] - y); lp[j] = y
+    add(lp * np.sin(np.pi * x) ** 2, k, .9)
 mix = np.clip(mix / max(1e-9, np.abs(mix).max()) * 0.85, -1, 1)
 data = (mix * 32767).astype(np.int16)
 with wave.open(out, 'w') as w:
