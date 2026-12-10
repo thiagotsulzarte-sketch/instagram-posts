@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 64;
+const APP_VERSION = 65;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2125,11 +2125,19 @@ function compNameUpdate() {
 const COMP_CATS = ['RX', 'Scaled', 'Intermediário', 'Iniciante', 'Master', 'Teen', 'Dupla', 'Dupla mista', 'Trio', 'Time'];
 const compCatSelect = cur => { const other = cur && !COMP_CATS.includes(cur);
   return `<select name="category" data-change="compcat"><option value="">Escolha…</option>${COMP_CATS.map(k => `<option${k === cur ? ' selected' : ''}>${k}</option>`).join('')}<option value="__outra"${other ? ' selected' : ''}>✏️ Outra…</option></select>`; };
+function athOptions(q, sel) {
+  const k = normTxt(q), me = S.me;
+  const xs = S.members.filter(m => m.active && m.id !== me.id && (!k || normTxt(m.name).includes(k)));
+  const mine = !k || normTxt(me.name).includes(k) || 'eu'.startsWith(k);
+  const opts = (mine ? [[me.id, `👤 Eu (${shortName(me.name)})`]] : []).concat(xs.map(m => [m.id, m.name]));
+  const pick = sel || (k && opts.length === 1 ? opts[0][0] : '');
+  return `<option value="">${opts.length ? `Escolha… (${opts.length})` : 'Ninguém com esse nome'}</option>` + opts.map(([id, n]) => `<option value="${esc(id)}"${id === pick ? ' selected' : ''}>${esc(n)}</option>`).join('');
+}
 function sheetComp(c) {
   const admin = coach(), mid = c?.member_id || (admin ? '' : S.me.id);
   openSheet(`${sheetHead(c ? 'Editar competição' : 'Nova competição', c && admin ? esc(memById(c.member_id)?.name || '') : '')}
     <form data-form="comp" novalidate>
-      ${admin && !c ? `<label class="f">Atleta<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}"${m.id === S.me.id ? '' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
+      ${admin && !c ? `<label class="f">Atleta<input class="ath-find" placeholder="🔎 Digite para buscar o atleta" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
       <label class="f">Nome da competição<input name="name" value="${esc(c?.name || '')}" placeholder="Digite ou toque em uma abaixo" autocomplete="off" data-input="compname" required></label>
       ${compNameList().length ? `<div class="small comp-chips-t">Competições que o box já registrou · toque para usar:</div><div class="chips comp-chips" id="comp-chips">${compNameChips(c?.name || '')}</div>` : ''}
       <div id="comp-hint">${c ? '' : compHint(c?.name || '')}</div>
@@ -2535,6 +2543,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
 document.addEventListener('input', e => {
   if (e.target.dataset?.input === 'compname') { compNameUpdate(); return; }
+  if (e.target.dataset?.input === 'athfind') { const sel = document.querySelector('form[data-form=comp] [name=member_id]'); if (sel) sel.innerHTML = athOptions(e.target.value, sel.value); return; }
   if (e.target.dataset?.input !== 'load' || !$('#lf')) return;
   const rm1 = Number($('#lf').dataset.rm1) || null, load = Number(String(e.target.value).replace(',', '.')) || null;
   const pct = parseInt(document.querySelector('[name=pct]:checked')?.value || document.querySelector('input[name=pct]')?.value, 10) || null;

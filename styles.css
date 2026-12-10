@@ -308,3 +308,4 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .comp-hint{background:var(--surface2);border:1px solid var(--gold);border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:14px;line-height:1.4}
 .comp-hint .btn{margin-top:8px;display:block;width:100%}
 [hidden]{display:none!important}
+.ath-find{margin-bottom:8px}
