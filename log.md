@@ -20,5 +20,6 @@
 | 2026-12-10 | MyCross News: creatina e colesterol (revisão Unesp/Fapesp), HYROX Melbourne parado, liga ATHX, Khrennikov fora da final WFP | News | A creatina não mexe no seu colesterol | Agendado 18:00 (Metricool 462326652) |
 
 ## Aprendizados
+- 2026-12-10: semana 03 a 09/12. Reels de teste do carrossel (slide parado, mudo): alcance 44 a 127, assistem 1,5 a 2,5 s, 87 a 89% pulam nos 3 primeiros segundos. Por isso o Reels virou animado (reel2.js). Campeão disparado: Prova de CrossFit (jogo, 06/12) com 4.913 de alcance, 247 compartilhamentos e 24 s de média assistida. Kettlebell (07/12): 201 de alcance, 79% pulam. Vídeos do próprio Thiago (comunidade, reflexão): 900 a 2.400 de alcance. Seguidores parados (~8.137).
 - 2026-12-07: o Metricool às vezes fica preso em "publicando" num carrossel e depois publica com atraso. Não crie cópia enquanto o original estiver em PUBLISHING (risco de duplicar): avise o Thiago e confira de novo depois.
 - 2026-12-06: últimos 30 dias. Reels rendem ~5x mais que carrossel (mediana 2,4 mil x 486). Mais salvos: conteúdo prático (suplementos 247 salvamentos, double under 79). Melhor horário: qua a sex, 10h e 18h. Temas fora de treino (relacionamento, inveja) viralizam mas trazem público fora do nicho.

@@ -21,7 +21,7 @@ const { spawn, execFileSync } = require('child_process');
       .foot span:first-child{visibility:hidden}
       .w{display:inline-block;white-space:pre}
       .hl{display:inline-block}
-      #top{position:absolute;left:0;right:0;top:120px;text-align:center;font:900 58px Inter;color:#f6f2ec;letter-spacing:-1px}
+      #top{position:absolute;left:50%;top:110px;transform:translateX(-50%) rotate(-1.5deg);background:#f6f2ec;color:#14110f;font:900 60px Inter;letter-spacing:-1px;padding:14px 34px;border-radius:18px;white-space:nowrap;box-shadow:0 10px 0 #ff6a13}
       #bar{position:absolute;left:60px;right:60px;top:60px;display:flex;gap:10px}
       #bar i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.18);overflow:hidden;display:block}
       #bar i b{display:block;height:100%;width:100%;background:#ff6a13;transform-origin:0 50%;transform:scaleX(0)}
@@ -72,12 +72,12 @@ const { spawn, execFileSync } = require('child_process');
       // progresso
       bar.children[i].firstChild.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: ms(D[i]), delay: ms(t0), fill: 'both', easing: 'linear' });
       // títulos palavra por palavra
-      let base = i === 0 ? 0.15 : 0.2;
+      let base = i === 0 ? 0 : 0.2;
       const heads = [...s.querySelectorAll('.h,.quote,.t')];
       let words = [];
       heads.forEach(h => { split(h); words.push(...h.querySelectorAll('.w')); });
       const step = Math.min(0.11, 0.9 / Math.max(1, words.length));
-      words.forEach((wd, j) => wd.animate([{ transform: 'translateY(40px) scale(1.5)', opacity: 0 }, { transform: 'translateY(-6px) scale(.97)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: ms(t0 + base + j * step), fill: 'both', easing: 'ease-out' }));
+      words.forEach((wd, j) => i === 0 ? wd.animate([{ transform: 'none' }, { transform: 'translateY(-10px) scale(1.12)', offset: .5 }, { transform: 'none' }], { duration: 300, delay: ms(t0 + j * step), fill: 'both' }) : wd.animate([{ transform: 'translateY(40px) scale(1.5)', opacity: 0 }, { transform: 'translateY(-6px) scale(.97)', opacity: 1, offset: .7 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: ms(t0 + base + j * step), fill: 'both', easing: 'ease-out' }));
       let after = base + words.length * step + 0.15;
       s.querySelectorAll('.hl').forEach(h => h.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18) rotate(-2deg)' }, { transform: 'scale(1)' }], { duration: 380, delay: ms(t0 + after), fill: 'both' }));
       // demais elementos entram em cascata
@@ -91,6 +91,7 @@ const { spawn, execFileSync } = require('child_process');
         c.animate([{ transform: fromT + (end === 'none' ? '' : ' ' + end), opacity: 0 }, { transform: end, opacity: 1 }], { duration: 380, delay: ms(t0 + Math.max(0.05, d)), fill: 'both', easing: 'cubic-bezier(.2,.9,.3,1.2)' });
       });
     });
+    top.animate([{ transform: 'translateX(-50%) rotate(-1.5deg) scale(1)' }, { transform: 'translateX(-50%) rotate(1deg) scale(1.04)' }, { transform: 'translateX(-50%) rotate(-1.5deg) scale(1)' }], { duration: 1600, iterations: Infinity });
     pl.animate([{ transform: 'translateX(-50%) scale(1)' }, { transform: 'translateX(-50%) scale(1.07)' }, { transform: 'translateX(-50%) scale(1)' }], { duration: 1200, iterations: Infinity });
     document.getAnimations().forEach(a => a.pause());
     window.__seek = t => document.getAnimations().forEach(a => { a.currentTime = t * 1000; });
