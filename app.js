@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 73;
+const APP_VERSION = 74;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -339,12 +339,15 @@ const evById = id => S.pr_events.find(e => e.id === id);
 const wodById = id => S.wods.find(w => w.id === id);
 const sortVals = unit => (a, b) => UNITS[unit].lower ? a.value - b.value : b.value - a.value;
 
+/** Ordem alfabética ignorando apelido entre parênteses no começo: "(Personal) Carlos" fica no C. */
+const nameKey = n => String(n || '').replace(/^\s*\([^)]*\)\s*/, '');
+const nameCmp = (a, b) => nameKey(a.name).localeCompare(nameKey(b.name), 'pt-BR');
 async function loadAll() {
   const res = await Promise.all(TABLES.map(t => DB.all(t).catch(err => OPTIONAL.has(t) ? [] : Promise.reject(err))));
   TABLES.forEach((t, i) => { S[t] = res[i]; });
   S.loadedKey = releaseKey();
   S.ciCounts = {}; S.ciNames = {};
-  S.members.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  S.members.sort((a, b) => (b.id === S.me?.id) - (a.id === S.me?.id) || nameCmp(a, b)); // você primeiro, depois em ordem alfabética
   if (S.me && !S.me.is_admin) {
     try { S.bdays = (await DB.rpc('birthdays_today')) || []; } catch { S.bdays = []; }
     try { S.boxStats = (await DB.rpc('box_comp_stats')) || null; } catch { S.boxStats = null; }
@@ -584,7 +587,7 @@ function gapTxt(rows, mine, unit) {
 function rankingView() {
   const src = rankSource();
   if (!src) return '<div class="empty">Carregando ranking…</div>';
-  const used = [...new Set(src.map(r => r.movement_id))].map(movById).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const used = [...new Set(src.map(r => r.movement_id))].map(movById).filter(Boolean).sort((a, b) => nameCmp(a, b));
   if (!used.length) return '<div class="empty">O ranking aparece quando houver resultados lançados.</div>';
   if (!used.some(m => m.id === S.rankMov)) S.rankMov = (used.find(m => src.some(r => r.member_id === S.me.id && r.movement_id === m.id)) || used[0]).id;
   const mv = movById(S.rankMov);
@@ -1011,7 +1014,7 @@ const futureToday = () => { const now = new Date(), hm = `${pad2(now.getHours())
 function fqDetail(k) {
   const P = presenceData(), off = Number(S.fqDay || 0), d = (() => { const x = new Date(); x.setDate(x.getDate() + off); return dstr(x); })();
   const c = P.came(d), dayTxt = off === 0 ? 'hoje' : off === -1 ? 'ontem' : fmtShort(d).slice(0, 5);
-  const byName = xs => xs.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const byName = xs => xs.slice().sort((a, b) => nameCmp(a, b));
   const lastTxt = m => { const l = lastCheckin(m.id); return l ? `Último treino: ${l === todayStr() ? 'hoje' : fmtShort(l).slice(0, 5)}${l < todayStr() ? ` · há ${plural(dDiff(l, todayStr()), 'dia')}` : ''}` : 'Ainda não fez check-in no app'; };
   const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub(m)}</div></div>${right ? `<div class="card-v">${right(m)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
   const S2 = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
@@ -1019,7 +1022,7 @@ function fqDetail(k) {
   const miss = m => `Oi, ${firstName(m.name)}! Sentimos sua falta no ${GYM} 💪 Bora treinar essa semana?`;
   if (k === 'all') return S2('Alunos ativos', plural(P.st.length, 'pessoa'), list(byName(P.st), m => `${c.has(m.id) ? '✅ Veio ' + dayTxt : '— Não veio ' + dayTxt} · ${lastTxt(m)}`));
   if (k === 'came') return S2(`Vieram ${dayTxt}`, plural(c.size, 'pessoa'), list(byName(P.st.filter(m => c.has(m.id))), m => `Aula das ${ciOf(m)}`));
-  if (k === 'not') return S2(`Não vieram ${dayTxt}`, plural(P.st.length - c.size, 'pessoa'), list(P.st.filter(m => !c.has(m.id)).sort((a, b) => (lastCheckin(b.id) || '').localeCompare(lastCheckin(a.id) || '') || a.name.localeCompare(b.name, 'pt-BR')), lastTxt));
+  if (k === 'not') return S2(`Não vieram ${dayTxt}`, plural(P.st.length - c.size, 'pessoa'), list(P.st.filter(m => !c.has(m.id)).sort((a, b) => (lastCheckin(b.id) || '').localeCompare(lastCheckin(a.id) || '') || nameCmp(a, b)), lastTxt));
   if (k === 'reg') { const xs = regularsMissing(P, d, c); return S2(`Costumam vir ${weekdayOf(d) === 0 || weekdayOf(d) === 6 ? 'aos' : 'às'} ${WEEKDAYS[weekdayOf(d)].toLowerCase()}s`, `${plural(xs.length, 'pessoa')} sem check-in ${dayTxt}`, list(xs, lastTxt, m => waBtn(m, `Oi, ${firstName(m.name)}! Hoje tem treino no ${GYM}, bora? 💪 Faz o check-in no app pra garantir sua vaga.`, 'Chamar'))); }
   if (k === 'month0') { const xs = byName(P.st.filter(m => !P.monthCame.has(m.id))); return S2('Não vieram nenhuma vez no mês', plural(xs.length, 'pessoa'), list(xs, lastTxt, m => waBtn(m, miss(m), 'Chamar'))); }
   if (k === 'avg') { const rows = P.base.slice().reverse();
@@ -1030,7 +1033,7 @@ const plusMin = (hm, m) => { const [h, mi] = hm.split(':').map(Number), t = h * 
 function regularsMissing(P, d, c) {
   const prev = [7, 14, 21, 28].map(n => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - n); return dstr(x); });
   return P.st.filter(m => !c.has(m.id) && prev.filter(pd => S.checkins.some(k => k.member_id === m.id && k.date === pd)).length >= 2)
-    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    .sort((a, b) => nameCmp(a, b));
 }
 /** Raio-X do dia: aulas, quem já treinou x quem ainda vai, meta da média, comparação com a semana passada. */
 function dayXray(P, d, c, off) {
@@ -1323,7 +1326,7 @@ function tenureCoachCard() {
     <span class="row" style="gap:6px;flex-wrap:nowrap">${waBtn(x.m, tenureMsg(x.m, x.ms), 'Parabéns')}<button class="x" data-act="ms-ok" data-id="${esc(x.m.id)}" data-n="${x.ms.n}" aria-label="Já falei">×</button></span></div>`).join('');
 }
 function tenureRankHTML(list) {
-  const rows = list.slice().sort((a, b) => a.ds.localeCompare(b.ds) || a.name.localeCompare(b.name, 'pt-BR'));
+  const rows = list.slice().sort((a, b) => a.ds.localeCompare(b.ds) || nameCmp(a, b));
   let pos = 0; rows.forEach((r, i) => { if (i === 0 || r.ds !== rows[i - 1].ds) pos = i + 1; r.pos = pos; });
   return `<div>${rows.map(r => { const me = r.id === S.me.id, act = coach() ? `data-act="open-member" data-id="${esc(r.id)}"` : '';
     const inner = `<div class="card-t">${esc(r.name)}${me ? ' <span class="pill blue">Você</span>' : ''}</div><div class="card-s">desde ${fmtDate(r.ds)}${coach() && r.noDate ? ' (data do cadastro)' : ''}</div>`;
@@ -1457,7 +1460,7 @@ function payView() {
 /** Detalhe de cada número da aba Pagamentos (abre numa folha). */
 function payDetail(k) {
   const ms = payMembers(), t = todayStr(), mk = t.slice(0, 7), mes = MESES_LONGOS[+mk.slice(5) - 1];
-  const st = m => payInfo(m).st, byName = xs => xs.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), byDue = xs => xs.slice().sort((a, b) => a.paid_until.localeCompare(b.paid_until));
+  const st = m => payInfo(m).st, byName = xs => xs.slice().sort((a, b) => nameCmp(a, b)), byDue = xs => xs.slice().sort((a, b) => a.paid_until.localeCompare(b.paid_until));
   const card = (m, i, sub, right) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub}</div></div>${right ? `<div class="card-v row" style="gap:6px">${right}</div>` : ''}</div>`;
   const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => card(m, i, sub(m), right ? right(m) : '')).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
   const show = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
@@ -1473,7 +1476,7 @@ function payDetail(k) {
     const cnt = m => S.checkins.filter(c => c.member_id === m.id && c.date > addDays(-n) && c.date <= t).length;
     const miss = m => `Oi, ${firstName(m.name)}! Sentimos sua falta no ${GYM} 💪 Bora treinar essa semana?`;
     return show(`Treinaram nos últimos ${n} dias`, `${plural(yes.length, 'pessoa')} · ${no.length} não ${no.length === 1 ? 'treinou' : 'treinaram'}`,
-      list(yes.sort((a, b) => cnt(b) - cnt(a) || a.name.localeCompare(b.name, 'pt-BR')), m => `${plural(cnt(m), 'treino')} · ${lastTxt(m)}`)
+      list(yes.sort((a, b) => cnt(b) - cnt(a) || nameCmp(a, b)), m => `${plural(cnt(m), 'treino')} · ${lastTxt(m)}`)
       + `<div class="group">Não treinaram nos últimos ${n} dias · ${no.length}</div>` + list(no, m => lastTxt(m), m => waBtn(m, miss(m), 'Chamar'))); }
 }
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -1801,7 +1804,7 @@ function empDetail(k) {
   if (k === 'year') { const y = t.slice(0, 4), ps = S.member_payments.filter(p => String(p.paid_at).startsWith(y));
     const by = {}; ps.forEach(p => { const m = String(p.paid_at).slice(0, 7); by[m] = (by[m] || 0) + Number(p.amount || 0); });
     return S2(`Recebido em ${y}`, brl(ps.reduce((a, p) => a + Number(p.amount || 0), 0)), `<div class="ktable-wrap"><table class="ktable"><thead><tr><th>Mês</th><th>Recebido</th></tr></thead><tbody>${Object.keys(by).sort().reverse().map(m => `<tr><td>${monthName(m)}</td><td>${brl(by[m])}</td></tr>`).join('')}</tbody></table></div><div class="group">Pagamentos</div>${payRows(ps)}`); }
-  if (k === 'mrr') { const list = act.slice().sort((a, b) => (d.monthly(b) ?? -1) - (d.monthly(a) ?? -1) || a.name.localeCompare(b.name, 'pt-BR'));
+  if (k === 'mrr') { const list = act.slice().sort((a, b) => (d.monthly(b) ?? -1) - (d.monthly(a) ?? -1) || nameCmp(a, b));
     const priced = list.filter(m => !est(m)), rest = list.filter(est);
     const plans = {}; priced.forEach(m => { const p = plan(m); plans[p] = plans[p] || { n: 0, v: 0 }; plans[p].n++; plans[p].v += d.monthly(m); });
     return S2('Receita mensal', `${brl(d.mrr)}/mês · ticket médio ${brl(d.ticket)}`, `
@@ -1933,7 +1936,7 @@ const sheetHead = (t, sub) => `<h2 class="h2">${t}</h2>${sub ? `<p class="sub">$
 
 function movementOptions(sel, allowNew) {
   const cats = [...new Set(S.movements.map(m => m.category))].sort((a, b) => (CAT_ORDER.indexOf(a) + 1 || 99) - (CAT_ORDER.indexOf(b) + 1 || 99));
-  return (allowNew ? '<option value="__new">✏️ Não achei, quero escrever o movimento</option>' : '') + cats.map(c => `<optgroup label="${esc(c)}">${S.movements.filter(m => m.category === c).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  return (allowNew ? '<option value="__new">✏️ Não achei, quero escrever o movimento</option>' : '') + cats.map(c => `<optgroup label="${esc(c)}">${S.movements.filter(m => m.category === c).sort((a, b) => nameCmp(a, b))
     .map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</optgroup>`).join('') +
     '';
 }
@@ -1977,7 +1980,7 @@ function readLoad(fd) {
 }
 
 function sheetEvent(e) {
-  const mv0 = movById(e?.movement_id) || S.movements.filter(m => m.category === CAT_ORDER[0]).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))[0] || S.movements[0];
+  const mv0 = movById(e?.movement_id) || S.movements.filter(m => m.category === CAT_ORDER[0]).sort((a, b) => nameCmp(a, b))[0] || S.movements[0];
   const kind = e?.kind || 'rm';
   openSheet(`${sheetHead(e ? 'Editar PR' : 'Marcar PR', 'Os alunos vão ver e lançar o resultado deles.')}
     <form data-form="event">
