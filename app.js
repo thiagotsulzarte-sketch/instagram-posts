@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 54;
+const APP_VERSION = 55;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -951,6 +951,26 @@ function presenceData() {
   const monthCame = new Set(S.checkins.filter(c => c.date.slice(0, 7) === mk && c.date <= t && ids.has(c.member_id)).map(c => c.member_id));
   return { st, came, last14, avg, best, base, monthCame };
 }
+const fTile = (k, v, label, color) => `<button class="stat stat-btn" data-act="fq-det" data-k="${k}"><div class="num"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="small">${label}</div><div class="small tap">ver quem ›</div></button>`;
+/** Hoje ainda tem aula pela frente? (aí "vieram" inclui quem só marcou check-in) */
+const futureToday = () => { const now = new Date(), hm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`; return S.class_slots.some(s => s.weekday === weekdayOf(todayStr()) && s.time > hm); };
+/** Detalhe dos quadrinhos da Frequência (dia escolhido nas setas). */
+function fqDetail(k) {
+  const P = presenceData(), off = Number(S.fqDay || 0), d = (() => { const x = new Date(); x.setDate(x.getDate() + off); return dstr(x); })();
+  const c = P.came(d), dayTxt = off === 0 ? 'hoje' : off === -1 ? 'ontem' : fmtShort(d).slice(0, 5);
+  const byName = xs => xs.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  const lastTxt = m => { const l = lastCheckin(m.id); return l ? `Último treino: ${l === todayStr() ? 'hoje' : fmtShort(l).slice(0, 5)}${l < todayStr() ? ` · há ${plural(dDiff(l, todayStr()), 'dia')}` : ''}` : 'Ainda não fez check-in no app'; };
+  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub(m)}</div></div>${right ? `<div class="card-v">${right(m)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
+  const S2 = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
+  const ciOf = m => S.checkins.filter(x => x.member_id === m.id && x.date === d).map(x => x.time).sort().join(', ');
+  const miss = m => `Oi, ${firstName(m.name)}! Sentimos sua falta no ${GYM} 💪 Bora treinar essa semana?`;
+  if (k === 'all') return S2('Alunos ativos', plural(P.st.length, 'pessoa'), list(byName(P.st), m => `${c.has(m.id) ? '✅ Veio ' + dayTxt : '— Não veio ' + dayTxt} · ${lastTxt(m)}`));
+  if (k === 'came') return S2(`Vieram ${dayTxt}`, plural(c.size, 'pessoa'), list(byName(P.st.filter(m => c.has(m.id))), m => `Aula das ${ciOf(m)}`));
+  if (k === 'not') return S2(`Não vieram ${dayTxt}`, plural(P.st.length - c.size, 'pessoa'), list(P.st.filter(m => !c.has(m.id)).sort((a, b) => (lastCheckin(b.id) || '').localeCompare(lastCheckin(a.id) || '') || a.name.localeCompare(b.name, 'pt-BR')), lastTxt));
+  if (k === 'month0') { const xs = byName(P.st.filter(m => !P.monthCame.has(m.id))); return S2('Não vieram nenhuma vez no mês', plural(xs.length, 'pessoa'), list(xs, lastTxt, m => waBtn(m, miss(m), 'Chamar'))); }
+  if (k === 'avg') { const rows = P.base.slice().reverse();
+    return S2('Alunos por dia no mês', `Média ${num1(P.avg)} por dia${P.base.length < 2 ? '' : ` em ${plural(P.base.length, 'dia')} com aula`}`, rows.length ? `<div class="ktable-wrap"><table class="ktable"><thead><tr><th>Dia</th><th>Alunos</th></tr></thead><tbody>${rows.map(x => `<tr><td>${fmtShort(x.d).slice(0, 5)} · ${WEEKDAYS[weekdayOf(x.d)]}</td><td>${x.n}</td></tr>`).join('')}</tbody></table></div><p class="small" style="margin-top:10px">O dia de hoje entra na média só depois que acabar.</p>` : '<div class="empty">Ainda sem dias com aula no mês.</div>'); }
+}
 function presenceBlock() {
   const P = presenceData(), off = Number(S.fqDay || 0), d = (() => { const x = new Date(); x.setDate(x.getDate() + off); return dstr(x); })();
   const c = P.came(d), total = P.st.length, nc = total - c.size, pctv = total ? Math.round(c.size / total * 100) : 0;
@@ -963,7 +983,7 @@ function presenceBlock() {
       ${P.last14.map((x, i) => { const bx = gw * i + (gw - bw) / 2, yy = y(x.n), r = Math.min(4, (H - bot - yy) / 2), sel = x.d === d, o = dDiff(todayStr(), x.d);
         return `<g data-act="set" data-k="fqDay" data-v="${o}" style="cursor:pointer"><title>${fmtShort(x.d)}: ${x.n} alunos</title><rect x="${gw * i}" y="0" width="${gw}" height="${H}" fill="transparent"/>
         ${x.n ? `<path d="M${bx},${H - bot}V${yy + r}Q${bx},${yy} ${bx + r},${yy}H${bx + bw - r}Q${bx + bw},${yy} ${bx + bw},${yy + r}V${H - bot}Z" fill="${sel ? '#7fd8a8' : C_IN}"/>` : ''}
-        ${sel || i === n - 1 ? `<text x="${bx + bw / 2}" y="${yy - 4}" text-anchor="middle" class="kv">${x.n}</text>` : ''}
+        ${x.n ? `<text x="${bx + bw / 2}" y="${yy - 4}" text-anchor="middle" class="kv">${x.n}</text>` : ''}
         <text x="${bx + bw / 2}" y="${H - 5}" text-anchor="middle" class="kl"${sel ? ' style="fill:#fff;font-weight:700"' : ''}>${x.d.slice(8)}</text></g>`; }).join('')}
       <line x1="0" x2="${W}" y1="${y(P.avg)}" y2="${y(P.avg)}" stroke="#a6a6a6" stroke-dasharray="4 4" stroke-width="1.5"/>
       <text x="${W - 2}" y="${y(P.avg) - 4}" text-anchor="end" class="kl">média ${num1(P.avg)}</text></svg>` : '';
@@ -971,10 +991,11 @@ function presenceBlock() {
       <div style="flex:1;text-align:center"><b>${label}</b><div class="small">${fmtDate(d)}</div></div>
       <button class="btn sm ghost" data-act="set" data-k="fqDay" data-v="${off + 1}" aria-label="Próximo dia"${off >= 1 ? ' disabled' : ''}>›</button></div>
     <div class="stats">
-      <div class="stat"><div class="num">${total}</div><div class="small">Alunos ativos</div></div>
-      <div class="stat"><div class="num" style="color:${C_IN}">${c.size}</div><div class="small">${off > 0 ? 'Já fizeram check-in' : 'Vieram'} · ${pctv}%</div></div>
-      <div class="stat"><div class="num">${nc}</div><div class="small">Não vieram</div></div>
-      <div class="stat"><div class="num">${num1(P.avg)}</div><div class="small">Média por dia no mês · ${avgPct}%</div></div></div>
+      ${fTile('all', total, 'Alunos ativos')}
+      ${fTile('came', c.size, `${off > 0 || (off === 0 && futureToday()) ? 'Fizeram check-in' : 'Vieram'} · ${pctv}%`, C_IN)}
+      ${fTile('not', nc, off > 0 ? 'Sem check-in' : 'Não vieram')}
+      ${fTile('avg', num1(P.avg), `Média por dia no mês · ${avgPct}%`)}</div>
+    ${P.monthCame.size < total ? `<button class="btn sm ghost" data-act="fq-det" data-k="month0" style="margin:-2px 0 10px">Ver quem não veio nenhuma vez no mês (${total - P.monthCame.size}) ›</button>` : ''}
     ${P.best ? `<p class="small" style="margin:-4px 0 10px">Melhor dia do mês: <b>${fmtShort(P.best.d).slice(0, 5)} (${WEEKDAYS[weekdayOf(P.best.d)]})</b> com ${plural(P.best.n, 'aluno')}. ${P.monthCame.size} de ${total} alunos vieram pelo menos 1 vez no mês e ${total - P.monthCame.size} ainda não vieram.</p>` : ''}
     ${chart ? `<div class="group">Alunos por dia · últimos dias com aula</div><div class="kcard">${chart}</div><p class="small">Toque numa barra para ver o dia. A linha tracejada é a média do mês.</p>` : ''}`;
 }
@@ -2087,6 +2108,7 @@ const ACT = {
   'open-mov': el => { S.view = { name: 'movement', member: el.dataset.member, mov: el.dataset.mov, key: el.dataset.key }; render(); scrollTo(0, 0); },
   'emp-det': el => empDetail(el.dataset.k),
   'pr-det': el => prDetail(el.dataset.k),
+  'fq-det': el => fqDetail(el.dataset.k),
   progress: () => { S.view = { name: 'progress' }; render(); scrollTo(0, 0); },
   'new-wod': () => sheetWod(null),
   'edit-wod': el => sheetWod(wodById(el.dataset.id)),
