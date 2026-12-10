@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 63;
+const APP_VERSION = 64;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2122,6 +2122,9 @@ function compNameUpdate() {
   if (ch) { const html = compNameChips(v); ch.innerHTML = html; ch.hidden = !html; }
   if (hi) hi.innerHTML = compHint(v);
 }
+const COMP_CATS = ['RX', 'Scaled', 'Intermediário', 'Iniciante', 'Master', 'Teen', 'Dupla', 'Dupla mista', 'Trio', 'Time'];
+const compCatSelect = cur => { const other = cur && !COMP_CATS.includes(cur);
+  return `<select name="category" data-change="compcat"><option value="">Escolha…</option>${COMP_CATS.map(k => `<option${k === cur ? ' selected' : ''}>${k}</option>`).join('')}<option value="__outra"${other ? ' selected' : ''}>✏️ Outra…</option></select>`; };
 function sheetComp(c) {
   const admin = coach(), mid = c?.member_id || (admin ? '' : S.me.id);
   openSheet(`${sheetHead(c ? 'Editar competição' : 'Nova competição', c && admin ? esc(memById(c.member_id)?.name || '') : '')}
@@ -2131,7 +2134,8 @@ function sheetComp(c) {
       ${compNameList().length ? `<div class="small comp-chips-t">Competições que o box já registrou · toque para usar:</div><div class="chips comp-chips" id="comp-chips">${compNameChips(c?.name || '')}</div>` : ''}
       <div id="comp-hint">${c ? '' : compHint(c?.name || '')}</div>
       <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(c?.date || todayStr())}" required></label>
-      <label class="f">Categoria (opcional)<input name="category" value="${esc(c?.category || '')}" placeholder="RX, Scaled, Dupla…"></label></div>
+      <label class="f">Categoria (opcional)${compCatSelect(c?.category || '')}</label></div>
+      <label class="f" id="comp-cat-other"${!c?.category || COMP_CATS.includes(c.category) ? ' hidden' : ''}>Escreva a categoria<input name="category_other" value="${esc(c?.category && !COMP_CATS.includes(c.category) ? c.category : '')}" placeholder="Ex.: Master 35+ Scaled"></label>
       <div class="two"><label class="f">Colocação<input name="place" inputmode="numeric" value="${esc(c?.place ?? '')}" placeholder="Ex.: 3"></label>
       <label class="f">De quantos? (opcional)<input name="total" inputmode="numeric" value="${esc(c?.total ?? '')}" placeholder="Ex.: 40"></label></div>
       <label class="f">O que você achou da competição?<textarea name="notes" placeholder="Como foi, o que aprendeu, o que quer melhorar…">${esc(c?.notes || '')}</textarea></label>
@@ -2362,6 +2366,7 @@ const ACT = {
 };
 
 const CHANGE = {
+  compcat: el => { const o = $('#comp-cat-other'); if (!o) return; o.hidden = el.value !== '__outra'; if (!o.hidden) o.querySelector('input').focus(); },
   rankMov: el => { S.rankMov = el.value; render(); },
   evoMember: el => { S.evoMember = el.value; render(); },
   photo: el => { const f = el.files?.[0]; $('#photoname').textContent = f ? '✓ ' + f.name : '📷 Tirar foto ou escolher da galeria'; },
@@ -2472,7 +2477,7 @@ const FORM = {
     else if (sim && confirm(`Já existe a competição “${sim.name}”.\n\nÉ a mesma? Toque em OK para usar “${sim.name}” (assim não conta duas vezes).\nToque em Cancelar se for outra competição.`)) name = sim.name;
     const date = fd.get('date'); if (!date) throw new Error('Escolha a data');
     const int = k => { const v = String(fd.get(k) || '').replace(/\D/g, ''); return v ? Number(v) : null; };
-    const row = { name, date, category: String(fd.get('category') || '').trim() || null, place: int('place'), total: int('total'), notes: String(fd.get('notes') || '').trim() || null };
+    const row = { name, date, category: String((fd.get('category') === '__outra' ? fd.get('category_other') : fd.get('category')) || '').trim() || null, place: int('place'), total: int('total'), notes: String(fd.get('notes') || '').trim() || null };
     if (row.place && row.total && row.place > row.total) throw new Error('A colocação não pode ser maior que o total de atletas');
     if (comp) await DB.update('competitions', comp.id, row); else await DB.insert('competitions', { member_id, ...row });
     closeSheet(); await refresh(); toast(comp ? 'Salvo' : row.place === 1 ? 'Campeão! 🥇 Parabéns!' : row.place && row.place <= 3 ? 'Pódio! 🏆 Parabéns!' : 'Competição registrada! 🏆');
