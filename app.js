@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 71;
+const APP_VERSION = 72;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -240,6 +240,7 @@ function buildDemo() {
   const md = n => addDays(n).slice(5);
   ['1994-' + md(0), '1990-03-12', '1997-' + md(3), '1988-07-21', '1995-' + md(12), '1992-01-30', '1999-09-02', null].forEach((b, i) => { members[i + 1].birth_date = b; });
   wod_results.filter(r => r.wod_id === 'w1').forEach(r => wod_results.push({ ...r, id: r.id + 'b', wod_id: 'w11', value: r.value - 1000 - 3, rx: false, rpe: 8, feel: 2 }));
+  wod_results.filter(r => r.member_id === 'm1').forEach((r, i) => { r.feel = r.feel || [4, 3, 4, 2, 3, 1][i % 6]; });
   const dAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
   const competitions = [
     { id: 'cp6', member_id: 'm1', name: 'Open Interbox', date: dAgo(330), place: 18, total: 30, category: 'Iniciante', format: 'Individual', rating: 3, hard_moves: ['Double under', 'Pull-up'], good_moves: ['Remo'], notes: null, created_at: dAgo(330) },
@@ -891,26 +892,48 @@ function freqStats(memberId) {
     month: days.filter(d => d.startsWith(monthKey(0))).length, prevMonth: days.filter(d => d.startsWith(monthKey(-1))).length, last };
 }
 function freqHTML(memberId, own) {
-  const f = freqStats(memberId), mk = monthKey(S.freqMonth || 0), [y, m] = mk.split('-').map(Number);
-  const set = new Set(f.days), first = new Date(y, m - 1, 1), lead = (first.getDay() + 6) % 7, nDays = new Date(y, m, 0).getDate(), t = todayStr();
+  const f = freqStats(memberId), mk = monthKey(S.freqMonth || 0), [y, m] = mk.split('-').map(Number), t = todayStr(), yr = t.slice(0, 4), cm = t.slice(0, 7);
+  const set = new Set(f.days), first = new Date(y, m - 1, 1), lead = (first.getDay() + 6) % 7, nDays = new Date(y, m, 0).getDate();
+  // treinos que o box lançou (dias com treino publicado) e como a pessoa se sentiu em cada dia
+  const boxDays = [...new Set(S.wods.filter(w => w.date <= t).map(w => w.date))];
+  const feel = {}; S.wod_results.filter(r => r.member_id === memberId && r.feel).forEach(r => { const w = wodById(r.wod_id); if (w) feel[w.date] = r.feel; });
   const cells = Array.from({ length: lead }, () => '<i></i>').concat(Array.from({ length: nDays }, (_, i) => {
-    const ds = `${mk}-${pad2(i + 1)}`; return `<i class="${set.has(ds) ? 'on' : ''}${ds === t ? ' today' : ''}">${i + 1}</i>`;
+    const ds = `${mk}-${pad2(i + 1)}`, fe = feel[ds] ? `<em>${FEEL[feel[ds]][0]}</em>` : '';
+    return `<i class="${set.has(ds) ? 'on' : ''}${ds === t ? ' today' : ''}${fe ? ' fe' : ''}"${fe ? ` title="${FEEL[feel[ds]][1]}"` : ''}>${i + 1}${fe}</i>`;
   })).join('');
   const inMonth = f.days.filter(d => d.startsWith(mk)).length;
-  const months = [-5, -4, -3, -2, -1, 0].map(o => { const k = monthKey(o); return { k, n: f.days.filter(d => d.startsWith(k)).length }; });
+  // dias de treino do box no ano = dias com treino publicado + dias em que a pessoa treinou (nunca passa de 100%)
+  const year = f.days.filter(d => d.startsWith(yr)).length, boxYear = new Set(boxDays.concat(f.days).filter(d => d.startsWith(yr))).size;
+  const missMonth = boxDays.filter(d => d.startsWith(cm) && d < t && !set.has(d)).length;
+  const since = f.last ? dDiff(f.last, t) : null;
+  const pct = boxYear ? Math.min(100, Math.round(year / boxYear * 100)) : 0;
+  const fromM = f.days[0] && f.days[0].startsWith(yr) ? +f.days[0].slice(5, 7) : f.days[0] ? 1 : +cm.slice(5);
+  const months = Array.from({ length: +cm.slice(5) - fromM + 1 }, (_, i) => { const k = `${yr}-${pad2(fromM + i)}`; return { k, n: f.days.filter(d => d.startsWith(k)).length }; });
   const max = Math.max(1, ...months.map(x => x.n));
-  return `<div class="stats">
-      <div class="stat"><div class="num">${f.week}</div><div class="small">Esta semana</div></div>
-      <div class="stat"><div class="num">${f.month}</div><div class="small">Este mês</div></div>
-      <div class="stat"><div class="num">${f.prevMonth}</div><div class="small">Mês passado</div></div>
+  const started = f.days[0] ? f.days[0].slice(0, 7) : cm, done = months.filter(x => x.k >= started && x.k < cm);
+  const best = months.filter(x => x.n).reduce((a, x) => !a || x.n > a.n ? x : a, null), worst = done.length >= 2 ? done.reduce((a, x) => !a || x.n < a.n ? x : a, null) : null;
+  const mName = k => MESES_LONGOS[+k.slice(5) - 1];
+  const feelsMonth = Object.entries(feel).filter(([d]) => d.startsWith(mk)).map(([, v]) => v);
+  return `${boxYear ? `<div class="year-card"><div class="small">🏋️ Treinos do ${esc(GYM)} em ${yr}</div>
+      <div class="year-num"><b>${year}</b><span>/${boxYear}</span><small>${pct}%</small></div>
+      <div class="year-bar"><i style="width:${pct}%"></i></div>
+      <div class="small">${own ? 'Você fez' : 'Fez'} ${plural(year, 'treino')} dos ${boxYear} que o box lançou neste ano.</div></div>` : ''}
+    <div class="stats stats3 mini">
+      <div class="stat"><div class="num">${f.week}</div><div class="small">Semana</div></div>
+      <div class="stat"><div class="num">${f.month}</div><div class="small">Mês</div></div>
+      <div class="stat"><div class="num">${year}</div><div class="small">Ano</div></div>
+      <div class="stat"><div class="num"${missMonth ? ' style="color:var(--down)"' : ''}>${missMonth}</div><div class="small">${missMonth === 1 ? 'Falta' : 'Faltas'} no mês</div></div>
+      <div class="stat"><div class="num">${since == null ? '—' : since === 0 ? '✅' : since}</div><div class="small">${since === 0 ? 'Treinou hoje' : since == null ? 'Sem treinos' : since === 1 ? 'Dia sem treinar' : 'Dias sem treinar'}</div></div>
       <div class="stat"><div class="num">${f.total}</div><div class="small">No total</div></div></div>
     <div class="cal-card"><div class="row"><button class="btn sm ghost" data-act="freq-month" data-d="-1" aria-label="Mês anterior">‹</button>
       <div class="spacer" style="text-align:center"><b>${MESES_LONGOS[m - 1]} ${y}</b><div class="small">${inMonth} treino${inMonth === 1 ? '' : 's'}</div></div>
       <button class="btn sm ghost" data-act="freq-month" data-d="1" aria-label="Próximo mês"${(S.freqMonth || 0) >= 0 ? ' disabled' : ''}>›</button></div>
-      <div class="cal"><b>S</b><b>T</b><b>Q</b><b>Q</b><b>S</b><b>S</b><b>D</b>${cells}</div></div>
-    <div class="group">Treinos por mês</div>
-    ${months.map(x => `<div class="mbar"><span>${MESES[+x.k.slice(5) - 1]}</span><div><i style="width:${x.n / max * 100}%"></i></div><b class="num">${x.n}</b></div>`).join('')}
-    ${f.last ? `<p class="small">Último treino: ${fmtDate(f.last)}${own ? '' : ''}</p>` : ''}`;
+      <div class="cal"><b>S</b><b>T</b><b>Q</b><b>Q</b><b>S</b><b>S</b><b>D</b>${cells}</div>
+      <div class="cal-leg small">${feelsMonth.length ? [4, 3, 2, 1].filter(k => feelsMonth.includes(k)).map(k => `${FEEL[k][0]} ${FEEL[k][1]}`).join(' · ') : `Marque como se sentiu ao lançar o score do treino e o ícone aparece aqui (🔥 ${FEEL[4][1]}).`}</div></div>
+    <div class="group">Treinos por mês em ${yr}</div>
+    ${months.map(x => `<div class="mbar${best && x.k === best.k ? ' best' : ''}"><span>${MESES[+x.k.slice(5) - 1]}</span><div><i style="width:${x.n / max * 100}%"></i></div><b class="num">${x.n}</b></div>`).join('')}
+    ${best ? `<div class="kcard month-cmp"><div>🔥 <b>Mês que ${own ? 'você' : ''} mais treinou:</b> ${mName(best.k)} (${plural(best.n, 'treino')})</div>${worst && worst.k !== best.k ? `<div>🧊 <b>Mês que menos treinou:</b> ${mName(worst.k)} (${plural(worst.n, 'treino')})</div>` : ''}</div>` : ''}
+    ${f.last ? `<p class="small">Último treino: ${fmtDate(f.last)}</p>` : ''}`;
 }
 
 function checkinView() {

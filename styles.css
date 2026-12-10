@@ -326,3 +326,20 @@ details.moves > input{margin-bottom:12px}
 .hero-row{font-size:14px;line-height:1.45;margin:6px 0}
 .hero-next .btn{margin-top:10px}
 .card.comp-pend{border-color:var(--gold)}
+.year-card{background:linear-gradient(160deg,color-mix(in srgb,var(--blue) 26%,var(--surface)) 0%,var(--surface) 75%);border:1px solid color-mix(in srgb,var(--blue) 50%,var(--line));border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.year-num{display:flex;align-items:baseline;gap:2px;margin:2px 0 8px;font-family:'Barlow Condensed',sans-serif}
+.year-num b{font-size:52px;line-height:1;color:var(--ink)}
+.year-num span{font-size:28px;color:var(--muted);font-weight:700}
+.year-num small{margin-left:auto;font-size:22px;color:var(--gold);font-weight:800}
+.year-bar{height:10px;background:var(--surface2);border-radius:6px;overflow:hidden;margin-bottom:8px}
+.year-bar i{display:block;height:100%;background:var(--gold);border-radius:6px}
+.stats.mini{gap:8px}
+.stats.mini .stat{padding:10px 12px}
+.stats.mini .stat .num{font-size:26px}
+.stats.mini .stat .small{font-size:12px;line-height:1.25}
+.cal i{position:relative}
+.cal i.fe{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1}
+.cal i em{font-style:normal;font-size:14px;line-height:1}
+.cal-leg{text-align:center;margin-top:10px}
+.mbar.best i{background:var(--gold)}
+.month-cmp{display:flex;flex-direction:column;gap:6px;font-size:14px;margin-top:8px}
