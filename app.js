@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 68;
+const APP_VERSION = 69;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2199,7 +2199,7 @@ function compAnalysis(cs, who) {
   if (!cs.length) return '';
   const asc = [...cs].sort((a, b) => a.date.localeCompare(b.date)), placed = asc.filter(c => c.place), pts = asc.filter(c => aheadPct(c) != null).map(c => ({ date: c.date, v: aheadPct(c), place: c.place }));
   const avgPlace = avg(placed.map(c => c.place)), avgAhead = avg(pts.map(p => p.v));
-  let h = `<div class="group">📊 ${who ? 'Análise de ' + esc(who) : 'Minha análise'} <span class="small" style="font-weight:400">· 🔒 só ${who ? 'o atleta' : 'você'} e os coaches veem</span></div><div class="ana">`;
+  let h = `<div class="group">📊 ${who ? 'Análise de ' + esc(who) : 'Minha análise'}</div><div class="ana">`;
   h += `<div class="stats stats3"><div class="stat"><div class="num">${avgPlace ? fmt1(avgPlace) + 'º' : '—'}</div><div class="small">Colocação média</div></div>
     <div class="stat"><div class="num">${avgAhead != null ? Math.round(avgAhead) + '%' : '—'}</div><div class="small">Média à frente dos atletas</div></div>
     <div class="stat"><div class="num">${cs.filter(c => c.place && c.place <= 10).length}</div><div class="small">Vezes no top 10</div></div></div>`;
