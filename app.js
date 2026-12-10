@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 48;
+const APP_VERSION = 49;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -764,7 +764,12 @@ function wodsView() {
   const next = wods.filter(w => w.date > t && !early.includes(w)).sort((a, b) => a.date.localeCompare(b.date));
   const past = wods.filter(w => w.date < t).sort((a, b) => b.date.localeCompare(a.date));
   if (next.length) h += `<div class="group">Próximos</div><div class="list">${next.map(card).join('')}</div>`;
-  if (past.length) h += `<div class="group">Treinos anteriores</div><div class="list">${past.map(card).join('')}</div>`;
+  if (past.length) {
+    const open = S.pastOpen === '1';
+    h += `<button class="past-toggle" data-act="set" data-k="pastOpen" data-v="${open ? '' : '1'}">
+      <span>📂 Treinos anteriores <small>(${past.length})</small></span><span class="chev">${open ? '▾' : '›'}</span></button>`;
+    if (open) h += `<div class="list">${past.map(card).join('')}</div>`;
+  }
   return h;
 }
 
