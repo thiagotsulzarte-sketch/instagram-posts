@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 69;
+const APP_VERSION = 70;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,14 +28,17 @@ const UNITS = {
   tempo: { label: 'Tempo', suf: '', lower: true },
   reps: { label: 'Repetições', suf: 'reps', lower: false },
   rounds: { label: 'Rounds + reps', suf: '', lower: false },
-  metros: { label: 'Distância (m)', suf: 'm', lower: false }
+  metros: { label: 'Distância (m)', suf: 'm', lower: false },
+  hold: { label: 'Tempo (quanto mais, melhor)', suf: '', lower: false }
 };
+/** Medidas em minutos:segundos ("tempo" = quanto menos melhor; "hold" = sustentar, quanto mais melhor, ex.: prancha). */
+const isTime = u => u === 'tempo' || u === 'hold';
 const CAT_ORDER = ['Levantamento', 'Halteres e Kettlebell', 'Ginástica', 'Cardio', 'Benchmark (Girls)', 'Hero WOD'];
 
 function fmtVal(unit, v) {
   if (v == null || isNaN(v)) return '–';
   v = Number(v);
-  if (unit === 'tempo') {
+  if (isTime(unit)) {
     v = Math.round(v);
     const h = Math.floor(v / 3600), m = Math.floor(v % 3600 / 60), s = v % 60;
     return h ? `${h}:${pad2(m)}:${pad2(s)}` : `${m}:${pad2(s)}`;
@@ -45,16 +48,16 @@ function fmtVal(unit, v) {
 }
 function unitSuf(unit, v) {
   if (unit === 'rounds') return 'rounds';
-  if (unit === 'tempo') return 'min';
+  if (isTime(unit)) return 'min';
   return UNITS[unit]?.suf || '';
 }
-const fmtFull = (unit, v) => { const s = unitSuf(unit, v); return unit === 'tempo' ? fmtVal(unit, v) : `${fmtVal(unit, v)} ${s}`; };
+const fmtFull = (unit, v) => { const s = unitSuf(unit, v); return isTime(unit) ? fmtVal(unit, v) : `${fmtVal(unit, v)} ${s}`; };
 const isBetter = (unit, a, b) => UNITS[unit]?.lower ? a < b : a > b;
 function deltaTxt(unit, a, b) {
   if (unit === 'rounds') return '';
   const up = isBetter(unit, a, b), d = Math.abs(a - b);
   const sign = unit === 'tempo' ? (up ? '−' : '+') : (up ? '+' : '−');
-  return sign + (unit === 'tempo' ? fmtVal('tempo', d) : `${fmtVal(unit, d)} ${UNITS[unit].suf}`);
+  return sign + (isTime(unit) ? fmtVal('tempo', d) : `${fmtVal(unit, d)} ${UNITS[unit].suf}`);
 }
 function trend(unit, cur, prev) {
   if (prev == null) return { k: 'eq', t: '1ª marca' };
@@ -65,9 +68,9 @@ function trend(unit, cur, prev) {
 const pill = (k, t) => `<span class="pill ${k}">${esc(t)}</span>`;
 
 function valueFields(unit, v) {
-  if (unit === 'tempo') {
+  if (isTime(unit)) {
     const m = v != null ? Math.floor(v / 60) : '', s = v != null ? Math.round(v % 60) : '';
-    return `<div class="two"><label class="f">Minutos<input name="vm" inputmode="numeric" value="${m}" required></label>
+    return `<div class="two"><label class="f">Minutos<input name="vm" inputmode="numeric" value="${m}"${unit === 'hold' ? ' placeholder="0"' : ' required'}></label>
       <label class="f">Segundos<input name="vs" inputmode="numeric" value="${s}" placeholder="0"></label></div>`;
   }
   if (unit === 'rounds') {
@@ -81,7 +84,7 @@ function valueFields(unit, v) {
 function readValue(unit, fd) {
   const n = k => { const s = String(fd.get(k) ?? '').trim().replace(',', '.'); return s === '' ? 0 : Number(s); };
   let v;
-  if (unit === 'tempo') {
+  if (isTime(unit)) {
     const raw = String(fd.get('vm') ?? '').trim(), mm = raw.match(/^(\d+)\s*[:'’]\s*(\d{1,2})$/);
     if (mm) v = Number(mm[1]) * 60 + Number(mm[2]);
     else { if (n('vs') >= 60) throw new Error('Segundos vão de 0 a 59'); v = n('vm') * 60 + n('vs'); }
@@ -156,7 +159,7 @@ function supaBackend() {
 }
 
 /* ================= banco: demonstração ================= */
-const MOVES = `Back Squat|Levantamento|kg;Front Squat|Levantamento|kg;Overhead Squat|Levantamento|kg;Deadlift|Levantamento|kg;Sumo Deadlift|Levantamento|kg;Clean|Levantamento|kg;Power Clean|Levantamento|kg;Squat Clean|Levantamento|kg;Hang Clean|Levantamento|kg;Hang Power Clean|Levantamento|kg;Clean and Jerk|Levantamento|kg;Snatch|Levantamento|kg;Power Snatch|Levantamento|kg;Squat Snatch|Levantamento|kg;Hang Snatch|Levantamento|kg;Hang Power Snatch|Levantamento|kg;Shoulder Press|Levantamento|kg;Push Press|Levantamento|kg;Push Jerk|Levantamento|kg;Split Jerk|Levantamento|kg;Bench Press|Levantamento|kg;Thruster|Levantamento|kg;Cluster|Levantamento|kg;Pull-up (máx. reps)|Ginástica|reps;Strict Pull-up (máx. reps)|Ginástica|reps;Chest to Bar (máx. reps)|Ginástica|reps;Bar Muscle-up (máx. reps)|Ginástica|reps;Ring Muscle-up (máx. reps)|Ginástica|reps;Toes to Bar (máx. reps)|Ginástica|reps;Handstand Push-up (máx. reps)|Ginástica|reps;Strict HSPU (máx. reps)|Ginástica|reps;Double Under (máx. reps)|Ginástica|reps;Handstand Walk|Ginástica|metros;Wall Ball (máx. reps)|Ginástica|reps;Burpee (máx. reps)|Ginástica|reps;Box Jump (máx. reps)|Ginástica|reps;Burpee Box Jump Over (máx. reps)|Ginástica|reps;Pistol (máx. reps)|Ginástica|reps;Wall Walk (máx. reps)|Ginástica|reps;Rope Climb (máx. subidas)|Ginástica|reps;Devil Press (máx. reps)|Halteres e Kettlebell|reps;Devil Press|Halteres e Kettlebell|kg;Dumbbell Snatch (máx. reps)|Halteres e Kettlebell|reps;Dumbbell Clean and Jerk|Halteres e Kettlebell|kg;Dumbbell Thruster (máx. reps)|Halteres e Kettlebell|reps;Kettlebell Swing (máx. reps)|Halteres e Kettlebell|reps;Turkish Get-up|Halteres e Kettlebell|kg;Remo 500 m|Cardio|tempo;Remo 1000 m|Cardio|tempo;Remo 2000 m|Cardio|tempo;Corrida 400 m|Cardio|tempo;Corrida 1 km|Cardio|tempo;Corrida 5 km|Cardio|tempo;Ski 1000 m|Cardio|tempo;Bike 50 cal|Cardio|tempo;Fran|Benchmark (Girls)|tempo;Grace|Benchmark (Girls)|tempo;Isabel|Benchmark (Girls)|tempo;Diane|Benchmark (Girls)|tempo;Elizabeth|Benchmark (Girls)|tempo;Helen|Benchmark (Girls)|tempo;Karen|Benchmark (Girls)|tempo;Annie|Benchmark (Girls)|tempo;Jackie|Benchmark (Girls)|tempo;Nancy|Benchmark (Girls)|tempo;Amanda|Benchmark (Girls)|tempo;Linda|Benchmark (Girls)|tempo;Eva|Benchmark (Girls)|tempo;Kelly|Benchmark (Girls)|tempo;Cindy|Benchmark (Girls)|rounds;Mary|Benchmark (Girls)|rounds;Chelsea|Benchmark (Girls)|rounds;Murph|Hero WOD|tempo;DT|Hero WOD|tempo;JT|Hero WOD|tempo;Michael|Hero WOD|tempo;Randy|Hero WOD|tempo;Kalsu|Hero WOD|tempo;Bull|Hero WOD|tempo;Loredo|Hero WOD|tempo;Nate|Hero WOD|rounds;Badger|Hero WOD|tempo`
+const MOVES = `Back Squat|Levantamento|kg;Front Squat|Levantamento|kg;Overhead Squat|Levantamento|kg;Deadlift|Levantamento|kg;Sumo Deadlift|Levantamento|kg;Clean|Levantamento|kg;Power Clean|Levantamento|kg;Squat Clean|Levantamento|kg;Hang Clean|Levantamento|kg;Hang Power Clean|Levantamento|kg;Clean and Jerk|Levantamento|kg;Snatch|Levantamento|kg;Power Snatch|Levantamento|kg;Squat Snatch|Levantamento|kg;Hang Snatch|Levantamento|kg;Hang Power Snatch|Levantamento|kg;Shoulder Press|Levantamento|kg;Push Press|Levantamento|kg;Push Jerk|Levantamento|kg;Split Jerk|Levantamento|kg;Bench Press|Levantamento|kg;Thruster|Levantamento|kg;Cluster|Levantamento|kg;Sumo Deadlift High Pull (SDHP)|Levantamento|kg;Pull-up (máx. reps)|Ginástica|reps;Strict Pull-up (máx. reps)|Ginástica|reps;Chest to Bar (máx. reps)|Ginástica|reps;Bar Muscle-up (máx. reps)|Ginástica|reps;Ring Muscle-up (máx. reps)|Ginástica|reps;Toes to Bar (máx. reps)|Ginástica|reps;Handstand Push-up (máx. reps)|Ginástica|reps;Strict HSPU (máx. reps)|Ginástica|reps;Double Under (máx. reps)|Ginástica|reps;Handstand Walk|Ginástica|metros;Wall Ball (máx. reps)|Ginástica|reps;Burpee (máx. reps)|Ginástica|reps;Box Jump (máx. reps)|Ginástica|reps;Burpee Box Jump Over (máx. reps)|Ginástica|reps;Pistol (máx. reps)|Ginástica|reps;Prancha|Ginástica|hold;Flexão (máx. reps)|Ginástica|reps;Wall Walk (máx. reps)|Ginástica|reps;Rope Climb (máx. subidas)|Ginástica|reps;Devil Press (máx. reps)|Halteres e Kettlebell|reps;Devil Press|Halteres e Kettlebell|kg;Dumbbell Snatch (máx. reps)|Halteres e Kettlebell|reps;Dumbbell Clean and Jerk|Halteres e Kettlebell|kg;Dumbbell Thruster (máx. reps)|Halteres e Kettlebell|reps;Kettlebell Swing (máx. reps)|Halteres e Kettlebell|reps;Turkish Get-up|Halteres e Kettlebell|kg;Remo 500 m|Cardio|tempo;Remo 1000 m|Cardio|tempo;Remo 2000 m|Cardio|tempo;Corrida 400 m|Cardio|tempo;Corrida 1 km|Cardio|tempo;Corrida 5 km|Cardio|tempo;Ski 1000 m|Cardio|tempo;Bike 50 cal|Cardio|tempo;Fran|Benchmark (Girls)|tempo;Grace|Benchmark (Girls)|tempo;Isabel|Benchmark (Girls)|tempo;Diane|Benchmark (Girls)|tempo;Elizabeth|Benchmark (Girls)|tempo;Helen|Benchmark (Girls)|tempo;Karen|Benchmark (Girls)|tempo;Annie|Benchmark (Girls)|tempo;Jackie|Benchmark (Girls)|tempo;Nancy|Benchmark (Girls)|tempo;Amanda|Benchmark (Girls)|tempo;Linda|Benchmark (Girls)|tempo;Eva|Benchmark (Girls)|tempo;Kelly|Benchmark (Girls)|tempo;Cindy|Benchmark (Girls)|rounds;Mary|Benchmark (Girls)|rounds;Chelsea|Benchmark (Girls)|rounds;Murph|Hero WOD|tempo;DT|Hero WOD|tempo;JT|Hero WOD|tempo;Michael|Hero WOD|tempo;Randy|Hero WOD|tempo;Kalsu|Hero WOD|tempo;Bull|Hero WOD|tempo;Loredo|Hero WOD|tempo;Nate|Hero WOD|rounds;Badger|Hero WOD|tempo`
   .split(';').map(s => s.split('|'));
 
 const newCode = () => Math.random().toString(16).slice(2, 8).toUpperCase();
@@ -389,7 +392,7 @@ const rm1Of = (memberId, movId) => memberId && movId ? (bestOf('kg', history(mem
 /** Número grande + legenda pequena de um resultado. */
 function scoreHTML(mv, r) {
   if (isLoad(mv) && r.kind === 'reps') return `<div class="num">${fmtVal('reps', r.value)}</div><div class="small">reps · ${fmtVal('kg', r.load)} kg</div>`;
-  return `<div class="num">${fmtVal(mv.unit, r.value)}</div><div class="small">${esc(mv.unit === 'tempo' ? 'min' : unitSuf(mv.unit))}</div>`;
+  return `<div class="num">${fmtVal(mv.unit, r.value)}</div><div class="small">${esc(isTime(mv.unit) ? 'min' : unitSuf(mv.unit))}</div>`;
 }
 
 /* ================= ícones ================= */
@@ -575,7 +578,7 @@ function gapTxt(rows, mine, unit) {
   const above = rows.filter(r => r.pos < mine.pos).pop();
   if (unit === 'rounds') return `Para subir, passe ${firstName(above.name)} (${fmtFull(unit, above.value)}).`;
   const d = Math.abs(above.value - mine.value);
-  return `${unit !== 'tempo' && roundLoad(d) === 1 ? 'Falta' : 'Faltam'} ${unit === 'tempo' ? fmtVal('tempo', d) + ' (min:seg)' : fmtFull(unit, roundLoad(d))} para alcançar ${firstName(above.name)}.`;
+  return `${!isTime(unit) && roundLoad(d) === 1 ? 'Falta' : 'Faltam'} ${isTime(unit) ? fmtVal('tempo', d) + ' (min:seg)' : fmtFull(unit, roundLoad(d))} para alcançar ${firstName(above.name)}.`;
 }
 function rankingView() {
   const src = rankSource();
@@ -703,7 +706,7 @@ function movementView(mid, movId, key) {
   return `${back()}<h1 class="h1">${esc(mv.name)}</h1><p class="sub">${coach() ? esc(m.name) + ' · ' : ''}${esc(mv.category)}</p>
     ${keyChips(keys, key, 'series')}
     <div class="hero"><div class="small">${esc(heroLabel)}</div>
-      <div class="big num">${fmtVal(unit, best.value)}<small>${esc(unit === 'tempo' ? 'min' : unitSuf(unit))}</small></div>
+      <div class="big num">${fmtVal(unit, best.value)}<small>${esc(isTime(unit) ? 'min' : unitSuf(unit))}</small></div>
       <div class="small">${repsMode ? `com ${fmtVal('kg', best.load)} kg · ` : ''}em ${fmtDate(best.date)}</div></div>
     <div class="stats">
       <div class="stat"><div class="small">${lower ? 'Melhor tempo' : 'Maior'}</div><div class="num">${esc(fmtFull(unit, best.value))}</div></div>
