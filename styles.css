@@ -253,3 +253,4 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .chips.rpe .chip{min-width:34px;justify-content:center;padding-left:0;padding-right:0}
 .feel-row{display:flex;flex-wrap:wrap;gap:8px;font-size:26px;padding:12px 14px}
 .alert.prog{border-color:var(--line);background:var(--surface)}
+.stat .tap{color:var(--muted);font-size:11px;margin-top:6px;opacity:.8}

@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 44;
+const APP_VERSION = 45;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1431,7 +1431,7 @@ function empData() {
   const noValue = S.member_payments.length - pays.length;
   // entradas e saídas do mês em receita
   const k = t.slice(0, 7), innM = st.filter(m => joinedOf(m).slice(0, 7) === k), outM = st.filter(m => (m.left_at || '').slice(0, 7) === k);
-  const flow = { newN: innM.length, newRev: innM.reduce((a, m) => a + valOf(m), 0), lostN: outM.length, lostRev: outM.reduce((a, m) => a + valOf(m), 0) };
+  const flow = { innM, outM, newN: innM.length, newRev: innM.reduce((a, m) => a + valOf(m), 0), lostN: outM.length, lostRev: outM.reduce((a, m) => a + valOf(m), 0) };
   // tempo médio de casa (meses) e quanto cada aluno rende nesse tempo
   const stays = st.filter(m => joinedOf(m)).map(m => (new Date(m.left_at || t) - new Date(joinedOf(m))) / (30.44 * 864e5)).filter(x => x >= 0);
   const stay = stays.length ? stays.reduce((a, b) => a + b, 0) / stays.length : 0;
@@ -1455,11 +1455,13 @@ function empChart(months) {
 
 /** Média de check-ins por aula em cada horário (últimos 30 dias, desde que o app começou). */
 function classStats() {
-  const t = todayStr(), ci = S.checkins.filter(c => c.date < t || c.date === t);
-  const first = ci.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '');
+  const t = todayStr(), ci0 = S.checkins.filter(c => c.date <= t);
+  const first = ci0.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '');
   if (!first) return { slots: [], days: [], range: 0 };
+  const end = first < t ? dstr(new Date(Date.now() - 864e5)) : t; // hoje ainda está acontecendo: fica de fora
+  const ci = ci0.filter(c => c.date <= end);
   const from = [first, dstr(new Date(Date.now() - 29 * 864e5))].sort().pop();
-  const dates = []; for (let d = new Date(from + 'T12:00'); dstr(d) <= t; d.setDate(d.getDate() + 1)) dates.push(dstr(d));
+  const dates = []; for (let d = new Date(from + 'T12:00'); dstr(d) <= end; d.setDate(d.getDate() + 1)) dates.push(dstr(d));
   const slots = S.class_slots.map(s => {
     const occ = dates.filter(d => weekdayOf(d) === s.weekday).length;
     const n = ci.filter(c => c.date >= from && c.time === s.time && weekdayOf(c.date) === s.weekday).length;
@@ -1477,12 +1479,12 @@ function classView() {
   if (!c.times.length) return `<div class="empty">Ainda não tem check-ins suficientes. Volte daqui a alguns dias.</div>`;
   const maxT = Math.max(...c.times.map(x => x.avg)), maxD = Math.max(...c.days.map(x => x.avg));
   const best = c.times.reduce((a, b) => b.avg > a.avg ? b : a), worst = c.times.reduce((a, b) => b.avg < a.avg ? b : a);
-  return `<p class="sub">Média de pessoas por aula nos últimos ${plural(c.range, 'dia')}${c.range < 30 ? ' (desde que o check-in começou a ser usado)' : ''}.</p>
+  return `<p class="sub">Média de pessoas por aula nos últimos ${plural(c.range, 'dia')}${c.range < 30 ? ' (desde que o check-in começou a ser usado)' : ''}. O dia de hoje entra amanhã, quando terminar.</p>
     <div class="stats"><div class="stat"><div class="num">${best.time}</div><div class="small">Horário mais cheio · média ${num1(best.avg)}</div></div>
       <div class="stat"><div class="num">${worst.time}</div><div class="small">Horário mais vazio · média ${num1(worst.avg)}</div></div></div>
     <div class="group">Por horário</div>
     <div class="kcard klist">${c.times.map(x => `<div class="krow"><span class="kt">${x.time}</span>${meter(x.avg, maxT, C_IN)}<span class="kn">${num1(x.avg)}${x.cap ? `<small> / ${x.cap}</small>` : ''}</span></div>`).join('')}</div>
-    <div class="group">Por dia da semana</div>
+    <div class="group">Por dia da semana (média de pessoas no dia)</div>
     <div class="kcard klist">${c.days.map(x => `<div class="krow"><span class="kt">${WEEKDAYS[x.wd].slice(0, 3)}</span>${meter(x.avg, maxD, C_IN)}<span class="kn">${num1(x.avg)}</span></div>`).join('')}</div>
     <p class="small">Número = média de pessoas por aula. Use para decidir abrir turma nova nos horários cheios ou fazer promoção/mudar os vazios.</p>`;
 }
@@ -1540,25 +1542,74 @@ function empView() {
   if (mode === 'aulas') return head + classView();
   return head + finView();
 }
+
+const eTile = (k, v, label, color, extra) => `<button class="stat stat-btn" data-act="emp-det" data-k="${k}"><div class="num money"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="small">${label}</div>${extra || ''}<div class="small tap">ver detalhes ›</div></button>`;
+/** Detalhe de cada número da aba Empresa (abre numa folha). */
+function empDetail(k) {
+  const d = empData(), t = todayStr(), mk = t.slice(0, 7);
+  const est = m => d.monthly(m) == null;
+  const val = (m, full) => { const v = full ? (d.last[m.id] ? Number(d.last[m.id].amount) : d.ticket) : d.valOf(m); return `${brl(v)}${est(m) ? '<span class="small"> (estimado)</span>' : ''}`; };
+  const plan = m => d.last[m.id] ? (PLAN_NAMES[d.last[m.id].months] || `${d.last[m.id].months} meses`) : 'sem valor registrado';
+  const row = (m, sub, right, btn) => `<div class="card"><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub}</div></div><div class="card-v" style="text-align:right">${right}${btn ? `<div style="margin-top:6px">${btn}</div>` : ''}</div></div>`;
+  const payRows = ps => ps.length ? `<div class="list">${ps.slice().sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))).map(p => { const m = memById(p.member_id) || { id: '', name: '—' };
+    return row(m, `Pagou ${fmtShort(p.paid_at)} · ${PLAN_NAMES[p.months] || plural(p.months, 'mês', 'meses')}`, `<b>${p.amount ? brl(p.amount) : 'sem valor'}</b>`); }).join('')}</div>` : '<div class="empty">Nenhum pagamento registrado.</div>';
+  const note = txt => `<p class="small" style="margin-top:12px">${txt}</p>`;
+  const S2 = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
+  const act = S.members.filter(m => !m.is_admin && m.active);
+  if (k === 'month') { const ps = S.member_payments.filter(p => String(p.paid_at).slice(0, 7) === mk); const tot = ps.reduce((a, p) => a + Number(p.amount || 0), 0);
+    return S2(`Recebido em ${monthName(mk)}`, `${brl(tot)} em ${plural(ps.length, 'pagamento')}`, payRows(ps)); }
+  if (k === 'year') { const y = t.slice(0, 4), ps = S.member_payments.filter(p => String(p.paid_at).startsWith(y));
+    const by = {}; ps.forEach(p => { const m = String(p.paid_at).slice(0, 7); by[m] = (by[m] || 0) + Number(p.amount || 0); });
+    return S2(`Recebido em ${y}`, brl(ps.reduce((a, p) => a + Number(p.amount || 0), 0)), `<div class="ktable-wrap"><table class="ktable"><thead><tr><th>Mês</th><th>Recebido</th></tr></thead><tbody>${Object.keys(by).sort().reverse().map(m => `<tr><td>${monthName(m)}</td><td>${brl(by[m])}</td></tr>`).join('')}</tbody></table></div><div class="group">Pagamentos</div>${payRows(ps)}`); }
+  if (k === 'mrr') { const list = act.slice().sort((a, b) => (d.monthly(b) ?? -1) - (d.monthly(a) ?? -1) || a.name.localeCompare(b.name, 'pt-BR'));
+    const priced = list.filter(m => !est(m)), rest = list.filter(est);
+    const plans = {}; priced.forEach(m => { const p = plan(m); plans[p] = plans[p] || { n: 0, v: 0 }; plans[p].n++; plans[p].v += d.monthly(m); });
+    return S2('Receita mensal', `${brl(d.mrr)}/mês · ticket médio ${brl(d.ticket)}`, `
+      ${Object.keys(plans).length ? `<div class="ktable-wrap"><table class="ktable"><thead><tr><th>Plano</th><th>Alunos</th><th>Por mês</th></tr></thead><tbody>${Object.entries(plans).map(([p, x]) => `<tr><td>${esc(p)}</td><td>${x.n}</td><td>${brl(x.v)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <div class="group">Com valor registrado (${priced.length})</div>${priced.length ? `<div class="list">${priced.map(m => row(m, plan(m), `<b>${brl(d.monthly(m))}</b><div class="small">/mês</div>`)).join('')}</div>` : '<div class="empty">Nenhum ainda.</div>'}
+      ${rest.length ? `<div class="group">Sem valor registrado (${rest.length})</div><div class="list">${rest.map(m => row(m, m.paid_until ? `Vence ${fmtShort(m.paid_until)}` : 'Sem vencimento', '<span class="small">—</span>')).join('')}</div>` : ''}
+      ${note('Plano trimestral, semestral ou anual é dividido pelos meses (R$ 450 no trimestral = R$ 150/mês). Para completar, preencha o "Valor" ao registrar o próximo pagamento de cada aluno.')}`); }
+  if (k === 'late') return S2('Mensalidades em atraso', `${brl(d.lateVal)} · ${plural(d.late.length, 'aluno')}`, d.late.length
+    ? `<div class="list">${d.late.slice().sort((a, b) => a.paid_until.localeCompare(b.paid_until)).map(m => row(m, `Venceu ${fmtShort(m.paid_until)} · há ${plural(dDiff(m.paid_until, t), 'dia')} · ${plan(m)}`, `<b>${val(m)}</b>`, waBtn(m, chargeMsg(m), 'Cobrar'))).join('')}</div>${note('Valor por mês de atraso. "Estimado" = aluno sem valor registrado, usamos o ticket médio.')}`
+    : '<div class="empty">Ninguém em atraso. 👏</div>');
+  if (k === 'due') { const list = d.due.slice().sort((a, b) => a.paid_until.localeCompare(b.paid_until));
+    const weeks = [[0, 7, 'Próximos 7 dias'], [8, 15, 'De 8 a 15 dias'], [16, 30, 'De 16 a 30 dias']];
+    return S2('A receber em 30 dias', `${brl(d.dueVal)} · ${plural(list.length, 'aluno')}`, weeks.map(([a, b, lab]) => { const xs = list.filter(m => { const n = dDiff(t, m.paid_until); return n >= a && n <= b; }); if (!xs.length) return '';
+      const sum = xs.reduce((s2, m) => s2 + (d.last[m.id] ? Number(d.last[m.id].amount) : d.ticket), 0);
+      return `<div class="group">${lab} · ${brl(sum)}</div><div class="list">${xs.map(m => { const n = dDiff(t, m.paid_until); return row(m, `Vence ${fmtShort(m.paid_until).slice(0, 5)} (${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`}) · ${plan(m)}`, `<b>${val(m, true)}</b>`, waBtn(m, remindMsg(m), 'Lembrar')); }).join('')}</div>`; }).join('')
+      + note('Valor do último pagamento de cada aluno. "Estimado" = aluno sem valor registrado, usamos o ticket médio.')); }
+  if (k === 'new' || k === 'lost') { const xs = k === 'new' ? d.flow.innM : d.flow.outM;
+    return S2(k === 'new' ? `Entraram em ${monthName(mk)}` : `Saíram em ${monthName(mk)}`, `${plural(xs.length, 'aluno')} · ${brl(xs.reduce((a, m) => a + d.valOf(m), 0))}/mês`, xs.length
+      ? `<div class="list">${xs.map(m => row(m, k === 'new' ? `Entrou ${fmtShort(joinedOf(m))} · ${plan(m)}` : `Saiu ${fmtShort(m.left_at)} · ${plan(m)}`, `<b>${val(m)}</b><div class="small">/mês</div>`)).join('')}</div>`
+      : `<div class="empty">${k === 'new' ? 'Ninguém entrou' : 'Ninguém saiu'} este mês.</div>`); }
+  if (k === 'ltv') { const top = S.members.filter(m => !m.is_admin && m.active && joinedOf(m)).sort((a, b) => joinedOf(a).localeCompare(joinedOf(b))).slice(0, 10);
+    return S2('Quanto cada aluno rende', brl(d.ltv), `<div class="invite">Em média, cada aluno fica <b>${d.stayTxt.replace(' de casa', '')}</b> (cerca de ${Math.round(d.stay)} meses) no box e paga <b>${brl(d.ticket)}</b> por mês.<br>${Math.round(d.stay)} meses × ${brl(d.ticket)} ≈ <b>${brl(d.ltv)}</b> por aluno.<br><br>Ou seja: cada aluno novo vale isso para o box ao longo do tempo. Manter o aluno por mais tempo aumenta esse número.</div>
+      <div class="group">Alunos com mais tempo de casa</div><div class="list">${top.map(m => row(m, `Desde ${fmtShort(joinedOf(m))}`, `<b>${esc(tenureTxt(joinedOf(m)))}</b>`)).join('')}</div>`); }
+  if (k === 'ontime') { const since = dstr(new Date(Date.now() - 90 * 864e5)), ps = S.member_payments.filter(p => p.prev_until && p.paid_at >= since);
+    return S2('Pagamentos em dia', d.onTime == null ? 'Sem dados ainda' : `${d.onTime}% em dia (últimos 90 dias)`, ps.length ? `<div class="list">${ps.slice().sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))).map(p => { const m = memById(p.member_id) || { id: '', name: '—' }, late = p.paid_at > p.prev_until;
+      return row(m, `Venceu ${fmtShort(p.prev_until)} · pagou ${fmtShort(p.paid_at)}`, late ? pill('down', `${plural(dDiff(p.prev_until, p.paid_at), 'dia')} atrasado`) : pill('up', 'Em dia')); }).join('')}</div>` : '<div class="empty">Ainda não tem pagamentos registrados com vencimento anterior.</div>'); }
+}
+
 function finView() {
   const d = empData(), cur = d.months[d.months.length - 1], prev = d.months[d.months.length - 2], ch = pct(cur.sum, prev.sum);
   const delta = ch == null ? `<div class="small">${prev.sum ? '' : `sem registro em ${monthName(prev.k)}`}</div>`
     : `<div class="small" style="color:${ch >= 0 ? C_IN : C_OUT}">${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch)}% vs ${monthName(prev.k)}</div>`;
   const flow = d.flow;
   return `<p class="sub">🔒 Só você vê esta aba. Os valores vêm do campo "Valor" ao registrar cada pagamento.</p>
+    <p class="small" style="margin:-6px 0 10px">👆 Toque em qualquer número para ver o detalhe.</p>
     <div class="stats">
-      <div class="stat"><div class="num money">${brl(cur.sum)}</div><div class="small">Recebido em ${monthName(cur.k)}</div>${delta}</div>
-      <div class="stat"><div class="num money">${brl(d.mrr)}</div><div class="small">Receita mensal (média dos planos)</div></div>
-      <div class="stat"><div class="num money">${brl(d.ticket)}</div><div class="small">Ticket médio por aluno/mês</div></div>
-      <div class="stat"><div class="num money">${brl(d.yearSum)}</div><div class="small">Recebido em ${d.year}</div></div>
-      <div class="stat"><div class="num money" style="color:${C_OUT}">${brl(d.lateVal)}</div><div class="small">Em atraso · ${plural(d.late.length, 'aluno')}</div></div>
-      <div class="stat"><div class="num money">${brl(d.dueVal)}</div><div class="small">A receber em 30 dias · ${plural(d.due.length, 'aluno')}</div></div></div>
+      ${eTile('month', brl(cur.sum), `Recebido em ${monthName(cur.k)}`, '', delta)}
+      ${eTile('mrr', brl(d.mrr), 'Receita mensal (média dos planos)')}
+      ${eTile('mrr', brl(d.ticket), 'Ticket médio por aluno/mês')}
+      ${eTile('year', brl(d.yearSum), `Recebido em ${d.year}`)}
+      ${eTile('late', brl(d.lateVal), `Em atraso · ${plural(d.late.length, 'aluno')}`, C_OUT)}
+      ${eTile('due', brl(d.dueVal), `A receber em 30 dias · ${plural(d.due.length, 'aluno')}`)}</div>
     <div class="group">Movimento de ${monthName(cur.k)} (receita por mês)</div>
     <div class="stats">
-      <div class="stat"><div class="num money" style="color:${C_IN}">+ ${brl(flow.newRev)}</div><div class="small">Receita nova · ${plural(flow.newN, 'aluno')} que entrou</div></div>
-      <div class="stat"><div class="num money" style="color:${C_OUT}">− ${brl(flow.lostRev)}</div><div class="small">Receita perdida · ${plural(flow.lostN, 'aluno')} que saiu</div></div>
-      <div class="stat"><div class="num money">${brl(d.ltv)}</div><div class="small">Quanto cada aluno rende em média enquanto fica (${d.stayTxt})</div></div>
-      <div class="stat"><div class="num money">${d.onTime == null ? '–' : d.onTime + '%'}</div><div class="small">Pagamentos feitos em dia (últimos 90 dias)</div></div></div>
+      ${eTile('new', '+ ' + brl(flow.newRev), `Receita nova · ${plural(flow.newN, 'aluno')} que ${flow.newN === 1 ? 'entrou' : 'entraram'}`, C_IN)}
+      ${eTile('lost', '− ' + brl(flow.lostRev), `Receita perdida · ${plural(flow.lostN, 'aluno')} que ${flow.lostN === 1 ? 'saiu' : 'saíram'}`, C_OUT)}
+      ${eTile('ltv', brl(d.ltv), `Quanto cada aluno rende em média enquanto fica (${d.stayTxt})`)}
+      ${eTile('ontime', d.onTime == null ? '–' : d.onTime + '%', 'Pagamentos feitos em dia (últimos 90 dias)')}</div>
     <div class="group">Faturamento · últimos ${KPI_MONTHS} meses</div>
     <div class="kcard">${empChart(d.months)}</div>
     <div class="ktable-wrap"><table class="ktable"><thead><tr><th>Mês</th><th>Recebido</th><th>Pagamentos</th><th>Média</th></tr></thead>
@@ -1927,6 +1978,7 @@ const ACT = {
   'edit-result': el => { const r = S.pr_results.find(x => x.id === el.dataset.id); sheetResult(evById(r.event_id), r.member_id, r); },
   'rank-evo': el => { if (!coach() && el.dataset.member !== S.me.id) return; S.view = { name: 'movement', member: el.dataset.member, mov: S.rankMov, key: S.rankKey }; render(); scrollTo(0, 0); },
   'open-mov': el => { S.view = { name: 'movement', member: el.dataset.member, mov: el.dataset.mov, key: el.dataset.key }; render(); scrollTo(0, 0); },
+  'emp-det': el => empDetail(el.dataset.k),
   progress: () => { S.view = { name: 'progress' }; render(); scrollTo(0, 0); },
   'new-wod': () => sheetWod(null),
   'edit-wod': el => sheetWod(wodById(el.dataset.id)),
