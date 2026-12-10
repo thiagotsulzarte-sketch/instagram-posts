@@ -369,3 +369,16 @@ update public.competitions set format = case
     when category ~* '\m(time|equipe|team)\M' then 'Time'
     when category ~* 'individual' then 'Individual' end
   where format is null and category is not null;
+
+-- Próximo campeonato: competição com data no futuro. Não entra no resumo do box até acontecer.
+create or replace function public.box_comp_stats() returns json
+language sql stable security definer set search_path = public as $$
+  with cs as (select c.* from competitions c join members m on m.id = c.member_id where c.date <= current_date)
+  select case when not exists (select 1 from members me where me.id = my_member_id() and me.active) then null else
+  json_build_object(
+    'competitions', (select count(distinct (comp_key(name), date)) from cs),
+    'athletes', (select count(distinct member_id) from cs),
+    'podiums', (select count(*) from cs where place between 1 and 3),
+    'places', (select coalesce(json_object_agg(place, n), '{}'::json) from (select place, count(*) n from cs where place between 1 and 10 group by place) x)
+  ) end
+$$;

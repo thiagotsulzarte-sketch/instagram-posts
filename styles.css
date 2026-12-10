@@ -317,3 +317,12 @@ details.moves > input{margin-bottom:12px}
 .comp-chart{width:100%;height:auto;display:block;margin:4px 0 6px}
 .tips{list-style:none;margin:8px 0 6px;padding:0;display:flex;flex-direction:column;gap:8px}
 .tips li{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}
+.hero-next{background:linear-gradient(160deg,color-mix(in srgb,var(--blue) 28%,var(--surface)) 0%,var(--surface) 70%);border:1px solid color-mix(in srgb,var(--blue) 55%,var(--line));border-radius:16px;padding:16px;margin:4px 0 14px}
+.hero-k{font-size:13px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.04em}
+.hero-t{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:800;line-height:1.1;margin:4px 0 8px}
+.hero-count{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.hero-count b{font-family:'Barlow Condensed',sans-serif;font-size:54px;line-height:1;color:var(--gold)}
+.hero-count span{font-size:14px;color:var(--muted);line-height:1.4}
+.hero-row{font-size:14px;line-height:1.45;margin:6px 0}
+.hero-next .btn{margin-top:10px}
+.card.comp-pend{border-color:var(--gold)}

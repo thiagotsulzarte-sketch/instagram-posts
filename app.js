@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 67;
+const APP_VERSION = 68;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -245,7 +245,8 @@ function buildDemo() {
     { id: 'cp2', member_id: 'm1', name: 'Desafio de Verão', date: dAgo(200), place: 7, total: 35, category: 'Iniciante', format: 'Individual', rating: 3, hard_moves: ['Pull-up', 'Thruster'], notes: 'Aprendi muito, quero voltar mais forte.', created_at: dAgo(200) },
     { id: 'cp3', member_id: 'm0', name: 'Kvra Games', date: dAgo(40), place: 1, total: 20, category: 'RX', notes: 'Campeão! Treino pago.', created_at: dAgo(40) },
     { id: 'cp4', member_id: 'm2', name: 'Kvra Games', date: dAgo(40), place: 5, total: 20, category: 'RX', notes: null, created_at: dAgo(40) },
-    { id: 'cp5', member_id: 'm2', name: 'Odd Nation Sprint', date: dAgo(25), place: 9, total: 30, category: 'Scaled', notes: null, created_at: dAgo(25) }];
+    { id: 'cp5', member_id: 'm2', name: 'Odd Nation Sprint', date: dAgo(25), place: 9, total: 30, category: 'Scaled', notes: null, created_at: dAgo(25) },
+    { id: 'cp8', member_id: 'm2', name: 'Brasil Games', date: dAgo(-30), place: null, total: null, category: 'RX', format: 'Individual', notes: null, created_at: dAgo(2) }];
   return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions };
 }
 
@@ -307,7 +308,7 @@ function demoBackend() {
       }
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
-      if (fn === 'box_comp_stats') { const cs = D.competitions, pl = {}; cs.filter(c => c.place >= 1 && c.place <= 10).forEach(c => { pl[c.place] = (pl[c.place] || 0) + 1; });
+      if (fn === 'box_comp_stats') { const cs = D.competitions.filter(c => c.date <= todayStr()), pl = {}; cs.filter(c => c.place >= 1 && c.place <= 10).forEach(c => { pl[c.place] = (pl[c.place] || 0) + 1; });
         return { competitions: new Set(cs.map(c => compKey(c.name) + '|' + c.date)).size, athletes: new Set(cs.map(c => c.member_id)).size, podiums: cs.filter(c => c.place >= 1 && c.place <= 3).length, places: pl }; }
       if (fn === 'comp_names') { const g = {}; D.competitions.forEach(c => { const k = compKey(c.name); (g[k] ||= { name: c.name, uses: 0, d: '' }).uses++; if (c.date > g[k].d) g[k].d = c.date; }); return Object.values(g).sort((a, b) => b.d.localeCompare(a.d)).map(({ name, uses }) => ({ name, uses })); }
       if (fn === 'birthdays_today') { const t = todayStr().slice(5); return D.members.filter(m => m.active && m.birth_date && m.birth_date.slice(5) === t).map(m => ({ id: m.id, name: m.name, sex: m.sex, is_admin: m.is_admin })); }
@@ -2027,7 +2028,9 @@ function sheetWodResult(w, memberId, existing) {
 /* ---- Competições: painel de conquistas (aluno vê o seu, coach vê de todos) ---- */
 const medal = p => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p ? '🏅' : '🎽';
 const placeTxt = c => c.place ? `${c.place}º lugar${c.total ? ` de ${c.total}` : ''}` : 'Participou';
-const compsOf = mid => S.competitions.filter(c => c.member_id === mid).sort((a, b) => b.date.localeCompare(a.date));
+const compsOf = mid => S.competitions.filter(c => c.member_id === mid && c.date <= todayStr()).sort((a, b) => b.date.localeCompare(a.date));
+const nextOf = mid => S.competitions.filter(c => c.member_id === mid && c.date > todayStr()).sort((a, b) => a.date.localeCompare(b.date));
+const daysTo = d => Math.round((new Date(d + 'T12:00') - new Date(todayStr() + 'T12:00')) / 864e5);
 const compCard = (c, showName) => `<button class="card comp" data-act="comp-edit" data-id="${esc(c.id)}"><span class="medal">${medal(c.place)}</span>
   <div class="card-main"><div class="card-t">${showName ? esc(memById(c.member_id)?.name || '—') : esc(c.name)}</div>
   <div class="card-s">${showName ? esc(c.name) + ' · ' : ''}${fmtShort(c.date)}${c.category ? ' · ' + esc(c.category) : ''}${fmtOf(c) && !(c.category || '').toLowerCase().includes(fmtOf(c).toLowerCase()) ? ' · ' + esc(fmtOf(c)) : ''}${c.rating ? ' · ' + COMP_RATING[c.rating].split(' ')[0] : ''}</div>
@@ -2043,7 +2046,7 @@ function compStats(cs) {
 /** Para todos: resumo do box sem nomes (competições, atletas, pódios e colocações só até o 10º lugar). */
 function boxStats() {
   if (!S.me?.is_admin) return S.boxStats || null;
-  const cs = S.competitions.filter(c => memById(c.member_id)), pl = {};
+  const cs = S.competitions.filter(c => memById(c.member_id) && c.date <= todayStr()), pl = {};
   cs.filter(c => c.place >= 1 && c.place <= 10).forEach(c => { pl[c.place] = (pl[c.place] || 0) + 1; });
   return { competitions: new Set(cs.map(c => compKey(c.name) + '|' + c.date)).size, athletes: new Set(cs.map(c => c.member_id)).size, podiums: cs.filter(c => c.place >= 1 && c.place <= 3).length, places: pl };
 }
@@ -2057,22 +2060,53 @@ function boxCompBanner() {
     ${pl.length ? `<div class="places">${pl.map(([k, n]) => `<div class="place"><span>${k <= 3 ? medal(k) : k + 'º'}</span><b>${n}×</b><small>${k}º lugar</small></div>`).join('')}</div>` : ''}
 `;
 }
+/** Topo motivacional: o próximo campeonato (contagem, meta e foco) ou o convite para marcar o próximo. */
+function compHero(mid, who) {
+  const cs = compsOf(mid), nx = nextOf(mid), asc = [...cs].reverse(), placed = asc.filter(c => c.place);
+  const best = placed.reduce((m, c) => !m || c.place < m ? c.place : m, 0), aheads = asc.map(aheadPct).filter(v => v != null);
+  const lastA = aheads[aheads.length - 1], prevA = aheads[aheads.length - 2];
+  const goal = best === 1 ? 'Defender o título 🥇' : best && best <= 3 ? 'Buscar o 🥇 que falta' : best && best <= 10 ? 'Chegar ao pódio 🏆' : lastA != null ? `Ficar à frente de ${Math.min(95, Math.max(lastA, ...aheads) + 10)}% dos atletas` : cs.length ? 'Superar a última colocação' : 'Viver a experiência e dar o seu melhor';
+  const hard = {}; cs.forEach(c => (c.hard_moves || []).forEach(x => { hard[x] = (hard[x] || 0) + 1; }));
+  const focus = Object.entries(hard).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m]) => m);
+  const vibe = lastA != null && prevA != null ? (lastA > prevA ? '📈 Você está em evolução. Continue assim!' : lastA < prevA ? '💥 A última não foi a melhor, e é isso que faz voltar mais forte. Bora virar o jogo!' : '🔁 Consistência gera resultado. Agora é subir mais um degrau!')
+    : best && best <= 3 ? '🏆 Quem já subiu no pódio sabe o caminho. Bora de novo!' : cs.length ? '💪 Cada competição te deixa mais preparado. Qual é a próxima?' : '🚀 A primeira competição é inesquecível. Bora marcar a sua?';
+  const pend = cs.filter(c => !c.place && !c.rating && daysTo(c.date) >= -45);
+  let h = pend.map(c => `<button class="card comp-pend" data-act="comp-edit" data-id="${esc(c.id)}"><span class="medal">🏁</span><div class="card-main"><div class="card-t">Como foi no ${esc(c.name)}?</div><div class="card-s">Toque para lançar ${who ? 'a' : 'sua'} colocação e o que achou</div></div><span class="chev">›</span></button>`).join('');
+  if (nx.length) {
+    const n = nx[0], d = daysTo(n.date), wk = Math.floor(d / 7);
+    h += `<div class="hero-next"><div class="hero-k">🔥 Próximo desafio</div><div class="hero-t">${esc(n.name)}</div>
+      <div class="hero-count"><b>${d}</b><span>${d === 1 ? 'dia' : 'dias'}${wk >= 2 ? ` · ${wk} semanas de treino` : ''}<br>${fmtDate(n.date)}${n.category || fmtOf(n) ? ' · ' + esc([n.category, fmtOf(n)].filter(Boolean).join(' · ')) : ''}</span></div>
+      <div class="hero-row">🎯 <b>Meta:</b> ${esc(goal)}</div>
+      ${focus.length ? `<div class="hero-row">🏋️ <b>Foco até lá:</b> ${focus.map(esc).join(', ')}${who ? '' : ' (onde você sentiu dificuldade antes)'}</div>` : `<div class="hero-row">🏋️ <b>Foco até lá:</b> treino em dia, sono e alimentação. ${who ? '' : 'Depois de competir, marque onde sentiu dificuldade para o app montar seu foco.'}</div>`}
+      <div class="hero-row small">${vibe}</div>
+      <button class="btn sm ghost" data-act="comp-edit" data-id="${esc(n.id)}">Editar</button>
+      ${nx.length > 1 ? `<div class="small" style="margin-top:8px">Depois: ${nx.slice(1, 4).map(c => `${esc(c.name)} (${fmtShort(c.date)})`).join(' · ')}</div>` : ''}</div>`;
+  } else if (!who) {
+    h += `<div class="hero-next"><div class="hero-k">🚀 Qual é o próximo campeonato?</div><div class="hero-row">${vibe}</div>
+      ${cs.length ? `<div class="hero-row">🎯 <b>Próxima meta:</b> ${esc(goal)}</div>` : ''}
+      <button class="btn wide" data-act="comp-next">🎯 Marcar meu próximo campeonato</button></div>`;
+  }
+  return h;
+}
 function compMeView(mid) {
-  const cs = compsOf(mid);
-  if (!cs.length) return boxCompBanner() + `${boxStats()?.competitions ? '<div class="group">🏆 Minhas competições</div>' : ''}<div class="empty">🏆 <b>Seu painel de conquistas</b><br>Já competiu? Toque em “+ Competição” e registre: nome, data, colocação e o que achou. Cada competição vira uma medalha aqui.</div>`;
+  const cs = compsOf(mid), hero = compHero(mid), box = boxCompBanner();
+  if (!cs.length) return hero + `<div class="empty">🏆 <b>Seu painel de conquistas</b><br>Já competiu? Toque em “+ Competição” e registre: nome, data, colocação e o que achou. Cada competição vira uma medalha aqui.</div>` + box;
   const shelf = cs.filter(c => c.place && c.place <= 3);
-  return boxCompBanner() + '<div class="group">🏆 Minhas competições</div>' + compStats(cs) + (shelf.length ? `<div class="group">🏅 Pódios</div><div class="shelf">${shelf.map(c => `<div class="shelf-item"><span>${medal(c.place)}</span><small>${esc(c.name)}</small></div>`).join('')}</div>` : '')
-    + compAnalysis(cs) + `<div class="group">📋 Todas as minhas competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`;
+  return hero + compAnalysis(cs) + '<div class="group">🏆 Minhas conquistas</div>' + compStats(cs) + (shelf.length ? `<div class="shelf">${shelf.map(c => `<div class="shelf-item"><span>${medal(c.place)}</span><small>${esc(c.name)}</small></div>`).join('')}</div>` : '')
+    + `<div class="group">📋 Todas as minhas competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>` + box;
 }
 function compBoxView() {
-  const cs = S.competitions.filter(c => memById(c.member_id)).sort((a, b) => b.date.localeCompare(a.date));
-  if (!cs.length) return `<div class="empty">Nenhuma competição registrada ainda. Os alunos registram as deles aqui em Evolução › Competições, ou você toca em “+ Competição” para lançar por eles.</div>`;
+  const fut = S.competitions.filter(c => memById(c.member_id) && c.date > todayStr()).sort((a, b) => a.date.localeCompare(b.date));
+  const nx = {}; fut.forEach(c => { const k = compKey(c.name) + '|' + c.date; (nx[k] ||= { name: c.name, date: c.date, xs: [] }).xs.push(c); });
+  const nextH = fut.length ? `<div class="group">🔜 Próximos campeonatos do box</div><div class="list">${Object.values(nx).map(e => `<div class="card"><span class="medal">🔥</span><div class="card-main"><div class="card-t">${esc(e.name)}</div><div class="card-s">${fmtShort(e.date)} · faltam ${daysTo(e.date)} dias</div><div class="card-s">${e.xs.map(c => esc(shortName(memById(c.member_id)?.name || ''))).join(', ')}</div></div></div>`).join('')}</div>` : '';
+  const cs = S.competitions.filter(c => memById(c.member_id) && c.date <= todayStr()).sort((a, b) => b.date.localeCompare(a.date));
+  if (!cs.length) return nextH + `<div class="empty">Nenhuma competição registrada ainda. Os alunos registram as deles aqui em Evolução › Competições, ou você toca em “+ Competição” para lançar por eles.</div>`;
   const athletes = new Set(cs.map(c => c.member_id)), pod = cs.filter(c => c.place && c.place <= 3).length, gold = cs.filter(c => c.place === 1).length;
   const ev = {}; cs.forEach(c => { const k = compKey(c.name) + '|' + c.date; (ev[k] ||= { name: c.name, date: c.date, xs: [] }).xs.push(c); });
   const evs = Object.values(ev).sort((a, b) => b.date.localeCompare(a.date));
   const rank = {}; cs.forEach(c => { const r = rank[c.member_id] ||= { m: memById(c.member_id), n: 0, pod: 0 }; r.n++; if (c.place && c.place <= 3) r.pod++; });
   const top = Object.values(rank).sort((a, b) => b.pod - a.pod || b.n - a.n).slice(0, 10);
-  return `<p class="sub">Competições de todos os alunos. Toque em um atleta para ver a análise dele. 🔒 Só os coaches veem esta visão. Cada aluno vê só as próprias competições e o total de competições do box (sem nomes nem pódios).</p>
+  return nextH + `<p class="sub">Competições de todos os alunos. Toque em um atleta para ver a análise dele. 🔒 Só os coaches veem esta visão. Cada aluno vê só as próprias competições e o total de competições do box (sem nomes nem pódios).</p>
     <div class="stats"><div class="stat"><div class="num">${athletes.size}</div><div class="small">${athletes.size === 1 ? 'Atleta competiu' : 'Atletas competiram'}</div></div>
     <div class="stat"><div class="num">${evs.length}</div><div class="small">${evs.length === 1 ? 'Competição' : 'Competições'}</div></div>
     <div class="stat"><div class="num" style="color:var(--gold)">${pod}</div><div class="small">${pod === 1 ? 'Pódio' : 'Pódios'} (top 3)</div></div>
@@ -2208,7 +2242,7 @@ function movesSum(d) {
 }
 function sheetCompAna(mid) {
   const m = memById(mid), cs = compsOf(mid);
-  openSheet(`${sheetHead('🏆 ' + esc(m?.name || ''), cs.length === 1 ? '1 competição' : cs.length + ' competições')}${compAnalysis(cs, firstName(m?.name || ''))}<div class="group">Competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`, { member: mid });
+  openSheet(`${sheetHead('🏆 ' + esc(m?.name || ''), cs.length === 1 ? '1 competição' : cs.length + ' competições')}${compHero(mid, firstName(m?.name || ''))}${compAnalysis(cs, firstName(m?.name || ''))}<div class="group">Competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`, { member: mid });
 }
 const compCatSelect = cur => { const other = cur && !COMP_CATS.includes(cur);
   return `<select name="category" data-change="compcat"><option value="">Escolha…</option>${COMP_CATS.map(k => `<option${k === cur ? ' selected' : ''}>${k}</option>`).join('')}<option value="__outra"${other ? ' selected' : ''}>✏️ Outra…</option></select>`; };
@@ -2220,26 +2254,27 @@ function athOptions(q, sel) {
   const pick = sel || (k && opts.length === 1 ? opts[0][0] : '');
   return `<option value="">${opts.length ? `Escolha… (${opts.length})` : 'Ninguém com esse nome'}</option>` + opts.map(([id, n]) => `<option value="${esc(id)}"${id === pick ? ' selected' : ''}>${esc(n)}</option>`).join('');
 }
-function sheetComp(c) {
-  const admin = coach(), mid = c?.member_id || (admin ? '' : S.me.id);
-  openSheet(`${sheetHead(c ? 'Editar competição' : 'Nova competição', c && admin ? esc(memById(c.member_id)?.name || '') : '')}
+function sheetComp(c, next) {
+  const admin = coach(), mid = c?.member_id || (admin ? '' : S.me.id), fut = next || (c && c.date > todayStr());
+  openSheet(`${sheetHead(c ? (fut ? '🔥 Próximo campeonato' : 'Editar competição') : next ? '🎯 Próximo campeonato' : 'Nova competição', c && admin ? esc(memById(c.member_id)?.name || '') : '')}
     <form data-form="comp" novalidate>
       ${admin && !c ? `<label class="f">Atleta<input class="ath-find" placeholder="🔎 Digite para buscar o atleta" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
       ${(() => { const has = compNameList().length, inList = c && compNameList().some(n => compKey(n) === compKey(c.name));
         return `<label class="f">Nome da competição${has ? compNameSelect(c?.name || '') : ''}</label>
       <label class="f" id="comp-name-other"${has && (!c || inList) ? ' hidden' : ''}>${has ? 'Escreva o nome' : ''}<input name="name" value="${esc(c?.name || '')}" placeholder="Ex.: Kvra Games" autocomplete="off" data-input="compname"></label>`; })()}
       <div id="comp-hint"></div>
-      <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(c?.date || todayStr())}" required></label>
+      <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(c?.date || (next ? '' : todayStr()))}" data-change="compdate" required></label>
       <label class="f">Categoria (opcional)${compCatSelect(c?.category || '')}</label></div>
       <label class="f" id="comp-cat-other"${!c?.category || COMP_CATS.includes(c.category) ? ' hidden' : ''}>Escreva a categoria<input name="category_other" value="${esc(c?.category && !COMP_CATS.includes(c.category) ? c.category : '')}" placeholder="Ex.: Master 35+ Scaled"></label>
       <div class="two"><label class="f">Formato<select name="format"><option value="">Escolha…</option>${COMP_FORMATS.map(k => `<option${k === (c ? fmtOf(c) : '') ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
-      <label class="f">Quanto curtiu?<select name="rating"><option value="">Escolha…</option>${[5, 4, 3, 2, 1].map(k => `<option value="${k}"${c?.rating === k ? ' selected' : ''}>${COMP_RATING[k]}</option>`).join('')}</select></label></div>
-      <div class="two"><label class="f">Colocação<input name="place" inputmode="numeric" value="${esc(c?.place ?? '')}" placeholder="Ex.: 3"></label>
+      <label class="f comp-res"${fut ? ' hidden' : ''}>Quanto curtiu?<select name="rating"><option value="">Escolha…</option>${[5, 4, 3, 2, 1].map(k => `<option value="${k}"${c?.rating === k ? ' selected' : ''}>${COMP_RATING[k]}</option>`).join('')}</select></label></div>
+      <p class="small comp-fut"${fut ? '' : ' hidden'}>📅 Data no futuro: fica como seu <b>próximo campeonato</b>, com contagem regressiva. Depois do dia, volte aqui para lançar a colocação.</p>
+      <div class="comp-res"${fut ? ' hidden' : ''}><div class="two"><label class="f">Colocação<input name="place" inputmode="numeric" value="${esc(c?.place ?? '')}" placeholder="Ex.: 3"></label>
       <label class="f">De quantos? (opcional)<input name="total" inputmode="numeric" value="${esc(c?.total ?? '')}" placeholder="Ex.: 40"></label></div>
       ${movesPicker('hard_moves', '🎯 Onde sentiu dificuldade? (para treinar)', c?.hard_moves)}
       ${movesPicker('good_moves', '💪 Onde foi bem?', c?.good_moves)}
-      <label class="f">O que você achou da competição?<textarea name="notes" placeholder="Como foi, o que aprendeu, o que quer melhorar…">${esc(c?.notes || '')}</textarea></label>
-      <button class="btn wide">${c ? 'Salvar' : 'Registrar competição'}</button>
+      <label class="f">O que você achou da competição?<textarea name="notes" placeholder="Como foi, o que aprendeu, o que quer melhorar…">${esc(c?.notes || '')}</textarea></label></div>
+      <button class="btn wide" id="comp-save">${c ? 'Salvar' : fut ? '🔥 Marcar próximo campeonato' : 'Registrar competição'}</button>
       ${c ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-comp">Apagar competição</button>' : ''}
     </form>`, { comp: c, member: mid });
 }
@@ -2404,6 +2439,7 @@ const ACT = {
   'pr-det': el => prDetail(el.dataset.k),
   'fq-det': el => fqDetail(el.dataset.k),
   'comp-new': () => sheetComp(null),
+  'comp-next': () => sheetComp(null, true),
   'comp-ana': el => sheetCompAna(el.dataset.id),
   'comp-pick': el => compPick(el.dataset.name),
   'comp-edit': el => sheetComp(S.competitions.find(c => c.id === el.dataset.id)),
@@ -2467,6 +2503,8 @@ const ACT = {
 };
 
 const CHANGE = {
+  compdate: el => { const fut = el.value > todayStr(); document.querySelectorAll('.comp-res').forEach(x => { x.hidden = fut; }); document.querySelectorAll('.comp-fut').forEach(x => { x.hidden = !fut; });
+    const b = $('#comp-save'); if (b && !S.ctx?.comp) b.textContent = fut ? '🔥 Marcar próximo campeonato' : 'Registrar competição'; },
   chk: el => { el.closest('label')?.classList.toggle('on', el.checked); movesSum(el.closest('details')); },
   comppick: () => compPick(),
   compcat: el => { const o = $('#comp-cat-other'); if (!o) return; o.hidden = el.value !== '__outra'; if (!o.hidden) o.querySelector('input').focus(); },
@@ -2581,9 +2619,11 @@ const FORM = {
     const date = fd.get('date'); if (!date) throw new Error('Escolha a data');
     const int = k => { const v = String(fd.get(k) || '').replace(/\D/g, ''); return v ? Number(v) : null; };
     const row = { name, date, format: String(fd.get('format') || '') || null, rating: Number(fd.get('rating')) || null, hard_moves: movesOf(fd, 'hard_moves'), good_moves: movesOf(fd, 'good_moves'), category: String((fd.get('category') === '__outra' ? fd.get('category_other') : fd.get('category')) || '').trim() || null, place: int('place'), total: int('total'), notes: String(fd.get('notes') || '').trim() || null };
+    const fut = date > todayStr();
+    if (fut) Object.assign(row, { place: null, total: null, rating: null, hard_moves: [], good_moves: [] });
     if (row.place && row.total && row.place > row.total) throw new Error('A colocação não pode ser maior que o total de atletas');
     if (comp) await DB.update('competitions', comp.id, row); else await DB.insert('competitions', { member_id, ...row });
-    closeSheet(); await refresh(); toast(comp ? 'Salvo' : row.place === 1 ? 'Campeão! 🥇 Parabéns!' : row.place && row.place <= 3 ? 'Pódio! 🏆 Parabéns!' : 'Competição registrada! 🏆');
+    closeSheet(); await refresh(); toast(fut ? `Bora! Faltam ${daysTo(date)} dias 🔥` : comp ? 'Salvo' : row.place === 1 ? 'Campeão! 🥇 Parabéns!' : row.place && row.place <= 3 ? 'Pódio! 🏆 Parabéns!' : 'Competição registrada! 🏆');
   },
   async skip(fd) {
     const { wod, member, skip } = S.ctx, reason = fd.get('reason'); if (!reason) throw new Error('Escolha o motivo');
