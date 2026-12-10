@@ -15,6 +15,9 @@
 | 2026-12-09 | 4 erros no wall ball (agachamento raso, arremessar com o braço, bola longe, pegar parado) + treino pra corrigir | Ensinar | Wall ball tá acabando com seu fôlego? | Agendado 12:00 (Metricool 460754326) |
 | 2026-12-09 | Reels de teste: 4 erros no wall ball | Ensinar | Pausa em cada erro e vê qual é o seu | TRIAL_REEL 12:15 (Metricool 460754348) |
 | 2026-12-09 | MyCross News: Games 2027 em Pamplona, Copa Sur em Brasília, vagas do Mundial HYROX, injeção no tendão de Aquiles | News | Os Games saíram dos EUA. E agora? | Agendado 18:00 (Metricool 460754942) |
+| 2026-12-10 | 6 mentiras que todo aluno conta no box (fiz todas as reps, tá leve, amanhã eu volto, vou pegar leve, já aqueci em casa, no último round eu acelero) | Comportamento | 6 mentiras que todo aluno conta no box. | Agendado 12:00 (Metricool 462326602): https://app.metricool.com/planner/calendar?blogId=8626688&openWithPostUuid=-2811678379613863242 |
+| 2026-12-10 | Reels de teste: 6 mentiras do box | Comportamento | Pausa em cada mentira e vê quantas você já contou | TRIAL_REEL 12:15 (Metricool 462326629) |
+| 2026-12-10 | MyCross News: creatina e colesterol (revisão Unesp/Fapesp), HYROX Melbourne parado, liga ATHX, Khrennikov fora da final WFP | News | A creatina não mexe no seu colesterol | Agendado 18:00 (Metricool 462326652) |
 
 ## Aprendizados
 - 2026-12-07: o Metricool às vezes fica preso em "publicando" num carrossel e depois publica com atraso. Não crie cópia enquanto o original estiver em PUBLISHING (risco de duplicar): avise o Thiago e confira de novo depois.
