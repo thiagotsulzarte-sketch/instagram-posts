@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 60;
+const APP_VERSION = 61;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -304,6 +304,7 @@ function demoBackend() {
       }
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
+      if (fn === 'box_competitions') return new Set(D.competitions.map(c => normTxt(c.name) + '|' + c.date)).size;
       if (fn === 'birthdays_today') { const t = todayStr().slice(5); return D.members.filter(m => m.active && m.birth_date && m.birth_date.slice(5) === t).map(m => ({ id: m.id, name: m.name, sex: m.sex, is_admin: m.is_admin })); }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
       if (fn === 'coach_contact') { const c = D.members.find(m => m.is_admin && m.phone); return { name: c?.name || 'Coach', phone: c?.phone || '11999990000' }; }
@@ -334,7 +335,10 @@ async function loadAll() {
   S.loadedKey = releaseKey();
   S.ciCounts = {}; S.ciNames = {};
   S.members.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  if (S.me && !S.me.is_admin) { try { S.bdays = (await DB.rpc('birthdays_today')) || []; } catch { S.bdays = []; } }
+  if (S.me && !S.me.is_admin) {
+    try { S.bdays = (await DB.rpc('birthdays_today')) || []; } catch { S.bdays = []; }
+    try { S.boxComps = Number(await DB.rpc('box_competitions')) || 0; } catch { S.boxComps = 0; }
+  }
 }
 
 /* ---- resultados e séries ----
@@ -2030,11 +2034,14 @@ function compStats(cs) {
     <div class="stat"><div class="num">${best ? medal(best) + ' ' + best + 'º' : '—'}</div><div class="small">Melhor colocação</div></div>
     <div class="stat"><div class="num">${cs.filter(c => c.date.startsWith(y)).length}</div><div class="small">Em ${y}</div></div></div>`;
 }
+/** Para todos: só quantas competições o box já disputou (sem nomes nem pódios). */
+const boxCompCount = () => S.me?.is_admin ? new Set(S.competitions.filter(c => memById(c.member_id)).map(c => normTxt(c.name) + '|' + c.date)).size : (S.boxComps || 0);
+const boxCompBanner = () => { const n = boxCompCount(); return n ? `<div class="alert prog" style="cursor:default"><span class="cake">🏟️</span><span><b>O ${esc(GYM)} já competiu em ${n === 1 ? '1 competição' : n + ' competições'}</b><br><span class="small">Somando todos os atletas do box. Bora pra próxima! 💪</span></span></div>` : ''; };
 function compMeView(mid) {
   const cs = compsOf(mid);
-  if (!cs.length) return `<div class="empty">🏆 <b>Seu painel de conquistas</b><br>Já competiu? Toque em “+ Competição” e registre: nome, data, colocação e o que achou. Cada competição vira uma medalha aqui.</div>`;
+  if (!cs.length) return boxCompBanner() + `<div class="empty">🏆 <b>Seu painel de conquistas</b><br>Já competiu? Toque em “+ Competição” e registre: nome, data, colocação e o que achou. Cada competição vira uma medalha aqui.</div>`;
   const shelf = cs.filter(c => c.place && c.place <= 3);
-  return compStats(cs) + (shelf.length ? `<div class="group">🏅 Pódios</div><div class="shelf">${shelf.map(c => `<div class="shelf-item"><span>${medal(c.place)}</span><small>${esc(c.name)}</small></div>`).join('')}</div>` : '')
+  return boxCompBanner() + compStats(cs) + (shelf.length ? `<div class="group">🏅 Pódios</div><div class="shelf">${shelf.map(c => `<div class="shelf-item"><span>${medal(c.place)}</span><small>${esc(c.name)}</small></div>`).join('')}</div>` : '')
     + `<div class="group">Minhas competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`;
 }
 function compBoxView() {
@@ -2045,7 +2052,7 @@ function compBoxView() {
   const evs = Object.values(ev).sort((a, b) => b.date.localeCompare(a.date));
   const rank = {}; cs.forEach(c => { const r = rank[c.member_id] ||= { m: memById(c.member_id), n: 0, pod: 0 }; r.n++; if (c.place && c.place <= 3) r.pod++; });
   const top = Object.values(rank).sort((a, b) => b.pod - a.pod || b.n - a.n).slice(0, 10);
-  return `<p class="sub">Competições de todos os alunos. Cada aluno vê só as dele.</p>
+  return `<p class="sub">Competições de todos os alunos. 🔒 Só os coaches veem esta visão. Cada aluno vê só as próprias competições e o total de competições do box (sem nomes nem pódios).</p>
     <div class="stats"><div class="stat"><div class="num">${athletes.size}</div><div class="small">${athletes.size === 1 ? 'Atleta competiu' : 'Atletas competiram'}</div></div>
     <div class="stat"><div class="num">${evs.length}</div><div class="small">${evs.length === 1 ? 'Competição' : 'Competições'}</div></div>
     <div class="stat"><div class="num" style="color:var(--gold)">${pod}</div><div class="small">${pod === 1 ? 'Pódio' : 'Pódios'} (top 3)</div></div>

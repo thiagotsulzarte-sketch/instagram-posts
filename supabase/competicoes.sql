@@ -33,3 +33,13 @@ drop policy if exists own on public.competitions;
 create policy own on public.competitions for all
   using (member_id = my_member_id() or is_admin()) with check (member_id = my_member_id() or is_admin());
 grant select, insert, update, delete on public.wod_skips, public.competitions to authenticated;
+
+-- Para todos: só o número de competições diferentes em que o box já esteve (sem nomes, sem pódios).
+create or replace function public.box_competitions() returns int
+language sql stable security definer set search_path = public as $$
+  select count(distinct (lower(trim(c.name)), c.date))::int
+  from competitions c join members m on m.id = c.member_id
+  where exists (select 1 from members me where me.id = my_member_id() and me.active)
+$$;
+revoke execute on function public.box_competitions() from public, anon;
+grant execute on function public.box_competitions() to authenticated;
