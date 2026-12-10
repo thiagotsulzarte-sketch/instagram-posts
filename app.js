@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 58;
+const APP_VERSION = 59;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -558,7 +558,7 @@ function gapTxt(rows, mine, unit) {
   const above = rows.filter(r => r.pos < mine.pos).pop();
   if (unit === 'rounds') return `Para subir, passe ${firstName(above.name)} (${fmtFull(unit, above.value)}).`;
   const d = Math.abs(above.value - mine.value);
-  return `Faltam ${unit === 'tempo' ? fmtVal('tempo', d) + ' (min:seg)' : fmtFull(unit, roundLoad(d))} para alcançar ${firstName(above.name)}.`;
+  return `${unit !== 'tempo' && roundLoad(d) === 1 ? 'Falta' : 'Faltam'} ${unit === 'tempo' ? fmtVal('tempo', d) + ' (min:seg)' : fmtFull(unit, roundLoad(d))} para alcançar ${firstName(above.name)}.`;
 }
 function rankingView() {
   const src = rankSource();
