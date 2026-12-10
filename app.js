@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 62;
+const APP_VERSION = 63;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -242,7 +242,8 @@ function buildDemo() {
     { id: 'cp1', member_id: 'm1', name: 'Kvra Games', date: dAgo(40), place: 2, total: 28, category: 'Scaled', notes: 'Primeira competição! Muito nervosa no começo, mas a energia da galera do box foi demais.', created_at: dAgo(40) },
     { id: 'cp2', member_id: 'm1', name: 'Desafio de Verão', date: dAgo(200), place: 7, total: 35, category: 'Iniciante', notes: 'Aprendi muito, quero voltar mais forte.', created_at: dAgo(200) },
     { id: 'cp3', member_id: 'm0', name: 'Kvra Games', date: dAgo(40), place: 1, total: 20, category: 'RX', notes: 'Campeão! Treino pago.', created_at: dAgo(40) },
-    { id: 'cp4', member_id: 'm2', name: 'Kvra Games', date: dAgo(40), place: 5, total: 20, category: 'RX', notes: null, created_at: dAgo(40) }];
+    { id: 'cp4', member_id: 'm2', name: 'Kvra Games', date: dAgo(40), place: 5, total: 20, category: 'RX', notes: null, created_at: dAgo(40) },
+    { id: 'cp5', member_id: 'm2', name: 'Odd Nation Sprint', date: dAgo(25), place: 9, total: 30, category: 'Scaled', notes: null, created_at: dAgo(25) }];
   return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions };
 }
 
@@ -305,7 +306,8 @@ function demoBackend() {
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
       if (fn === 'box_comp_stats') { const cs = D.competitions, pl = {}; cs.filter(c => c.place >= 1 && c.place <= 10).forEach(c => { pl[c.place] = (pl[c.place] || 0) + 1; });
-        return { competitions: new Set(cs.map(c => normTxt(c.name) + '|' + c.date)).size, athletes: new Set(cs.map(c => c.member_id)).size, podiums: cs.filter(c => c.place >= 1 && c.place <= 3).length, places: pl }; }
+        return { competitions: new Set(cs.map(c => compKey(c.name) + '|' + c.date)).size, athletes: new Set(cs.map(c => c.member_id)).size, podiums: cs.filter(c => c.place >= 1 && c.place <= 3).length, places: pl }; }
+      if (fn === 'comp_names') { const g = {}; D.competitions.forEach(c => { const k = compKey(c.name); (g[k] ||= { name: c.name, uses: 0, d: '' }).uses++; if (c.date > g[k].d) g[k].d = c.date; }); return Object.values(g).sort((a, b) => b.d.localeCompare(a.d)).map(({ name, uses }) => ({ name, uses })); }
       if (fn === 'birthdays_today') { const t = todayStr().slice(5); return D.members.filter(m => m.active && m.birth_date && m.birth_date.slice(5) === t).map(m => ({ id: m.id, name: m.name, sex: m.sex, is_admin: m.is_admin })); }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
       if (fn === 'coach_contact') { const c = D.members.find(m => m.is_admin && m.phone); return { name: c?.name || 'Coach', phone: c?.phone || '11999990000' }; }
@@ -339,6 +341,7 @@ async function loadAll() {
   if (S.me && !S.me.is_admin) {
     try { S.bdays = (await DB.rpc('birthdays_today')) || []; } catch { S.bdays = []; }
     try { S.boxStats = (await DB.rpc('box_comp_stats')) || null; } catch { S.boxStats = null; }
+    try { S.compNames = (await DB.rpc('comp_names')) || []; } catch { S.compNames = []; }
   }
 }
 
@@ -2040,7 +2043,7 @@ function boxStats() {
   if (!S.me?.is_admin) return S.boxStats || null;
   const cs = S.competitions.filter(c => memById(c.member_id)), pl = {};
   cs.filter(c => c.place >= 1 && c.place <= 10).forEach(c => { pl[c.place] = (pl[c.place] || 0) + 1; });
-  return { competitions: new Set(cs.map(c => normTxt(c.name) + '|' + c.date)).size, athletes: new Set(cs.map(c => c.member_id)).size, podiums: cs.filter(c => c.place >= 1 && c.place <= 3).length, places: pl };
+  return { competitions: new Set(cs.map(c => compKey(c.name) + '|' + c.date)).size, athletes: new Set(cs.map(c => c.member_id)).size, podiums: cs.filter(c => c.place >= 1 && c.place <= 3).length, places: pl };
 }
 function boxCompBanner() {
   const b = boxStats(); if (!b || !b.competitions) return '';
@@ -2063,7 +2066,7 @@ function compBoxView() {
   const cs = S.competitions.filter(c => memById(c.member_id)).sort((a, b) => b.date.localeCompare(a.date));
   if (!cs.length) return `<div class="empty">Nenhuma competição registrada ainda. Os alunos registram as deles aqui em Evolução › Competições, ou você toca em “+ Competição” para lançar por eles.</div>`;
   const athletes = new Set(cs.map(c => c.member_id)), pod = cs.filter(c => c.place && c.place <= 3).length, gold = cs.filter(c => c.place === 1).length;
-  const ev = {}; cs.forEach(c => { const k = normTxt(c.name) + '|' + c.date; (ev[k] ||= { name: c.name, date: c.date, xs: [] }).xs.push(c); });
+  const ev = {}; cs.forEach(c => { const k = compKey(c.name) + '|' + c.date; (ev[k] ||= { name: c.name, date: c.date, xs: [] }).xs.push(c); });
   const evs = Object.values(ev).sort((a, b) => b.date.localeCompare(a.date));
   const rank = {}; cs.forEach(c => { const r = rank[c.member_id] ||= { m: memById(c.member_id), n: 0, pod: 0 }; r.n++; if (c.place && c.place <= 3) r.pod++; });
   const top = Object.values(rank).sort((a, b) => b.pod - a.pod || b.n - a.n).slice(0, 10);
@@ -2075,12 +2078,58 @@ function compBoxView() {
     <div class="group">🏆 Atletas do box</div><div class="list">${top.map((r, i) => `<button class="card" data-act="open-member" data-id="${esc(r.m.id)}"><span class="idx">${i + 1}</span><div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="card-s">${r.n === 1 ? '1 competição' : r.n + ' competições'}${r.pod ? ` · ${r.pod === 1 ? '1 pódio' : r.pod + ' pódios'}` : ''}</div></div><div class="card-v medals">${cs.filter(c => c.member_id === r.m.id && c.place).sort((a, b) => a.place - b.place).map(c => medal(c.place)).slice(0, 5).join('')}</div></button>`).join('')}</div>
     ${evs.map(e => `<div class="group">${esc(e.name)} · ${fmtShort(e.date)} · ${e.xs.length === 1 ? '1 atleta' : e.xs.length + ' atletas'}</div><div class="list">${e.xs.sort((a, b) => (a.place || 999) - (b.place || 999)).map(c => compCard(c, true)).join('')}</div>`).join('')}`;
 }
+/* ---- nomes de competição: sugestões e "você quis dizer" (só o nome; data diferente = outra competição) ---- */
+const compKey = x => normTxt(x).replace(/ /g, '');
+function compNameList() {
+  const g = {}, add = (name, d) => { const k = compKey(name); if (!k) return; const x = g[k] ||= { name, uses: 0, d: '' }; x.uses++; if (d > x.d) x.d = d; };
+  if (S.me?.is_admin) S.competitions.forEach(c => add(c.name, c.date));
+  else { (S.compNames || []).forEach((c, i) => { add(c.name, String(9999 - i)); g[compKey(c.name)].uses = c.uses || 1; }); S.competitions.forEach(c => { if (!g[compKey(c.name)]) add(c.name, c.date); }); }
+  return Object.values(g).sort((a, b) => b.d.localeCompare(a.d)).map(x => x.name);
+}
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 3) return 9;
+  let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; }
+  return p[b.length];
+}
+/** Nome já cadastrado igual ou parecido com o digitado: { name, same } (same = mesmo nome escrito diferente). */
+function compSimilar(typed) {
+  const k = compKey(typed); if (k.length < 3) return null;
+  let best = null, bd = 99;
+  for (const n of compNameList()) {
+    const nk = compKey(n);
+    if (nk === k) return { name: n, same: true };
+    const d = lev(k, nk), lim = k.length >= 10 ? 3 : k.length >= 5 ? 2 : 1;
+    const score = d <= lim ? d : (k.length >= 5 && (nk.startsWith(k) || nk.includes(k) || k.includes(nk)) ? 4 : 99);
+    if (score < bd) { bd = score; best = n; }
+  }
+  return best ? { name: best, same: false } : null;
+}
+function compNameChips(typed) {
+  const k = compKey(typed), all = compNameList();
+  const xs = (k ? all.filter(n => compKey(n).includes(k) || compSimilar(typed)?.name === n) : all).slice(0, 12);
+  return xs.map(n => `<button type="button" class="chip${k && compKey(n) === k ? ' on' : ''}" data-act="comp-pick" data-name="${esc(n)}">${esc(n)}</button>`).join('');
+}
+function compHint(typed) {
+  const s = compSimilar(typed);
+  if (!s || typed.trim() === s.name) return '';
+  return `<div class="comp-hint">🤔 Você quis dizer <b>${esc(s.name)}</b>?${s.same ? '' : ' Se for a mesma competição, use o nome que já existe para não contar duas vezes.'}
+    <button type="button" class="btn sm" data-act="comp-pick" data-name="${esc(s.name)}">Usar “${esc(s.name)}”</button></div>`;
+}
+function compNameUpdate() {
+  const inp = document.querySelector('form[data-form=comp] [name=name]'); if (!inp) return;
+  const v = inp.value, ch = $('#comp-chips'), hi = $('#comp-hint');
+  if (ch) { const html = compNameChips(v); ch.innerHTML = html; ch.hidden = !html; }
+  if (hi) hi.innerHTML = compHint(v);
+}
 function sheetComp(c) {
   const admin = coach(), mid = c?.member_id || (admin ? '' : S.me.id);
   openSheet(`${sheetHead(c ? 'Editar competição' : 'Nova competição', c && admin ? esc(memById(c.member_id)?.name || '') : '')}
     <form data-form="comp" novalidate>
       ${admin && !c ? `<label class="f">Atleta<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}"${m.id === S.me.id ? '' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
-      <label class="f">Nome da competição<input name="name" value="${esc(c?.name || '')}" placeholder="Ex.: Kvra Games" required></label>
+      <label class="f">Nome da competição<input name="name" value="${esc(c?.name || '')}" placeholder="Digite ou toque em uma abaixo" autocomplete="off" data-input="compname" required></label>
+      ${compNameList().length ? `<div class="small comp-chips-t">Competições que o box já registrou · toque para usar:</div><div class="chips comp-chips" id="comp-chips">${compNameChips(c?.name || '')}</div>` : ''}
+      <div id="comp-hint">${c ? '' : compHint(c?.name || '')}</div>
       <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(c?.date || todayStr())}" required></label>
       <label class="f">Categoria (opcional)<input name="category" value="${esc(c?.category || '')}" placeholder="RX, Scaled, Dupla…"></label></div>
       <div class="two"><label class="f">Colocação<input name="place" inputmode="numeric" value="${esc(c?.place ?? '')}" placeholder="Ex.: 3"></label>
@@ -2251,6 +2300,7 @@ const ACT = {
   'pr-det': el => prDetail(el.dataset.k),
   'fq-det': el => fqDetail(el.dataset.k),
   'comp-new': () => sheetComp(null),
+  'comp-pick': el => { const inp = document.querySelector('form[data-form=comp] [name=name]'); if (!inp) return; inp.value = el.dataset.name; compNameUpdate(); },
   'comp-edit': el => sheetComp(S.competitions.find(c => c.id === el.dataset.id)),
   'del-comp': () => guard(async () => { if (!confirm('Apagar esta competição?')) return; await DB.remove('competitions', S.ctx.comp.id); closeSheet(); await refresh(); toast('Competição apagada'); }),
   'skip-open': () => { const { wod, member } = S.ctx; closeSheet(); sheetSkip(wod, member); },
@@ -2416,7 +2466,10 @@ const FORM = {
   },
   async comp(fd) {
     const { comp } = S.ctx, member_id = comp?.member_id || S.ctx.member || fd.get('member_id'); if (!member_id) throw new Error('Escolha o atleta');
-    const name = String(fd.get('name') || '').trim(); if (!name) throw new Error('Digite o nome da competição');
+    let name = String(fd.get('name') || '').trim().replace(/\s+/g, ' '); if (!name) throw new Error('Digite o nome da competição');
+    const sim = comp && compKey(comp.name) === compKey(name) ? null : compSimilar(name);
+    if (sim?.same) name = sim.name; // mesmo nome escrito diferente: usa o que já existe
+    else if (sim && confirm(`Já existe a competição “${sim.name}”.\n\nÉ a mesma? Toque em OK para usar “${sim.name}” (assim não conta duas vezes).\nToque em Cancelar se for outra competição.`)) name = sim.name;
     const date = fd.get('date'); if (!date) throw new Error('Escolha a data');
     const int = k => { const v = String(fd.get(k) || '').replace(/\D/g, ''); return v ? Number(v) : null; };
     const row = { name, date, category: String(fd.get('category') || '').trim() || null, place: int('place'), total: int('total'), notes: String(fd.get('notes') || '').trim() || null };
@@ -2476,6 +2529,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
 document.addEventListener('input', e => {
+  if (e.target.dataset?.input === 'compname') { compNameUpdate(); return; }
   if (e.target.dataset?.input !== 'load' || !$('#lf')) return;
   const rm1 = Number($('#lf').dataset.rm1) || null, load = Number(String(e.target.value).replace(',', '.')) || null;
   const pct = parseInt(document.querySelector('[name=pct]:checked')?.value || document.querySelector('input[name=pct]')?.value, 10) || null;

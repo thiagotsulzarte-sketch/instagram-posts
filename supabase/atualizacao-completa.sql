@@ -326,3 +326,33 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.box_comp_stats() from public, anon;
 grant execute on function public.box_comp_stats() to authenticated;
+
+-- Sugestões de nome: competições que o box já registrou (só nome e data, sem quem participou).
+-- comp_key junta jeitos diferentes de escrever o mesmo nome ("Odd Nation Sprint" = "oddnation sprint").
+create or replace function public.comp_key(n text) returns text
+language sql immutable as $$
+  select regexp_replace(translate(lower(coalesce(n, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]', '', 'g')
+$$;
+drop function if exists public.comp_names();
+create or replace function public.comp_names() returns table (name text, uses int)
+language sql stable security definer set search_path = public as $$
+  select (array_agg(c.name order by c.created_at))[1], count(*)::int
+  from competitions c join members m on m.id = c.member_id
+  where exists (select 1 from members me where me.id = my_member_id() and me.active)
+  group by comp_key(c.name)
+  order by max(c.date) desc limit 80
+$$;
+revoke execute on function public.comp_names() from public, anon;
+grant execute on function public.comp_names() to authenticated;
+
+create or replace function public.box_comp_stats() returns json
+language sql stable security definer set search_path = public as $$
+  select case when not exists (select 1 from members me where me.id = my_member_id() and me.active) then null else
+  json_build_object(
+    'competitions', (select count(distinct (comp_key(c.name), c.date)) from competitions c join members m on m.id = c.member_id),
+    'athletes', (select count(distinct c.member_id) from competitions c join members m on m.id = c.member_id),
+    'podiums', (select count(*) from competitions c join members m on m.id = c.member_id where c.place between 1 and 3),
+    'places', (select coalesce(json_object_agg(place, n), '{}'::json) from (
+       select c.place, count(*) n from competitions c join members m on m.id = c.member_id where c.place between 1 and 10 group by c.place) x)
+  ) end
+$$;
