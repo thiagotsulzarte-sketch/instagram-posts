@@ -356,3 +356,16 @@ language sql stable security definer set search_path = public as $$
        select c.place, count(*) n from competitions c join members m on m.id = c.member_id where c.place between 1 and 10 group by c.place) x)
   ) end
 $$;
+
+-- Análise da competição (só o atleta e os coaches veem: mesma regra "own" da tabela).
+alter table public.competitions add column if not exists format text;        -- Individual, Dupla, Dupla mista, Trio, Time
+alter table public.competitions add column if not exists rating smallint check (rating between 1 and 5); -- quanto curtiu
+alter table public.competitions add column if not exists hard_moves text[];  -- onde sentiu dificuldade (para treinar)
+alter table public.competitions add column if not exists good_moves text[];  -- onde foi bem
+update public.competitions set format = case
+    when category ~* 'dupla\s*mista|mista' then 'Dupla mista'
+    when category ~* 'dupla' then 'Dupla'
+    when category ~* 'trio' then 'Trio'
+    when category ~* '\m(time|equipe|team)\M' then 'Time'
+    when category ~* 'individual' then 'Individual' end
+  where format is null and category is not null;

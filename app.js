@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 66;
+const APP_VERSION = 67;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -239,8 +239,10 @@ function buildDemo() {
   wod_results.filter(r => r.wod_id === 'w1').forEach(r => wod_results.push({ ...r, id: r.id + 'b', wod_id: 'w11', value: r.value - 1000 - 3, rx: false, rpe: 8, feel: 2 }));
   const dAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
   const competitions = [
-    { id: 'cp1', member_id: 'm1', name: 'Kvra Games', date: dAgo(40), place: 2, total: 28, category: 'Scaled', notes: 'Primeira competição! Muito nervosa no começo, mas a energia da galera do box foi demais.', created_at: dAgo(40) },
-    { id: 'cp2', member_id: 'm1', name: 'Desafio de Verão', date: dAgo(200), place: 7, total: 35, category: 'Iniciante', notes: 'Aprendi muito, quero voltar mais forte.', created_at: dAgo(200) },
+    { id: 'cp6', member_id: 'm1', name: 'Open Interbox', date: dAgo(330), place: 18, total: 30, category: 'Iniciante', format: 'Individual', rating: 3, hard_moves: ['Double under', 'Pull-up'], good_moves: ['Remo'], notes: null, created_at: dAgo(330) },
+    { id: 'cp7', member_id: 'm1', name: 'Arena Dupla', date: dAgo(120), place: 4, total: 24, category: 'Scaled', format: 'Dupla', rating: 5, hard_moves: ['Double under', 'Wall ball'], good_moves: ['Burpee', 'Remo'], notes: 'Muito divertido competir com a Bia!', created_at: dAgo(120) },
+    { id: 'cp1', member_id: 'm1', name: 'Kvra Games', date: dAgo(40), place: 2, total: 28, category: 'Scaled', format: 'Dupla', rating: 5, hard_moves: ['Double under'], good_moves: ['Burpee'], notes: 'Primeira competição! Muito nervosa no começo, mas a energia da galera do box foi demais.', created_at: dAgo(40) },
+    { id: 'cp2', member_id: 'm1', name: 'Desafio de Verão', date: dAgo(200), place: 7, total: 35, category: 'Iniciante', format: 'Individual', rating: 3, hard_moves: ['Pull-up', 'Thruster'], notes: 'Aprendi muito, quero voltar mais forte.', created_at: dAgo(200) },
     { id: 'cp3', member_id: 'm0', name: 'Kvra Games', date: dAgo(40), place: 1, total: 20, category: 'RX', notes: 'Campeão! Treino pago.', created_at: dAgo(40) },
     { id: 'cp4', member_id: 'm2', name: 'Kvra Games', date: dAgo(40), place: 5, total: 20, category: 'RX', notes: null, created_at: dAgo(40) },
     { id: 'cp5', member_id: 'm2', name: 'Odd Nation Sprint', date: dAgo(25), place: 9, total: 30, category: 'Scaled', notes: null, created_at: dAgo(25) }];
@@ -2028,7 +2030,7 @@ const placeTxt = c => c.place ? `${c.place}º lugar${c.total ? ` de ${c.total}` 
 const compsOf = mid => S.competitions.filter(c => c.member_id === mid).sort((a, b) => b.date.localeCompare(a.date));
 const compCard = (c, showName) => `<button class="card comp" data-act="comp-edit" data-id="${esc(c.id)}"><span class="medal">${medal(c.place)}</span>
   <div class="card-main"><div class="card-t">${showName ? esc(memById(c.member_id)?.name || '—') : esc(c.name)}</div>
-  <div class="card-s">${showName ? esc(c.name) + ' · ' : ''}${fmtShort(c.date)}${c.category ? ' · ' + esc(c.category) : ''}</div>
+  <div class="card-s">${showName ? esc(c.name) + ' · ' : ''}${fmtShort(c.date)}${c.category ? ' · ' + esc(c.category) : ''}${fmtOf(c) && !(c.category || '').toLowerCase().includes(fmtOf(c).toLowerCase()) ? ' · ' + esc(fmtOf(c)) : ''}${c.rating ? ' · ' + COMP_RATING[c.rating].split(' ')[0] : ''}</div>
   <div class="card-s"><b style="color:var(--ink)">${placeTxt(c)}</b></div>
   ${c.notes ? `<div class="card-s comp-note">“${esc(c.notes)}”</div>` : ''}</div></button>`;
 function compStats(cs) {
@@ -2053,14 +2055,14 @@ function boxCompBanner() {
     <div class="stat"><div class="num">${b.athletes}</div><div class="small">${b.athletes === 1 ? 'Atleta participou' : 'Atletas participaram'}</div></div>
     <div class="stat"><div class="num" style="color:var(--gold)">${b.podiums}</div><div class="small">${b.podiums === 1 ? 'Pódio' : 'Pódios'} (1º ao 3º)</div></div></div>
     ${pl.length ? `<div class="places">${pl.map(([k, n]) => `<div class="place"><span>${k <= 3 ? medal(k) : k + 'º'}</span><b>${n}×</b><small>${k}º lugar</small></div>`).join('')}</div>` : ''}
-    <div class="group">🏆 Minhas competições</div>`;
+`;
 }
 function compMeView(mid) {
   const cs = compsOf(mid);
-  if (!cs.length) return boxCompBanner() + `<div class="empty">🏆 <b>Seu painel de conquistas</b><br>Já competiu? Toque em “+ Competição” e registre: nome, data, colocação e o que achou. Cada competição vira uma medalha aqui.</div>`;
+  if (!cs.length) return boxCompBanner() + `${boxStats()?.competitions ? '<div class="group">🏆 Minhas competições</div>' : ''}<div class="empty">🏆 <b>Seu painel de conquistas</b><br>Já competiu? Toque em “+ Competição” e registre: nome, data, colocação e o que achou. Cada competição vira uma medalha aqui.</div>`;
   const shelf = cs.filter(c => c.place && c.place <= 3);
-  return boxCompBanner() + compStats(cs) + (shelf.length ? `<div class="group">🏅 Pódios</div><div class="shelf">${shelf.map(c => `<div class="shelf-item"><span>${medal(c.place)}</span><small>${esc(c.name)}</small></div>`).join('')}</div>` : '')
-    + `<div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`;
+  return boxCompBanner() + '<div class="group">🏆 Minhas competições</div>' + compStats(cs) + (shelf.length ? `<div class="group">🏅 Pódios</div><div class="shelf">${shelf.map(c => `<div class="shelf-item"><span>${medal(c.place)}</span><small>${esc(c.name)}</small></div>`).join('')}</div>` : '')
+    + compAnalysis(cs) + `<div class="group">📋 Todas as minhas competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`;
 }
 function compBoxView() {
   const cs = S.competitions.filter(c => memById(c.member_id)).sort((a, b) => b.date.localeCompare(a.date));
@@ -2070,12 +2072,12 @@ function compBoxView() {
   const evs = Object.values(ev).sort((a, b) => b.date.localeCompare(a.date));
   const rank = {}; cs.forEach(c => { const r = rank[c.member_id] ||= { m: memById(c.member_id), n: 0, pod: 0 }; r.n++; if (c.place && c.place <= 3) r.pod++; });
   const top = Object.values(rank).sort((a, b) => b.pod - a.pod || b.n - a.n).slice(0, 10);
-  return `<p class="sub">Competições de todos os alunos. 🔒 Só os coaches veem esta visão. Cada aluno vê só as próprias competições e o total de competições do box (sem nomes nem pódios).</p>
+  return `<p class="sub">Competições de todos os alunos. Toque em um atleta para ver a análise dele. 🔒 Só os coaches veem esta visão. Cada aluno vê só as próprias competições e o total de competições do box (sem nomes nem pódios).</p>
     <div class="stats"><div class="stat"><div class="num">${athletes.size}</div><div class="small">${athletes.size === 1 ? 'Atleta competiu' : 'Atletas competiram'}</div></div>
     <div class="stat"><div class="num">${evs.length}</div><div class="small">${evs.length === 1 ? 'Competição' : 'Competições'}</div></div>
     <div class="stat"><div class="num" style="color:var(--gold)">${pod}</div><div class="small">${pod === 1 ? 'Pódio' : 'Pódios'} (top 3)</div></div>
     <div class="stat"><div class="num">${gold}</div><div class="small">🥇 ${gold === 1 ? 'Título' : 'Títulos'}</div></div></div>
-    <div class="group">🏆 Atletas do box</div><div class="list">${top.map((r, i) => `<button class="card" data-act="open-member" data-id="${esc(r.m.id)}"><span class="idx">${i + 1}</span><div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="card-s">${r.n === 1 ? '1 competição' : r.n + ' competições'}${r.pod ? ` · ${r.pod === 1 ? '1 pódio' : r.pod + ' pódios'}` : ''}</div></div><div class="card-v medals">${cs.filter(c => c.member_id === r.m.id && c.place).sort((a, b) => a.place - b.place).map(c => medal(c.place)).slice(0, 5).join('')}</div></button>`).join('')}</div>
+    <div class="group">🏆 Atletas do box</div><div class="list">${top.map((r, i) => `<button class="card" data-act="comp-ana" data-id="${esc(r.m.id)}"><span class="idx">${i + 1}</span><div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="card-s">${r.n === 1 ? '1 competição' : r.n + ' competições'}${r.pod ? ` · ${r.pod === 1 ? '1 pódio' : r.pod + ' pódios'}` : ''}</div></div><div class="card-v medals">${cs.filter(c => c.member_id === r.m.id && c.place).sort((a, b) => a.place - b.place).map(c => medal(c.place)).slice(0, 5).join('')}</div></button>`).join('')}</div>
     ${evs.map(e => `<div class="group">${esc(e.name)} · ${fmtShort(e.date)} · ${e.xs.length === 1 ? '1 atleta' : e.xs.length + ' atletas'}</div><div class="list">${e.xs.sort((a, b) => (a.place || 999) - (b.place || 999)).map(c => compCard(c, true)).join('')}</div>`).join('')}`;
 }
 /* ---- nomes de competição: sugestões e "você quis dizer" (só o nome; data diferente = outra competição) ---- */
@@ -2130,7 +2132,84 @@ function compNameUpdate() {
   const hi = $('#comp-hint'), box = $('#comp-name-other');
   if (hi) hi.innerHTML = box && box.hidden ? '' : compHint(inp.value);
 }
-const COMP_CATS = ['RX', 'Scaled', 'Intermediário', 'Iniciante', 'Master', 'Teen', 'Dupla', 'Dupla mista', 'Trio', 'Time'];
+const COMP_CATS = ['RX', 'Scaled', 'Intermediário', 'Iniciante', 'Master', 'Teen', 'Elite'];
+const COMP_FORMATS = ['Individual', 'Dupla', 'Dupla mista', 'Trio', 'Time'];
+const COMP_RATING = { 5: '🤩 Amei', 4: '😀 Gostei muito', 3: '🙂 Foi ok', 2: '😕 Não curti muito', 1: '😣 Não gostei' };
+const COMP_MOVES = ['Muscle-up', 'Bar muscle-up', 'Pull-up', 'Chest to bar', 'Toes to bar', 'Rope climb', 'Handstand push-up', 'Handstand walk', 'Double under',
+  'Wall ball', 'Thruster', 'Snatch', 'Clean', 'Clean and jerk', 'Deadlift', 'Front squat', 'Overhead squat', 'Burpee', 'Box jump', 'Pistol',
+  'Dumbbell', 'Kettlebell', 'Corrida', 'Remo', 'Bike', 'Ski', 'Sled', 'Fôlego (cardio)', 'Força / carga pesada', 'Ginástica', 'Estratégia / ritmo', 'Cabeça / nervosismo'];
+/** Formato: o que a pessoa escolheu ou, nos registros antigos, o que dá para ler da categoria. */
+const fmtOf = c => c.format || (/mista/i.test(c.category || '') ? 'Dupla mista' : /dupla/i.test(c.category || '') ? 'Dupla' : /trio/i.test(c.category || '') ? 'Trio' : /\b(time|equipe|team)\b/i.test(c.category || '') ? 'Time' : /individual/i.test(c.category || '') ? 'Individual' : '');
+/** "À frente de X% dos atletas" (precisa do total); null se não dá para calcular. */
+const aheadPct = c => c.place && c.total && c.total > 1 ? Math.round((c.total - c.place) / (c.total - 1) * 100) : c.place && c.total === 1 ? 100 : null;
+const avg = xs => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+const fmt1 = n => (Math.round(n * 10) / 10).toLocaleString('pt-BR');
+function movesPicker(name, title, cur) {
+  cur = cur || []; const extra = cur.filter(m => !COMP_MOVES.includes(m));
+  return `<details class="f moves"><summary><span>${title}</span><small data-sum>${cur.length ? esc(cur.join(', ')) : 'Toque para escolher'}</small></summary>
+    <div class="chips">${COMP_MOVES.map(m => `<label class="chip${cur.includes(m) ? ' on' : ''}"><input type="checkbox" name="${name}" value="${esc(m)}"${cur.includes(m) ? ' checked' : ''} hidden data-change="chk">${esc(m)}</label>`).join('')}</div>
+    <input name="${name}_other" value="${esc(extra.join(', '))}" placeholder="Outro? Escreva aqui (separe por vírgula)" data-input="movesum"></details>`;
+}
+const movesOf = (fd, name) => [...new Set(fd.getAll(name).map(String).concat(String(fd.get(name + '_other') || '').split(',').map(x => x.trim()).filter(Boolean)))];
+function compChart(pts) {
+  const W = 320, H = 130, L = 30, R = 18, T = 12, B = 22, n = pts.length;
+  const x = i => n === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (n - 1), y = v => T + (100 - v) / 100 * (H - T - B);
+  const grid = [0, 50, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${v}%</text>`).join('');
+  const lbl = pts.map((p, i) => (n <= 6 || i === 0 || i === n - 1 || i % Math.ceil(n / 5) === 0) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="var(--muted)">${p.date.slice(5, 7)}/${p.date.slice(2, 4)}</text>` : '').join('');
+  return `<svg class="comp-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução nas competições">${grid}
+    <polyline fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p, i) => `${x(i)},${y(p.v)}`).join(' ')}"/>
+    ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="4.5" fill="${p.place <= 3 ? 'var(--gold)' : 'var(--ink)'}"/>`).join('')}${lbl}</svg>`;
+}
+/** Análise individual: só o atleta e os coaches (a tabela já é protegida assim no banco). */
+function compAnalysis(cs, who) {
+  if (!cs.length) return '';
+  const asc = [...cs].sort((a, b) => a.date.localeCompare(b.date)), placed = asc.filter(c => c.place), pts = asc.filter(c => aheadPct(c) != null).map(c => ({ date: c.date, v: aheadPct(c), place: c.place }));
+  const avgPlace = avg(placed.map(c => c.place)), avgAhead = avg(pts.map(p => p.v));
+  let h = `<div class="group">📊 ${who ? 'Análise de ' + esc(who) : 'Minha análise'} <span class="small" style="font-weight:400">· 🔒 só ${who ? 'o atleta' : 'você'} e os coaches veem</span></div><div class="ana">`;
+  h += `<div class="stats stats3"><div class="stat"><div class="num">${avgPlace ? fmt1(avgPlace) + 'º' : '—'}</div><div class="small">Colocação média</div></div>
+    <div class="stat"><div class="num">${avgAhead != null ? Math.round(avgAhead) + '%' : '—'}</div><div class="small">Média à frente dos atletas</div></div>
+    <div class="stat"><div class="num">${cs.filter(c => c.place && c.place <= 10).length}</div><div class="small">Vezes no top 10</div></div></div>`;
+  const tips = [];
+  let trendTxt = '';
+  if (pts.length >= 2) {
+    h += `<div class="small" style="margin:6px 0 2px">Quanto mais alto, melhor: % dos atletas que ficaram para trás em cada competição.</div>${compChart(pts)}`;
+    const half = Math.floor(pts.length / 2), a = avg(pts.slice(0, half).map(p => p.v)), b = avg(pts.slice(-half).map(p => p.v)), d = b - a;
+    trendTxt = d >= 8 ? `📈 <b>Vem subindo!</b> Nas últimas competições ficou, em média, à frente de ${Math.round(b)}% dos atletas (antes eram ${Math.round(a)}%).`
+      : d <= -8 ? `📉 <b>Os resultados caíram um pouco</b> nas últimas (de ${Math.round(a)}% para ${Math.round(b)}% à frente). Vale conversar com o coach sobre o foco dos treinos.`
+      : `➡️ <b>Resultados estáveis:</b> em média à frente de ${Math.round(b)}% dos atletas.`;
+  } else if (placed.length >= 2) {
+    const l = placed[placed.length - 1].place, p = placed[placed.length - 2].place;
+    trendTxt = l < p ? `📈 <b>Subiu</b> do ${p}º para o ${l}º lugar na última competição.` : l > p ? `📉 Da penúltima (${p}º) para a última (${l}º) caiu um pouco.` : `➡️ Mesma colocação nas duas últimas (${l}º).`;
+    tips.push('💡 Coloque também “de quantos” atletas eram, para o gráfico de evolução aparecer.');
+  } else tips.push('💡 Registre mais competições (com colocação e “de quantos”) para ver o gráfico e se você vem subindo.');
+  if (trendTxt) tips.unshift(trendTxt);
+  const best = placed.reduce((m, c) => !m || c.place < m.place || (c.place === m.place && (aheadPct(c) || 0) > (aheadPct(m) || 0)) ? c : m, null);
+  if (best) tips.push(`${medal(best.place)} <b>Melhor resultado:</b> ${best.place}º lugar${best.total ? ` de ${best.total}` : ''} no ${esc(best.name)} (${fmtShort(best.date)}).`);
+  const byF = {}; cs.forEach(c => { const f = fmtOf(c); if (f) (byF[f] ||= []).push(c); });
+  const fs = Object.entries(byF).map(([f, xs]) => ({ f, n: xs.length, ahead: avg(xs.map(aheadPct).filter(v => v != null)), place: avg(xs.map(c => c.place).filter(Boolean)), rate: avg(xs.map(c => c.rating).filter(Boolean)) }));
+  if (fs.length >= 2) {
+    const sc = x => x.ahead != null ? x.ahead : x.place ? 100 - x.place : null, rk = fs.filter(x => sc(x) != null).sort((a, b) => sc(b) - sc(a));
+    if (rk.length >= 2) tips.push(`👥 <b>Melhores resultados em ${rk[0].f.toLowerCase()}</b>: ${rk.map(x => `${x.f} ${x.ahead != null ? `à frente de ${Math.round(x.ahead)}%` : `${fmt1(x.place)}º em média`} (${x.n}×)`).join(' · ')}.`);
+    const rr = fs.filter(x => x.rate).sort((a, b) => b.rate - a.rate);
+    if (rr.length >= 2 && rr[0].rate > rr[1].rate) tips.push(`❤️ <b>Curte mais competir em ${rr[0].f.toLowerCase()}</b> (${fmt1(rr[0].rate)} de 5) do que ${rr.slice(1).map(x => `em ${x.f.toLowerCase()} (${fmt1(x.rate)})`).join(' e ')}.`);
+  } else if (fs.length === 1 && cs.length >= 2) tips.push(`👥 Todas as competições registradas foram em ${fs[0].f.toLowerCase()}. Que tal experimentar outro formato?`);
+  const cnt = key => { const m = {}; cs.forEach(c => (c[key] || []).forEach(x => { m[x] = (m[x] || 0) + 1; })); return Object.entries(m).sort((a, b) => b[1] - a[1]); };
+  const hard = cnt('hard_moves'), good = cnt('good_moves');
+  if (hard.length) tips.push(`🎯 <b>Para treinar:</b> ${hard.slice(0, 6).map(([m, n]) => esc(m) + (n > 1 ? ` <span class="pill">${n}×</span>` : '')).join(', ')}.${hard[0][1] > 1 ? ` <b>${esc(hard[0][0])}</b> apareceu em ${hard[0][1]} competições: é o foco número 1.` : ''}`);
+  else tips.push('🎯 Ao editar uma competição, marque <b>onde sentiu dificuldade</b>: aqui aparece a lista do que treinar.');
+  if (good.length) tips.push(`💪 <b>Pontos fortes:</b> ${good.slice(0, 6).map(([m, n]) => esc(m) + (n > 1 ? ` <span class="pill">${n}×</span>` : '')).join(', ')}.`);
+  const last = asc[asc.length - 1], days = Math.round((new Date(todayStr()) - new Date(last.date)) / 864e5);
+  if (days > 120) tips.push(`🗓️ A última competição foi há ${Math.round(days / 30)} meses (${esc(last.name)}). Bora marcar a próxima?`);
+  return h + `<ul class="tips">${tips.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
+}
+function movesSum(d) {
+  if (!d) return; const xs = [...d.querySelectorAll('input[type=checkbox]:checked')].map(i => i.value).concat(String(d.querySelector('input[data-input]')?.value || '').split(',').map(x => x.trim()).filter(Boolean));
+  d.querySelector('[data-sum]').textContent = xs.length ? xs.join(', ') : 'Toque para escolher';
+}
+function sheetCompAna(mid) {
+  const m = memById(mid), cs = compsOf(mid);
+  openSheet(`${sheetHead('🏆 ' + esc(m?.name || ''), cs.length === 1 ? '1 competição' : cs.length + ' competições')}${compAnalysis(cs, firstName(m?.name || ''))}<div class="group">Competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`, { member: mid });
+}
 const compCatSelect = cur => { const other = cur && !COMP_CATS.includes(cur);
   return `<select name="category" data-change="compcat"><option value="">Escolha…</option>${COMP_CATS.map(k => `<option${k === cur ? ' selected' : ''}>${k}</option>`).join('')}<option value="__outra"${other ? ' selected' : ''}>✏️ Outra…</option></select>`; };
 function athOptions(q, sel) {
@@ -2153,8 +2232,12 @@ function sheetComp(c) {
       <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(c?.date || todayStr())}" required></label>
       <label class="f">Categoria (opcional)${compCatSelect(c?.category || '')}</label></div>
       <label class="f" id="comp-cat-other"${!c?.category || COMP_CATS.includes(c.category) ? ' hidden' : ''}>Escreva a categoria<input name="category_other" value="${esc(c?.category && !COMP_CATS.includes(c.category) ? c.category : '')}" placeholder="Ex.: Master 35+ Scaled"></label>
+      <div class="two"><label class="f">Formato<select name="format"><option value="">Escolha…</option>${COMP_FORMATS.map(k => `<option${k === (c ? fmtOf(c) : '') ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label class="f">Quanto curtiu?<select name="rating"><option value="">Escolha…</option>${[5, 4, 3, 2, 1].map(k => `<option value="${k}"${c?.rating === k ? ' selected' : ''}>${COMP_RATING[k]}</option>`).join('')}</select></label></div>
       <div class="two"><label class="f">Colocação<input name="place" inputmode="numeric" value="${esc(c?.place ?? '')}" placeholder="Ex.: 3"></label>
       <label class="f">De quantos? (opcional)<input name="total" inputmode="numeric" value="${esc(c?.total ?? '')}" placeholder="Ex.: 40"></label></div>
+      ${movesPicker('hard_moves', '🎯 Onde sentiu dificuldade? (para treinar)', c?.hard_moves)}
+      ${movesPicker('good_moves', '💪 Onde foi bem?', c?.good_moves)}
       <label class="f">O que você achou da competição?<textarea name="notes" placeholder="Como foi, o que aprendeu, o que quer melhorar…">${esc(c?.notes || '')}</textarea></label>
       <button class="btn wide">${c ? 'Salvar' : 'Registrar competição'}</button>
       ${c ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-comp">Apagar competição</button>' : ''}
@@ -2321,6 +2404,7 @@ const ACT = {
   'pr-det': el => prDetail(el.dataset.k),
   'fq-det': el => fqDetail(el.dataset.k),
   'comp-new': () => sheetComp(null),
+  'comp-ana': el => sheetCompAna(el.dataset.id),
   'comp-pick': el => compPick(el.dataset.name),
   'comp-edit': el => sheetComp(S.competitions.find(c => c.id === el.dataset.id)),
   'del-comp': () => guard(async () => { if (!confirm('Apagar esta competição?')) return; await DB.remove('competitions', S.ctx.comp.id); closeSheet(); await refresh(); toast('Competição apagada'); }),
@@ -2383,6 +2467,7 @@ const ACT = {
 };
 
 const CHANGE = {
+  chk: el => { el.closest('label')?.classList.toggle('on', el.checked); movesSum(el.closest('details')); },
   comppick: () => compPick(),
   compcat: el => { const o = $('#comp-cat-other'); if (!o) return; o.hidden = el.value !== '__outra'; if (!o.hidden) o.querySelector('input').focus(); },
   rankMov: el => { S.rankMov = el.value; render(); },
@@ -2495,7 +2580,7 @@ const FORM = {
     else if (sim && confirm(`Já existe a competição “${sim.name}”.\n\nÉ a mesma? Toque em OK para usar “${sim.name}” (assim não conta duas vezes).\nToque em Cancelar se for outra competição.`)) name = sim.name;
     const date = fd.get('date'); if (!date) throw new Error('Escolha a data');
     const int = k => { const v = String(fd.get(k) || '').replace(/\D/g, ''); return v ? Number(v) : null; };
-    const row = { name, date, category: String((fd.get('category') === '__outra' ? fd.get('category_other') : fd.get('category')) || '').trim() || null, place: int('place'), total: int('total'), notes: String(fd.get('notes') || '').trim() || null };
+    const row = { name, date, format: String(fd.get('format') || '') || null, rating: Number(fd.get('rating')) || null, hard_moves: movesOf(fd, 'hard_moves'), good_moves: movesOf(fd, 'good_moves'), category: String((fd.get('category') === '__outra' ? fd.get('category_other') : fd.get('category')) || '').trim() || null, place: int('place'), total: int('total'), notes: String(fd.get('notes') || '').trim() || null };
     if (row.place && row.total && row.place > row.total) throw new Error('A colocação não pode ser maior que o total de atletas');
     if (comp) await DB.update('competitions', comp.id, row); else await DB.insert('competitions', { member_id, ...row });
     closeSheet(); await refresh(); toast(comp ? 'Salvo' : row.place === 1 ? 'Campeão! 🥇 Parabéns!' : row.place && row.place <= 3 ? 'Pódio! 🏆 Parabéns!' : 'Competição registrada! 🏆');
@@ -2553,6 +2638,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
 document.addEventListener('input', e => {
   if (e.target.dataset?.input === 'compname') { compNameUpdate(); return; }
+  if (e.target.dataset?.input === 'movesum') { movesSum(e.target.closest('details')); return; }
   if (e.target.dataset?.input === 'athfind') { const sel = document.querySelector('form[data-form=comp] [name=member_id]'); if (sel) sel.innerHTML = athOptions(e.target.value, sel.value); return; }
   if (e.target.dataset?.input !== 'load' || !$('#lf')) return;
   const rm1 = Number($('#lf').dataset.rm1) || null, load = Number(String(e.target.value).replace(',', '.')) || null;

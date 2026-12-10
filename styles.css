@@ -305,3 +305,15 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .comp-hint .btn{margin-top:8px;display:block;width:100%}
 [hidden]{display:none!important}
 .ath-find{margin-bottom:8px}
+details.moves{border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--surface)}
+details.moves summary{list-style:none;cursor:pointer;padding:12px 0;display:flex;flex-direction:column;gap:2px;position:relative;padding-right:22px}
+details.moves summary::-webkit-details-marker{display:none}
+details.moves summary::after{content:'▾';position:absolute;right:0;top:12px;color:var(--muted);font-size:16px}
+details.moves[open] summary::after{content:'▴'}
+details.moves summary small{color:var(--muted);font-weight:400;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.moves .chips{margin:4px 0 10px}
+details.moves .chip{font-size:13px;padding:6px 11px}
+details.moves > input{margin-bottom:12px}
+.comp-chart{width:100%;height:auto;display:block;margin:4px 0 6px}
+.tips{list-style:none;margin:8px 0 6px;padding:0;display:flex;flex-direction:column;gap:8px}
+.tips li{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.45}
