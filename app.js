@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 56;
+const APP_VERSION = 57;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -290,8 +290,7 @@ function demoBackend() {
         return null;
       }
       if (fn === 'checkin_names') {
-        const mine = D.checkins.filter(c => c.member_id === meId && c.date === a.p_date).map(c => c.time);
-        return D.checkins.filter(c => c.date === a.p_date && mine.includes(c.time)).map(c => ({ slot: c.time, name: D.members.find(m => m.id === c.member_id)?.name })).sort((x, y) => x.name.localeCompare(y.name));
+        return D.checkins.filter(c => c.date === a.p_date).map(c => ({ slot: c.time, name: D.members.find(m => m.id === c.member_id)?.name })).sort((x, y) => x.name.localeCompare(y.name));
       }
       if (fn === 'checkin_counts') {
         const m = {}; D.checkins.filter(c => c.date === a.p_date).forEach(c => { m[c.time] = (m[c.time] || 0) + 1; });
@@ -846,12 +845,10 @@ async function loadCounts(date) {
     const rows = await DB.rpc('checkin_counts', { p_date: date }) || [];
     S.ciCounts[date] = Object.fromEntries(rows.map(r => [r.slot ?? r.time, Number(r.total)]));
   } catch (err) { S.ciCounts[date] = {}; toast(err.message); }
-  // nomes só da aula em que o aluno fez check-in (o banco não devolve os das outras)
+  // nomes de quem marcou em cada aula: o aluno vê antes de escolher o horário
   S.ciNames = S.ciNames || {};
-  if (S.checkins.some(c => c.member_id === S.me.id && c.date === date)) {
-    try { const ns = await DB.rpc('checkin_names', { p_date: date }) || []; const by = {}; ns.forEach(r => { (by[r.slot] ||= []).push(r.name); }); S.ciNames[date] = by; }
-    catch { S.ciNames[date] = {}; }
-  } else S.ciNames[date] = {};
+  try { const ns = await DB.rpc('checkin_names', { p_date: date }) || []; const by = {}; ns.forEach(r => { (by[r.slot] ||= []).push(r.name); }); S.ciNames[date] = by; }
+  catch { S.ciNames[date] = {}; }
   if (S.tab === 'checkin' && S.ciDate === date && !S.view) render();
 }
 function countAt(date, time) {
@@ -923,11 +920,12 @@ function checkinView() {
     else if (blocked) btn = pill('eq', '🔒 Bloqueado');
     else btn = `<button class="btn sm" data-act="ci-do" data-time="${esc(s.time)}">Fazer check-in</button>`;
     const names = admin ? S.checkins.filter(c => c.date === date && c.time === s.time).map(c => memById(c.member_id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'))
-      : mine ? (S.ciNames?.[date]?.[s.time] || [S.me.name]) : [];
+      : (S.ciNames?.[date]?.[s.time] || (mine ? [S.me.name] : []));
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
       <div class="card-main"><div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
       ${admin ? `<div class="names">${names.length ? names.map(esc).join(' · ') : '<span class="small">Ninguém fez check-in.</span>'}</div>`
-        : mine ? `<div class="names"><span class="small">Quem vai treinar com você:</span><br>${names.map(n => n === S.me.name ? `<b>${esc(n)} (você)</b>` : esc(n)).join(' · ')}</div>` : ''}</div>`;
+        : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === t && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${names.map(n => n === S.me.name ? `<b>${esc(n)} (você)</b>` : esc(n)).join(' · ')}</div>`
+        : date === t && !isClosed ? '<div class="names"><span class="small">Ninguém marcou ainda. Seja o primeiro! 💪</span></div>' : ''}</div>`;
   }).join('')}</div>`;
   if (!admin) h += `<h2 class="h2">Sua frequência</h2>${freqHTML(S.me.id, true)}`;
   return h;
@@ -1449,8 +1447,8 @@ function alunosView() {
     ${F !== 'all' ? `<div class="row" style="margin:-4px 0 10px"><span class="small">Mostrando: <b>${groups[F][0]}</b> (${shown.length})</span><span class="spacer"></span><button class="btn sm ghost" data-act="set" data-k="alFilter" data-v="all">Mostrar todos</button></div>` : ''}
     <p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
     ${shown.length ? '' : '<div class="empty">Ninguém aqui.</div>'}<div class="list">${shown.map((m, i) => `<button class="card" data-act="open-member" data-id="${esc(m.id)}"><span class="idx">${i + 1}</span>
-      <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s" style="overflow-wrap:anywhere">${esc(m.phone || m.email)}</div>${m.active && m.user_id ? `<div class="card-s">📱 ${seenTxt(m)}</div>` : ''}</div>
-      <div class="card-v pills">${st(m)}${m.active && ['late', 'soon'].includes(payInfo(m).st) ? payPill(m) : ''}</div></button>`).join('')}</div>`;
+      <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s ell">${esc(m.phone || m.email)}</div>${m.active && m.user_id ? `<div class="card-s ell">📱 ${seenTxt(m)}</div>` : ''}
+      <div class="tags">${st(m)}${m.active && ['late', 'soon'].includes(payInfo(m).st) ? payPill(m) : ''}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
 }
 
 /* ---- Conta ---- */
@@ -1485,8 +1483,8 @@ async function doBackup() {
 function contaView() {
   const lb = lastBackup();
   return `<h1 class="h1">Conta</h1>
-    <div class="stats"><div class="stat"><div class="small">Nome</div><div class="card-t">${esc(S.me.name)}</div></div>
-    <div class="stat"><div class="small">E-mail</div><div class="card-t" style="overflow-wrap:anywhere">${esc(S.me.email)}</div></div></div>
+    <div class="kcard me-info"><div><div class="small">Nome</div><div class="card-t">${esc(S.me.name)}</div></div>
+    <div><div class="small">E-mail</div><div class="card-t ell" title="${esc(S.me.email)}">${esc(S.me.email)}</div></div></div>
     ${joinedOf(S.me) ? `<div class="rk-me"><span class="num">🏅</span><span><b>Você está no ${esc(GYM)} há ${esc(tenureTxt(joinedOf(S.me)))}</b><br><span class="small">Desde ${fmtDate(joinedOf(S.me))}. Obrigado por fazer parte! 💪</span></span></div>` : ''}
     ${S.me.is_admin ? `<div class="group" id="backup">Cópia de segurança</div>
     <div class="invite">Baixa um arquivo com todos os dados do app: alunos, PRs, treinos, scores e check-ins. Guarde no Arquivos do iPhone, no e-mail ou no WhatsApp. Se um dia der algum problema, dá para restaurar tudo a partir dele.<br><br>
