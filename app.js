@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 72;
+const APP_VERSION = 73;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -623,6 +623,14 @@ function eventView(id) {
 }
 
 /* ---- Evolução ---- */
+/** Lista de alunos da Evolução (coach): você primeiro, depois os ativos; filtra pelo que foi digitado. */
+function evoOptions(q, sel) {
+  const k = normTxt(q), me = S.me, hit = m => !k || normTxt(m.name).includes(k);
+  const xs = S.members.filter(m => m.id !== me.id && (m.active || m.id === sel) && hit(m));
+  const opts = (hit(me) || 'eu'.startsWith(k) ? [[me.id, `👤 Eu (${shortName(me.name)})`]] : []).concat(xs.map(m => [m.id, m.name + (m.active ? '' : ' (inativo)')]));
+  if (!opts.length) return '<option value="">Ninguém com esse nome</option>';
+  return (opts.some(([id]) => id === sel) ? '' : `<option value="">Escolha… (${opts.length})</option>`) + opts.map(([id, n]) => `<option value="${esc(id)}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+}
 function evoTarget() {
   if (!coach()) return S.me.id;
   if (!memById(S.evoMember)) S.evoMember = (S.members.find(m => !m.is_admin) || S.me).id;
@@ -635,7 +643,7 @@ function evoView() {
   if (S.evoMode == null) S.evoMode = '';
   h += seg('evoMode', [['', '📈 PRs'], ['comp', '🏆 Competições']]);
   if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
-  if (admin) h += `<label class="f">Aluno<select data-change="evoMember">${S.members.map(m => `<option value="${esc(m.id)}"${m.id === mid ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`;
+  if (admin) h += `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>`;
   else h += '<p class="sub">Seus recordes e como você está evoluindo. Já tem PRs de antes? Toque em “+ Adicionar PR” e coloque a data em que fez. Sua melhor marca entra no ranking; o histórico completo só você vê.</p>';
   const mine = S.pr_results.filter(r => r.member_id === mid);
   const movIds = [...new Set(mine.map(resMov).filter(Boolean))].filter(movById);
@@ -2559,7 +2567,7 @@ const CHANGE = {
   comppick: () => compPick(),
   compcat: el => { const o = $('#comp-cat-other'); if (!o) return; o.hidden = el.value !== '__outra'; if (!o.hidden) o.querySelector('input').focus(); },
   rankMov: el => { S.rankMov = el.value; render(); },
-  evoMember: el => { S.evoMember = el.value; render(); },
+  evoMember: el => { if (!el.value) return; S.evoMember = el.value; render(); },
   photo: el => { const f = el.files?.[0]; $('#photoname').textContent = f ? '✓ ' + f.name : '📷 Tirar foto ou escolher da galeria'; },
   mvunit: el => { $('#kindbox').hidden = el.value !== 'kg'; },
   oldmov: el => { $('#oldval').innerHTML = oldFieldsFor(S.ctx.member, movById(el.value), null, ''); },
@@ -2728,6 +2736,9 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
 document.addEventListener('input', e => {
   if (e.target.dataset?.input === 'compname') { compNameUpdate(); return; }
+  if (e.target.dataset?.input === 'evofind') { const sel = e.target.parentElement.querySelector('select'), v = e.target.value; if (!sel) return;
+    sel.innerHTML = evoOptions(v, normTxt(v) ? '' : S.evoMember); const real = [...sel.options].filter(o => o.value);
+    if (real.length === 1) { S.evoMember = real[0].value; render(); } return; }
   if (e.target.dataset?.input === 'movesum') { movesSum(e.target.closest('details')); return; }
   if (e.target.dataset?.input === 'athfind') { const sel = document.querySelector('form[data-form=comp] [name=member_id]'); if (sel) sel.innerHTML = athOptions(e.target.value, sel.value); return; }
   if (e.target.dataset?.input !== 'load' || !$('#lf')) return;
