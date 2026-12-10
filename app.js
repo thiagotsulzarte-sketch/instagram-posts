@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 52;
+const APP_VERSION = 53;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1279,7 +1279,7 @@ function receiptBox() {
     : `Oi! Aqui é ${S.me.name}. Meu check-in no app do ${GYM} está bloqueado. Minha mensalidade está em dia, segue o comprovante (ou: tenho um problema).`;
   const l = waLink({ phone: S.coachPhone }, msg);
   return `<div class="receipt"><b>💬 Sua mensalidade está em dia?</b><span>Já enviou o comprovante de pagamento? Se não enviou, ou se tem qualquer problema, clique aqui.</span>
-    ${l ? `<a class="btn wide wa" href="${esc(l)}" target="_blank" rel="noopener">📲 Clique aqui · falar com ${esc(S.coachName ? firstName(S.coachName) : 'o coach')} no WhatsApp</a>` : '<span class="small">Fale com a administração no box.</span>'}</div>`;
+    ${l ? `<a class="btn wide wa" href="${esc(l)}" target="_blank" rel="noopener">📲 Clique aqui · falar com a administração</a>` : '<span class="small">Fale com a administração no box.</span>'}</div>`;
 }
 function lateBanner() {
   if (!needsHelp()) return '';

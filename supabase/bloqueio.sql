@@ -59,7 +59,7 @@ begin
   if v_h between 7 and 22 then
     insert into _o
     select m.id, 'blocked', m.blocked_at::text, 'Seu acesso ao check-in está bloqueado',
-           'Sua mensalidade está em dia? Já enviou o comprovante? Se não enviou ou tem qualquer problema, toque aqui e fale com o coach no WhatsApp.', './#checkin'
+           'Sua mensalidade está em dia? Já enviou o comprovante? Se não enviou ou tem qualquer problema, toque aqui e fale com a administração.', './#checkin'
     from members m
     where m.active and not m.is_admin and m.checkin_blocked and m.blocked_at is not null and m.blocked_at > now() - interval '1 day';
   end if;
@@ -72,7 +72,7 @@ begin
                 when m.paid_until = v_today then 'Sua mensalidade vence hoje'
                 else 'Sua mensalidade está vencida' end,
            case when m.paid_until >= v_today then 'Faça o pagamento para não perder o acesso ao treino e ao check-in.'
-                else 'Sua mensalidade está em dia? Já enviou o comprovante? Se não enviou ou tem qualquer problema, toque aqui e fale com o coach no WhatsApp.' end, './'
+                else 'Sua mensalidade está em dia? Já enviou o comprovante? Se não enviou ou tem qualquer problema, toque aqui e fale com a administração.' end, './'
     from members m
     where m.active and not m.is_admin and m.paid_until is not null and m.paid_until <= v_today + 1;
 
