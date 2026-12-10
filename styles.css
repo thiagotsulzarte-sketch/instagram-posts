@@ -294,3 +294,10 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .shelf-item span{font-size:34px;line-height:1}
 .shelf-item small{font-size:12px;color:var(--muted);font-weight:600;line-height:1.2}
 .card-v.medals{font-size:22px;letter-spacing:2px}
+.places{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:18px}
+.place{background:var(--surface);border-radius:12px;padding:10px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px}
+.place span{font-size:22px;line-height:1.1;font-weight:800}
+.place b{font-size:15px}
+.place small{font-size:11px;color:var(--muted);font-weight:600}
+.stats.stats3{grid-template-columns:repeat(3,1fr)}
+.stats3 .stat .num{font-size:26px}

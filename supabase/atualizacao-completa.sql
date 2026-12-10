@@ -311,3 +311,18 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.box_competitions() from public, anon;
 grant execute on function public.box_competitions() to authenticated;
+
+-- Para todos: resumo do box sem nomes (competições, atletas, pódios e quantas vezes ficou do 1º ao 10º lugar).
+create or replace function public.box_comp_stats() returns json
+language sql stable security definer set search_path = public as $$
+  select case when not exists (select 1 from members me where me.id = my_member_id() and me.active) then null else
+  json_build_object(
+    'competitions', (select count(distinct (lower(trim(c.name)), c.date)) from competitions c join members m on m.id = c.member_id),
+    'athletes', (select count(distinct c.member_id) from competitions c join members m on m.id = c.member_id),
+    'podiums', (select count(*) from competitions c join members m on m.id = c.member_id where c.place between 1 and 3),
+    'places', (select coalesce(json_object_agg(place, n), '{}'::json) from (
+       select c.place, count(*) n from competitions c join members m on m.id = c.member_id where c.place between 1 and 10 group by c.place) x)
+  ) end
+$$;
+revoke execute on function public.box_comp_stats() from public, anon;
+grant execute on function public.box_comp_stats() to authenticated;
