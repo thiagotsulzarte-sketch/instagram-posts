@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 57;
+const APP_VERSION = 58;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1189,6 +1189,13 @@ function nextBday(m) {
 const bdayList = () => S.members.filter(m => m.active && m.birth_date).map(m => ({ m, ...nextBday(m) })).sort((a, b) => a.days - b.days || a.m.name.localeCompare(b.m.name, 'pt-BR'));
 const bdayMsg = m => `Parabéns, ${firstName(m.name)}! 🎉🎂 Toda a família ${GYM} te deseja um feliz aniversário, muita saúde e muitos PRs! 💪`;
 /** "da Stephanie", "do Coach Thiago": artigo pelo sexo cadastrado (sem sexo: "de"). */
+/** Nome padronizado: "LARISSA MORAES" -> "Larissa Moraes", "ana de souza" -> "Ana de Souza", "( VITOR )Claudemir" -> "(Vitor) Claudemir". */
+const NAME_LOW = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'di', 'du']);
+const normName = n => String(n || '').replace(/\(\s*([^)]*?)\s*\)\s*/g, '($1) ').trim().split(/\s+/).map((w, i) => {
+  const lw = w.toLocaleLowerCase('pt-BR'), cap = x => x.split('-').map(p => p.charAt(0).toLocaleUpperCase('pt-BR') + p.slice(1)).join('-');
+  if (lw.startsWith('(')) return '(' + cap(lw.slice(1));
+  return i > 0 && NAME_LOW.has(lw) ? lw : cap(lw);
+}).join(' ');
 const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? `${w[0]} ${w[w.length - 1]}` : w[0] || ''; };
 const bdayWho = b => `${b.sex === 'F' ? 'da' : b.sex === 'M' ? 'do' : 'de'} ${b.is_admin ? 'Coach ' + firstName(b.name) : shortName(b.name)}`;
 /** Aniversariantes de hoje: coach calcula com a lista completa; aluno recebe só os nomes pelo banco. */
@@ -2317,10 +2324,10 @@ const FORM = {
     const m = S.ctx.member;
     const extra = { birth_date: fd.get('birth_date') || null, joined_at: fd.get('joined_at') || null, paid_until: fd.get('paid_until') || null };
     if (m) {
-      await DB.update('members', m.id, { name: String(fd.get('name')).trim(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null, ...extra });
+      await DB.update('members', m.id, { name: normName(fd.get('name')), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null, ...extra });
       closeSheet(); await refresh(); toast('Salvo'); return;
     }
-    const row = { name: String(fd.get('name')).trim(), email: String(fd.get('email')).trim().toLowerCase(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null, ...extra };
+    const row = { name: normName(fd.get('name')), email: String(fd.get('email')).trim().toLowerCase(), sex: fd.get('sex') || null, phone: String(fd.get('phone') || '').trim() || null, ...extra };
     const created = await DB.insert('members', row);
     await loadAll(); render(); sheetMember(memById(created.id) || created); toast('Aluno adicionado. Envie o convite!');
   }
@@ -2394,7 +2401,7 @@ const LOGIN = {
   },
   async reset(fd) { await DB.resetPw(String(fd.get('email')).trim()); loginScreen('login', 'Se o e-mail estiver cadastrado, você vai receber um link para criar uma nova senha.'); },
   async newpw(fd) { await DB.updatePw(fd.get('password')); RECOVERY = false; toast('Senha alterada'); await afterLogin(); },
-  async setup(fd) { await DB.rpc('claim_admin', { p_name: String(fd.get('name')).trim() }); await afterLogin(); },
+  async setup(fd) { await DB.rpc('claim_admin', { p_name: normName(fd.get('name')) }); await afterLogin(); },
   async claim(fd) { pendingCode = String(fd.get('code')).trim(); await DB.rpc('claim_member', { p_code: pendingCode }); await afterLogin(); }
 };
 
