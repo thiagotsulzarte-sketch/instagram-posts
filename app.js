@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 65;
+const APP_VERSION = 66;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2105,10 +2105,19 @@ function compSimilar(typed) {
   }
   return best ? { name: best, same: false } : null;
 }
-function compNameChips(typed) {
-  const k = compKey(typed), all = compNameList();
-  const xs = (k ? all.filter(n => compKey(n).includes(k) || compSimilar(typed)?.name === n) : all).slice(0, 12);
-  return xs.map(n => `<button type="button" class="chip${k && compKey(n) === k ? ' on' : ''}" data-act="comp-pick" data-name="${esc(n)}">${esc(n)}</button>`).join('');
+/** Lista (setinha) com as competições do box + "Outra" para escrever. */
+function compNameSelect(cur) {
+  const all = compNameList(), k = compKey(cur), hit = k ? all.find(n => compKey(n) === k) : '';
+  return `<select name="comp_pick" data-change="comppick"><option value="">Escolha… (${all.length})</option>${all.map(n => `<option${n === hit ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="__outra"${k && !hit ? ' selected' : ''}>✏️ Outra (escrever o nome)</option></select>`;
+}
+function compPick(v) {
+  const f = document.querySelector('form[data-form=comp]'); if (!f) return;
+  const sel = f.querySelector('[name=comp_pick]'), inp = f.querySelector('[name=name]'), box = $('#comp-name-other');
+  if (sel && v !== undefined) { const o = [...sel.options].find(x => x.value === v); sel.value = o ? v : '__outra'; }
+  const cur = sel ? sel.value : '__outra';
+  if (cur === '__outra') { if (box?.hidden) { box.hidden = false; if (v === undefined) { inp.value = ''; inp.focus(); } } }
+  else { if (box) box.hidden = true; inp.value = cur; }
+  compNameUpdate();
 }
 function compHint(typed) {
   const s = compSimilar(typed);
@@ -2118,9 +2127,8 @@ function compHint(typed) {
 }
 function compNameUpdate() {
   const inp = document.querySelector('form[data-form=comp] [name=name]'); if (!inp) return;
-  const v = inp.value, ch = $('#comp-chips'), hi = $('#comp-hint');
-  if (ch) { const html = compNameChips(v); ch.innerHTML = html; ch.hidden = !html; }
-  if (hi) hi.innerHTML = compHint(v);
+  const hi = $('#comp-hint'), box = $('#comp-name-other');
+  if (hi) hi.innerHTML = box && box.hidden ? '' : compHint(inp.value);
 }
 const COMP_CATS = ['RX', 'Scaled', 'Intermediário', 'Iniciante', 'Master', 'Teen', 'Dupla', 'Dupla mista', 'Trio', 'Time'];
 const compCatSelect = cur => { const other = cur && !COMP_CATS.includes(cur);
@@ -2138,9 +2146,10 @@ function sheetComp(c) {
   openSheet(`${sheetHead(c ? 'Editar competição' : 'Nova competição', c && admin ? esc(memById(c.member_id)?.name || '') : '')}
     <form data-form="comp" novalidate>
       ${admin && !c ? `<label class="f">Atleta<input class="ath-find" placeholder="🔎 Digite para buscar o atleta" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
-      <label class="f">Nome da competição<input name="name" value="${esc(c?.name || '')}" placeholder="Digite ou toque em uma abaixo" autocomplete="off" data-input="compname" required></label>
-      ${compNameList().length ? `<div class="small comp-chips-t">Competições que o box já registrou · toque para usar:</div><div class="chips comp-chips" id="comp-chips">${compNameChips(c?.name || '')}</div>` : ''}
-      <div id="comp-hint">${c ? '' : compHint(c?.name || '')}</div>
+      ${(() => { const has = compNameList().length, inList = c && compNameList().some(n => compKey(n) === compKey(c.name));
+        return `<label class="f">Nome da competição${has ? compNameSelect(c?.name || '') : ''}</label>
+      <label class="f" id="comp-name-other"${has && (!c || inList) ? ' hidden' : ''}>${has ? 'Escreva o nome' : ''}<input name="name" value="${esc(c?.name || '')}" placeholder="Ex.: Kvra Games" autocomplete="off" data-input="compname"></label>`; })()}
+      <div id="comp-hint"></div>
       <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(c?.date || todayStr())}" required></label>
       <label class="f">Categoria (opcional)${compCatSelect(c?.category || '')}</label></div>
       <label class="f" id="comp-cat-other"${!c?.category || COMP_CATS.includes(c.category) ? ' hidden' : ''}>Escreva a categoria<input name="category_other" value="${esc(c?.category && !COMP_CATS.includes(c.category) ? c.category : '')}" placeholder="Ex.: Master 35+ Scaled"></label>
@@ -2312,7 +2321,7 @@ const ACT = {
   'pr-det': el => prDetail(el.dataset.k),
   'fq-det': el => fqDetail(el.dataset.k),
   'comp-new': () => sheetComp(null),
-  'comp-pick': el => { const inp = document.querySelector('form[data-form=comp] [name=name]'); if (!inp) return; inp.value = el.dataset.name; compNameUpdate(); },
+  'comp-pick': el => compPick(el.dataset.name),
   'comp-edit': el => sheetComp(S.competitions.find(c => c.id === el.dataset.id)),
   'del-comp': () => guard(async () => { if (!confirm('Apagar esta competição?')) return; await DB.remove('competitions', S.ctx.comp.id); closeSheet(); await refresh(); toast('Competição apagada'); }),
   'skip-open': () => { const { wod, member } = S.ctx; closeSheet(); sheetSkip(wod, member); },
@@ -2374,6 +2383,7 @@ const ACT = {
 };
 
 const CHANGE = {
+  comppick: () => compPick(),
   compcat: el => { const o = $('#comp-cat-other'); if (!o) return; o.hidden = el.value !== '__outra'; if (!o.hidden) o.querySelector('input').focus(); },
   rankMov: el => { S.rankMov = el.value; render(); },
   evoMember: el => { S.evoMember = el.value; render(); },
@@ -2479,7 +2489,7 @@ const FORM = {
   },
   async comp(fd) {
     const { comp } = S.ctx, member_id = comp?.member_id || S.ctx.member || fd.get('member_id'); if (!member_id) throw new Error('Escolha o atleta');
-    let name = String(fd.get('name') || '').trim().replace(/\s+/g, ' '); if (!name) throw new Error('Digite o nome da competição');
+    let name = String(fd.get('name') || '').trim().replace(/\s+/g, ' '); if (!name) throw new Error('Escolha ou escreva o nome da competição');
     const sim = comp && compKey(comp.name) === compKey(name) ? null : compSimilar(name);
     if (sim?.same) name = sim.name; // mesmo nome escrito diferente: usa o que já existe
     else if (sim && confirm(`Já existe a competição “${sim.name}”.\n\nÉ a mesma? Toque em OK para usar “${sim.name}” (assim não conta duas vezes).\nToque em Cancelar se for outra competição.`)) name = sim.name;

@@ -301,10 +301,6 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .place small{font-size:11px;color:var(--muted);font-weight:600}
 .stats.stats3{grid-template-columns:repeat(3,1fr)}
 .stats3 .stat .num{font-size:26px}
-.comp-chips-t{margin:-6px 0 6px}
-.comp-chips{margin-bottom:10px}
-.comp-chips .chip{font-size:13px;padding:6px 12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.comp-chips .chip.on{background:var(--blue);color:var(--blue-ink);border-color:var(--blue)}
 .comp-hint{background:var(--surface2);border:1px solid var(--gold);border-radius:12px;padding:10px 12px;margin:0 0 14px;font-size:14px;line-height:1.4}
 .comp-hint .btn{margin-top:8px;display:block;width:100%}
 [hidden]{display:none!important}
