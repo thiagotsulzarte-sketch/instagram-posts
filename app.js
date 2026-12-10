@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 70;
+const APP_VERSION = 71;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1406,13 +1406,14 @@ function payView() {
   const row = (m, sub, btns) => `<div class="away"><button class="card-main lnk" data-act="open-member" data-id="${esc(m.id)}"><div class="card-t">${payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}</div><div class="card-s">${sub}</div></button>
     <div class="row" style="gap:6px;justify-content:flex-end">${btns}</div></div>`;
   const payBtn = m => `<button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
+  const T = (k, v, label, color) => `<button class="stat stat-btn" data-act="pay-det" data-k="${k}"><div class="num"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="small">${label}</div><div class="small tap">ver quem ›</div></button>`;
   let h = `<div class="stats">
-      <div class="stat"><div class="num">${paying.length}<span class="small">/${ms.length - free.length}</span></div><div class="small">Em dia (pagando)</div></div>
-      <div class="stat"><div class="num" style="color:${late.length ? 'var(--accent-text)' : 'inherit'}">${late.length}</div><div class="small">Vencidos (bloqueados)</div></div>
-      <div class="stat"><div class="num">${soon.length}</div><div class="small">Vencem em ${SOON_DAYS} dias</div></div>
-      <div class="stat"><div class="num">${paidMonth.length}</div><div class="small">Pagaram em ${MESES_LONGOS[+mk.slice(5) - 1]}${sum ? ` · ${brl(sum)}` : ''}</div></div>
-      <div class="stat"><div class="num">${came7.size}</div><div class="small">Treinaram nos últimos 7 dias</div></div>
-      <div class="stat"><div class="num">${came30.size}</div><div class="small">Treinaram nos últimos 30 dias</div></div></div>`;
+      ${T('ok', `${paying.length}<span class="small">/${ms.length - free.length}</span>`, 'Em dia (pagando)')}
+      ${T('late', late.length, 'Vencidos (bloqueados)', late.length ? 'var(--accent-text)' : '')}
+      ${T('soon', soon.length, `Vencem em ${SOON_DAYS} dias`)}
+      ${T('paid', paidMonth.length, `Pagaram em ${MESES_LONGOS[+mk.slice(5) - 1]}${sum ? ` · ${brl(sum)}` : ''}`)}
+      ${T('c7', came7.size, 'Treinaram nos últimos 7 dias')}
+      ${T('c30', came30.size, 'Treinaram nos últimos 30 dias')}</div>`;
   h += `<div class="group">Vencidos · não conseguem fazer check-in nem ver o treino</div>${late.length ? `<div class="list">${late.map(m => row(m, `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso${came30.has(m.id) ? '' : ' · sem treinar há 30 dias'}`, `${waBtn(m, chargeMsg(m), 'Cobrar')}${payBtn(m)}`)).join('')}</div>` : '<div class="empty">Ninguém vencido. 🙌</div>'}`;
   if (soon.length) h += `<div class="group">Vencem nos próximos ${SOON_DAYS} dias</div><div class="list">${soon.map(m => row(m, `${payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`}`, `${waBtn(m, remindMsg(m), 'Lembrar')}${payBtn(m)}`)).join('')}</div>`;
   if (paidMonth.length) h += `<div class="group">Pagamentos em ${MESES_LONGOS[+mk.slice(5) - 1]}</div><div class="list">${paidMonth.slice().sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))).map(p => { const m = memById(p.member_id); return m ? row(m, `Pagou ${fmtShort(p.paid_at)} · ${plural(p.months, 'mês', 'meses')}${p.amount ? ' · ' + brl(p.amount) : ''} · agora vence ${fmtShort(p.new_until)}`, pill('up', '✓ Pago')) : ''; }).join('')}</div>`;
@@ -1422,6 +1423,28 @@ function payView() {
   return h;
 }
 
+/** Detalhe de cada número da aba Pagamentos (abre numa folha). */
+function payDetail(k) {
+  const ms = payMembers(), t = todayStr(), mk = t.slice(0, 7), mes = MESES_LONGOS[+mk.slice(5) - 1];
+  const st = m => payInfo(m).st, byName = xs => xs.slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')), byDue = xs => xs.slice().sort((a, b) => a.paid_until.localeCompare(b.paid_until));
+  const card = (m, i, sub, right) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub}</div></div>${right ? `<div class="card-v row" style="gap:6px">${right}</div>` : ''}</div>`;
+  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => card(m, i, sub(m), right ? right(m) : '')).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
+  const show = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
+  const payBtn = m => `<button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
+  const lastTxt = m => { const l = lastCheckin(m.id); return l ? `último treino ${l === t ? 'hoje' : fmtShort(l).slice(0, 5)}` : 'ainda sem check-in no app'; };
+  if (k === 'ok') { const xs = byDue(ms.filter(m => ['ok', 'soon'].includes(st(m)))); return show('Em dia (pagando)', plural(xs.length, 'pessoa'), list(xs, m => `Pago até ${fmtShort(m.paid_until)}${st(m) === 'soon' ? ' · vence em breve' : ''}`)); }
+  if (k === 'late') { const xs = byDue(ms.filter(m => st(m) === 'late')); return show('Vencidos (bloqueados)', plural(xs.length, 'pessoa'), list(xs, m => `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso`, m => waBtn(m, chargeMsg(m), 'Cobrar') + payBtn(m))); }
+  if (k === 'soon') { const xs = byDue(ms.filter(m => st(m) === 'soon')); return show(`Vencem em ${SOON_DAYS} dias`, plural(xs.length, 'pessoa'), list(xs, m => payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`, m => waBtn(m, remindMsg(m), 'Lembrar') + payBtn(m))); }
+  if (k === 'paid') { const ps = S.member_payments.filter(p => String(p.paid_at).slice(0, 7) === mk && memById(p.member_id)).sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))), sum = ps.reduce((s2, p) => s2 + Number(p.amount || 0), 0);
+    return show(`Pagaram em ${mes}`, `${plural(ps.length, 'pagamento')}${sum ? ' · ' + brl(sum) : ''}`, ps.length ? `<div class="list">${ps.map((p, i) => card(memById(p.member_id), i, `Pagou ${fmtShort(p.paid_at)} · ${plural(p.months, 'mês', 'meses')}${p.amount ? ' · ' + brl(p.amount) : ''} · agora vence ${fmtShort(p.new_until)}`, '')).join('')}</div>` : '<div class="empty">Nenhum pagamento registrado neste mês.</div>'); }
+  if (k === 'c7' || k === 'c30') { const n = k === 'c7' ? 7 : 30, came = new Set(S.checkins.filter(c => c.date > addDays(-n) && c.date <= t).map(c => c.member_id));
+    const all = byName(S.members.filter(m => m.active)), yes = all.filter(m => came.has(m.id)), no = all.filter(m => !came.has(m.id));
+    const cnt = m => S.checkins.filter(c => c.member_id === m.id && c.date > addDays(-n) && c.date <= t).length;
+    const miss = m => `Oi, ${firstName(m.name)}! Sentimos sua falta no ${GYM} 💪 Bora treinar essa semana?`;
+    return show(`Treinaram nos últimos ${n} dias`, `${plural(yes.length, 'pessoa')} · ${no.length} não ${no.length === 1 ? 'treinou' : 'treinaram'}`,
+      list(yes.sort((a, b) => cnt(b) - cnt(a) || a.name.localeCompare(b.name, 'pt-BR')), m => `${plural(cnt(m), 'treino')} · ${lastTxt(m)}`)
+      + `<div class="group">Não treinaram nos últimos ${n} dias · ${no.length}</div>` + list(no, m => lastTxt(m), m => waBtn(m, miss(m), 'Chamar'))); }
+}
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 function parseMoney(v) {
   let s = String(v ?? '').replace(/[^\d,.]/g, ''); if (!s) return null;
@@ -2441,6 +2464,7 @@ const ACT = {
   'emp-det': el => empDetail(el.dataset.k),
   'pr-det': el => prDetail(el.dataset.k),
   'fq-det': el => fqDetail(el.dataset.k),
+  'pay-det': el => payDetail(el.dataset.k),
   'comp-new': () => sheetComp(null),
   'comp-next': () => sheetComp(null, true),
   'comp-ana': el => sheetCompAna(el.dataset.id),
