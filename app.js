@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 49;
+const APP_VERSION = 50;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -440,6 +440,27 @@ function prStats() {
   const per = st.map(m => { const mine = rs.filter(r => r.member_id === m.id); return { m, n: mine.length, month: mine.filter(r => r.date.slice(0, 7) === mk).length, beats: beats.filter(b => b.r.member_id === m.id).length, last: mine.reduce((a, r) => !a || r.date > a ? r.date : a, '') }; });
   return { st, rs, beats, per, mk };
 }
+const pTile = (k, v, label, color) => `<button class="stat stat-btn" data-act="pr-det" data-k="${k}"><div class="num"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="small">${label}</div><div class="small tap">ver quem ›</div></button>`;
+/** Detalhe dos quadrinhos do Resumo de PRs. */
+function prDetail(k) {
+  const P = prStats(), mk = P.mk, fmtR = (mv, unit, r) => unit === 'reps' && isLoad(mv) ? `${fmtVal('reps', r.value)} reps` : fmtFull(unit, r.value);
+  const byName = xs => xs.slice().sort((a, b) => a.m.name.localeCompare(b.m.name, 'pt-BR'));
+  const nameBtn = m => `<button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button>`;
+  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map(x => `<div class="card"><div class="card-main">${nameBtn(x.m)}<div class="card-s">${sub(x)}</div></div>${right ? `<div class="card-v" style="text-align:right">${right(x)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty">Ninguém por aqui.</div>';
+  const invite = m => `Oi, ${firstName(m.name)}! Tudo bem? Já lançou seus PRs no app do ${GYM}? É só ir na aba PRs e tocar em "+ Lançar meu PR". Assim você acompanha sua evolução e aparece no ranking! 🏆💪`;
+  const S2 = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
+  const marks = x => `${plural(x.n, 'marca')}${x.beats ? ` · ${plural(x.beats, 'PR batido', 'PRs batidos')}` : ''} · última ${fmtShort(x.last)}`;
+  const beatRows = bs => bs.length ? `<div class="list">${bs.slice().sort((a, b) => b.r.date.localeCompare(a.r.date)).map(b => { const m = memById(b.r.member_id) || { id: '', name: '—' };
+    return `<div class="card"><div class="card-main">${nameBtn(m)}<div class="card-s">${esc(b.mv.name)}${isLoad(b.mv) ? ' · ' + esc(seriesLabel(seriesKey(b.r))) : ''} · ${fmtShort(b.r.date)}</div></div>
+      <div class="card-v" style="text-align:right"><div class="num" style="font-size:18px">${esc(fmtR(b.mv, b.unit, b.r))}</div><div class="small">antes ${esc(fmtR(b.mv, b.unit, b.prev))}</div></div></div>`; }).join('')}</div>` : '<div class="empty">Nenhum PR batido ainda.</div>';
+  if (k === 'did') { const xs = P.per.filter(x => x.n).sort((a, b) => b.n - a.n); return S2('Já lançaram PR', plural(xs.length, 'pessoa'), list(xs, marks)); }
+  if (k === 'never') { const xs = byName(P.per.filter(x => !x.n)); return S2('Nunca lançaram PR', plural(xs.length, 'pessoa'), list(xs, x => x.m.user_id ? 'Já entrou no app' : 'Convite pendente', x => waBtn(x.m, invite(x.m), 'Incentivar'))); }
+  if (k === 'month') { const xs = P.per.filter(x => x.month).sort((a, b) => b.month - a.month); return S2(`Lançaram em ${monthName(mk)}`, plural(xs.length, 'pessoa'), list(xs, x => `${plural(x.month, 'marca')} no mês · ${plural(x.n, 'marca')} no total`)); }
+  if (k === 'marks') { const by = {}; P.rs.forEach(r => { by[r.mov] = (by[r.mov] || 0) + 1; }); const xs = P.per.filter(x => x.n).sort((a, b) => b.n - a.n);
+    return S2('Marcas lançadas', `${P.rs.length} no total`, `<div class="group">Por movimento</div><div class="ktable-wrap"><table class="ktable"><thead><tr><th>Movimento</th><th>Marcas</th></tr></thead><tbody>${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<tr><td>${esc(movById(id).name)}</td><td>${n}</td></tr>`).join('')}</tbody></table></div><div class="group">Por pessoa</div>${list(xs, marks)}`); }
+  if (k === 'beats') return S2('PRs batidos', `${P.beats.length} no total`, beatRows(P.beats));
+  if (k === 'beatsMonth') { const bs = P.beats.filter(b => b.r.date.slice(0, 7) === mk); return S2(`PRs batidos em ${monthName(mk)}`, `${bs.length} no mês`, beatRows(bs)); }
+}
 function prOverview() {
   const P = prStats(), total = P.st.length, did = P.per.filter(x => x.n), never = P.per.filter(x => !x.n), monthDid = P.per.filter(x => x.month);
   const pc = n => total ? Math.round(n / total * 100) : 0, beatsMonth = P.beats.filter(b => b.r.date.slice(0, 7) === P.mk);
@@ -451,12 +472,12 @@ function prOverview() {
   const invite = m => `Oi, ${firstName(m.name)}! Tudo bem? Já lançou seus PRs no app do ${GYM}? É só ir na aba PRs e tocar em "+ Lançar meu PR". Assim você acompanha sua evolução e aparece no ranking! 🏆💪`;
   return `<p class="sub">Todos os ativos, incluindo os coaches. "Marca" = qualquer resultado lançado. "PR batido" = resultado melhor que o anterior do aluno no mesmo movimento.</p>
     <div class="stats">
-      <div class="stat"><div class="num">${did.length}<span class="small">/${total}</span></div><div class="small">Já lançaram PR · ${pc(did.length)}%</div></div>
-      <div class="stat"><div class="num">${never.length}</div><div class="small">Nunca lançaram · ${pc(never.length)}%</div></div>
-      <div class="stat"><div class="num">${monthDid.length}</div><div class="small">Lançaram em ${monthName(P.mk)} · ${pc(monthDid.length)}%</div></div>
-      <div class="stat"><div class="num">${P.rs.length}</div><div class="small">Marcas lançadas no total</div></div>
-      <div class="stat"><div class="num" style="color:${C_IN}">${P.beats.length}</div><div class="small">PRs batidos no total</div></div>
-      <div class="stat"><div class="num" style="color:${C_IN}">${beatsMonth.length}</div><div class="small">PRs batidos em ${monthName(P.mk)}</div></div></div>
+      ${pTile('did', `${did.length}<span class="small">/${total}</span>`, `Já lançaram PR · ${pc(did.length)}%`)}
+      ${pTile('never', never.length, `Nunca lançaram · ${pc(never.length)}%`)}
+      ${pTile('month', monthDid.length, `Lançaram em ${monthName(P.mk)} · ${pc(monthDid.length)}%`)}
+      ${pTile('marks', P.rs.length, 'Marcas lançadas no total')}
+      ${pTile('beats', P.beats.length, 'PRs batidos no total', C_IN)}
+      ${pTile('beatsMonth', beatsMonth.length, `PRs batidos em ${monthName(P.mk)}`, C_IN)}</div>
     <div class="group">🏆 Quem mais lança PR</div>
     ${top.length ? `<div class="kcard klist">${top.map((x, i) => `<button class="krow krow3 lnk" data-act="open-member" data-id="${esc(x.m.id)}"><span class="kt">${MEDAL[i] || i + 1}</span><span class="kname">${esc(x.m.name)}<small>${plural(x.n, 'marca')}${x.beats ? ` · ${plural(x.beats, 'PR batido', 'PRs batidos')}` : ''}</small></span>${meter(x.n, maxN, C_IN)}</button>`).join('')}</div>` : '<div class="empty">Ninguém lançou PR ainda.</div>'}
     ${beatsMonth.length ? `<div class="group">🔥 PRs batidos em ${monthName(P.mk)}</div><div class="list">${beatsMonth.sort((a, b) => b.r.date.localeCompare(a.r.date)).slice(0, 15).map(b => { const m = memById(b.r.member_id);
@@ -2039,6 +2060,7 @@ const ACT = {
   'rank-evo': el => { if (!coach() && el.dataset.member !== S.me.id) return; S.view = { name: 'movement', member: el.dataset.member, mov: S.rankMov, key: S.rankKey }; render(); scrollTo(0, 0); },
   'open-mov': el => { S.view = { name: 'movement', member: el.dataset.member, mov: el.dataset.mov, key: el.dataset.key }; render(); scrollTo(0, 0); },
   'emp-det': el => empDetail(el.dataset.k),
+  'pr-det': el => prDetail(el.dataset.k),
   progress: () => { S.view = { name: 'progress' }; render(); scrollTo(0, 0); },
   'new-wod': () => sheetWod(null),
   'edit-wod': el => sheetWod(wodById(el.dataset.id)),
