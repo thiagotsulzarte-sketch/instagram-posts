@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 53;
+const APP_VERSION = 54;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -299,6 +299,7 @@ function demoBackend() {
       }
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
+      if (fn === 'birthdays_today') { const t = todayStr().slice(5); return D.members.filter(m => m.active && m.birth_date && m.birth_date.slice(5) === t).map(m => ({ id: m.id, name: m.name, sex: m.sex, is_admin: m.is_admin })); }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
       if (fn === 'coach_contact') { const c = D.members.find(m => m.is_admin && m.phone); return { name: c?.name || 'Coach', phone: c?.phone || '11999990000' }; }
       if (fn === 'coach_whatsapp') return D.members.find(m => m.is_admin && m.phone)?.phone || '11999990000';
@@ -328,6 +329,7 @@ async function loadAll() {
   S.loadedKey = releaseKey();
   S.ciCounts = {}; S.ciNames = {};
   S.members.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  if (S.me && !S.me.is_admin) { try { S.bdays = (await DB.rpc('birthdays_today')) || []; } catch { S.bdays = []; } }
 }
 
 /* ---- resultados e séries ----
@@ -749,7 +751,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + tenureMeCard() + pushCard()}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + bdayLineMe() + tenureMeCard() + pushCard()}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => wodReleased(w.date));
   const tm = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tm);
@@ -1138,8 +1140,20 @@ function nextBday(m) {
 }
 const bdayList = () => S.members.filter(m => m.active && m.birth_date).map(m => ({ m, ...nextBday(m) })).sort((a, b) => a.days - b.days || a.m.name.localeCompare(b.m.name, 'pt-BR'));
 const bdayMsg = m => `Parabéns, ${firstName(m.name)}! 🎉🎂 Toda a família ${GYM} te deseja um feliz aniversário, muita saúde e muitos PRs! 💪`;
+/** "da Stephanie", "do Coach Thiago": artigo pelo sexo cadastrado (sem sexo: "de"). */
+const shortName = n => { const w = String(n || '').trim().split(/\s+/); return w.length > 1 ? `${w[0]} ${w[w.length - 1]}` : w[0] || ''; };
+const bdayWho = b => `${b.sex === 'F' ? 'da' : b.sex === 'M' ? 'do' : 'de'} ${b.is_admin ? 'Coach ' + firstName(b.name) : shortName(b.name)}`;
+/** Aniversariantes de hoje: coach calcula com a lista completa; aluno recebe só os nomes pelo banco. */
+const todayBdays = () => S.me?.is_admin ? bdayList().filter(x => x.days === 0).map(x => ({ id: x.m.id, name: x.m.name, sex: x.m.sex, is_admin: x.m.is_admin, age: x.age, m: x.m })) : (S.bdays || []);
 function bdayCard() {
-  return bdayList().filter(x => x.days === 0).map(x => `<div class="alert bday"><span class="cake">🎂</span><span><b>Hoje é aniversário de ${esc(x.m.name)}</b><br><span class="small">${plural(x.age, 'ano')}</span></span><span class="spacer"></span>${waBtn(x.m, bdayMsg(x.m), 'Parabéns')}</div>`).join('');
+  return todayBdays().map(b => `<div class="alert bday"><span class="cake">🎂</span><span><b>Hoje é aniversário ${esc(bdayWho(b))}</b>${b.age ? `<br><span class="small">${plural(b.age, 'ano')}</span>` : ''}</span><span class="spacer"></span>${b.m ? waBtn(b.m, bdayMsg(b.m), 'Parabéns') : ''}</div>`).join('');
+}
+/** Para o aluno: uma linha só com todos os aniversariantes do dia. */
+function bdayLineMe() {
+  const bs = todayBdays(); if (!bs.length) return '';
+  const mine = bs.find(b => b.id && b.id === S.me?.id), others = bs.filter(b => b !== mine);
+  const join = xs => xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
+  return `${mine ? `<div class="alert bday"><span class="cake">🎉</span><span><b>Hoje é o seu aniversário! Parabéns!</b><br><span class="small">Toda a família ${esc(GYM)} te deseja muita saúde e muitos PRs 💪</span></span></div>` : ''}${others.length ? `<div class="alert bday"><span class="cake">🎂</span><span><b>Hoje é aniversário ${esc(join(others.map(bdayWho)))}</b><br><span class="small">Dá os parabéns no treino! 🎉</span></span></div>` : ''}`;
 }
 function bdayView() {
   const list = bdayList(), missing = S.members.filter(m => m.active && !m.birth_date && !m.is_admin).length;
@@ -1376,11 +1390,12 @@ function alunosView() {
   if (mode === 'datas' || mode === 'niver' || mode === 'casa') return h + datesView();
   const ms = S.members, F = S.alFilter || 'all';
   const groups = { all: ['Cadastrados', () => true], app: ['Já criaram a senha', m => m.active && !!m.user_id], pend: ['Convite pendente', m => m.active && !m.user_id],
+    hoje: ['Não abriram o app hoje', m => m.active && !!m.user_id && !m.is_admin && seenDays(m) >= 1],
     off: [`Sem abrir o app há ${OFF_DAYS}+ dias`, m => m.active && !!m.user_id && !m.is_admin && seenDays(m) >= OFF_DAYS], in: ['Inativos', m => !m.active] };
   const nIn = ms.filter(groups.in[1]).length;
   const tile = k => `<button class="stat stat-btn${F === k ? ' on' : ''}" data-act="set" data-k="alFilter" data-v="${k}"><div class="num">${ms.filter(groups[k][1]).length}</div><div class="small">${groups[k][0]}</div></button>`;
   const shown = ms.filter(groups[F][1]);
-  return h + `<div class="stats">${tile('all')}${tile('app')}${tile('pend')}${tile('off')}${nIn ? tile('in') : ''}</div>
+  return h + `<div class="stats">${tile('all')}${tile('app')}${tile('pend')}${tile('hoje')}${tile('off')}${nIn ? tile('in') : ''}</div>
     ${F !== 'all' ? `<div class="row" style="margin:-4px 0 10px"><span class="small">Mostrando: <b>${groups[F][0]}</b> (${shown.length})</span><span class="spacer"></span><button class="btn sm ghost" data-act="set" data-k="alFilter" data-v="all">Mostrar todos</button></div>` : ''}
     <p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
     ${shown.length ? '' : '<div class="empty">Ninguém aqui.</div>'}<div class="list">${shown.map((m, i) => `<button class="card" data-act="open-member" data-id="${esc(m.id)}"><span class="idx">${i + 1}</span>
