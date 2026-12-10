@@ -254,3 +254,8 @@ button.attempt{width:100%;background:none;border:0;border-bottom:1px solid var(-
 .feel-row{display:flex;flex-wrap:wrap;gap:8px;font-size:26px;padding:12px 14px}
 .alert.prog{border-color:var(--line);background:var(--surface)}
 .stat .tap{color:var(--muted);font-size:11px;margin-top:6px;opacity:.8}
+.krow3{grid-template-columns:28px 1fr 30%;width:100%;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.krow3:has(.kn){grid-template-columns:4px 1fr 30% 40px}
+.kname{font-weight:600;font-size:14px;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.kname small{color:var(--muted);font-weight:500;font-size:12px}
+.card-main .meter{margin-top:8px}

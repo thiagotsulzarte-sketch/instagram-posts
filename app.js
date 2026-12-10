@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 45;
+const APP_VERSION = 46;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -415,11 +415,55 @@ const back = () => ''; // o botão Voltar agora fica fixo no topo
 const sexOk = memberId => !S.sex || memById(memberId)?.sex === S.sex;
 
 /* ---- PRs ---- */
+
+/* ---- resumo de PRs para o coach: quem lançou, quem não lançou, quem mais bate PR ---- */
+function prStats() {
+  const t = todayStr(), mk = t.slice(0, 7);
+  const st = S.members.filter(m => m.active && !m.is_admin), ids = new Set(st.map(m => m.id));
+  const rs = S.pr_results.filter(r => ids.has(r.member_id)).map(r => ({ ...r, mov: resMov(r), date: resDate(r) })).filter(r => r.mov && r.date && movById(r.mov));
+  // novo PR = resultado melhor que todos os anteriores do aluno no mesmo movimento e tipo
+  const groups = {}; rs.forEach(r => { const mv = movById(r.mov), k = `${r.member_id}|${r.mov}|${isLoad(mv) ? seriesKey(r) : ''}`; (groups[k] ||= []).push(r); });
+  const beats = [];
+  Object.values(groups).forEach(xs => { xs.sort((a, b) => a.date.localeCompare(b.date) || String(a.created_at).localeCompare(String(b.created_at))); const mv = movById(xs[0].mov), unit = isLoad(mv) ? seriesUnit(mv, seriesKey(xs[0])) : mv.unit;
+    let best = null; xs.forEach(r => { if (best && isBetter(unit, r.value, best.value)) beats.push({ r, prev: best, mv, unit }); if (!best || isBetter(unit, r.value, best.value)) best = r; }); });
+  const per = st.map(m => { const mine = rs.filter(r => r.member_id === m.id); return { m, n: mine.length, month: mine.filter(r => r.date.slice(0, 7) === mk).length, beats: beats.filter(b => b.r.member_id === m.id).length, last: mine.reduce((a, r) => !a || r.date > a ? r.date : a, '') }; });
+  return { st, rs, beats, per, mk };
+}
+function prOverview() {
+  const P = prStats(), total = P.st.length, did = P.per.filter(x => x.n), never = P.per.filter(x => !x.n), monthDid = P.per.filter(x => x.month);
+  const pc = n => total ? Math.round(n / total * 100) : 0, beatsMonth = P.beats.filter(b => b.r.date.slice(0, 7) === P.mk);
+  const top = P.per.filter(x => x.n).sort((a, b) => b.n - a.n || b.beats - a.beats).slice(0, 10), maxN = Math.max(1, ...top.map(x => x.n));
+  const movs = {}; P.rs.forEach(r => { movs[r.mov] = (movs[r.mov] || 0) + 1; });
+  const topMovs = Object.entries(movs).sort((a, b) => b[1] - a[1]).slice(0, 6), maxM = Math.max(1, ...topMovs.map(x => x[1]));
+  const t = todayStr(), evs = S.pr_events.filter(e => e.date <= t).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  const fmtR = (mv, unit, r) => unit === 'reps' && isLoad(mv) ? `${fmtVal('reps', r.value)} reps` : fmtFull(unit, r.value);
+  const invite = m => `Oi, ${firstName(m.name)}! Tudo bem? Já lançou seus PRs no app do ${GYM}? É só ir na aba PRs e tocar em "+ Lançar meu PR". Assim você acompanha sua evolução e aparece no ranking! 🏆💪`;
+  return `<p class="sub">Só alunos ativos (sem contar os coaches). "Marca" = qualquer resultado lançado. "PR batido" = resultado melhor que o anterior do aluno no mesmo movimento.</p>
+    <div class="stats">
+      <div class="stat"><div class="num">${did.length}<span class="small">/${total}</span></div><div class="small">Já lançaram PR · ${pc(did.length)}%</div></div>
+      <div class="stat"><div class="num">${never.length}</div><div class="small">Nunca lançaram · ${pc(never.length)}%</div></div>
+      <div class="stat"><div class="num">${monthDid.length}</div><div class="small">Lançaram em ${monthName(P.mk)} · ${pc(monthDid.length)}%</div></div>
+      <div class="stat"><div class="num">${P.rs.length}</div><div class="small">Marcas lançadas no total</div></div>
+      <div class="stat"><div class="num" style="color:${C_IN}">${P.beats.length}</div><div class="small">PRs batidos no total</div></div>
+      <div class="stat"><div class="num" style="color:${C_IN}">${beatsMonth.length}</div><div class="small">PRs batidos em ${monthName(P.mk)}</div></div></div>
+    <div class="group">🏆 Quem mais lança PR</div>
+    ${top.length ? `<div class="kcard klist">${top.map((x, i) => `<button class="krow krow3 lnk" data-act="open-member" data-id="${esc(x.m.id)}"><span class="kt">${MEDAL[i] || i + 1}</span><span class="kname">${esc(x.m.name)}<small>${plural(x.n, 'marca')}${x.beats ? ` · ${plural(x.beats, 'PR batido', 'PRs batidos')}` : ''}</small></span>${meter(x.n, maxN, C_IN)}</button>`).join('')}</div>` : '<div class="empty">Ninguém lançou PR ainda.</div>'}
+    ${beatsMonth.length ? `<div class="group">🔥 PRs batidos em ${monthName(P.mk)}</div><div class="list">${beatsMonth.sort((a, b) => b.r.date.localeCompare(a.r.date)).slice(0, 15).map(b => { const m = memById(b.r.member_id);
+      return `<div class="card"><div class="card-main"><div class="card-t">${esc(m?.name || '—')}</div><div class="card-s">${esc(b.mv.name)}${isLoad(b.mv) ? ' · ' + esc(seriesLabel(seriesKey(b.r))) : ''} · ${fmtShort(b.r.date)}</div></div>
+        <div class="card-v" style="text-align:right"><div class="num" style="font-size:18px">${esc(fmtR(b.mv, b.unit, b.r))}</div><div class="small">antes ${esc(fmtR(b.mv, b.unit, b.prev))}</div></div></div>`; }).join('')}</div>` : ''}
+    ${evs.length ? `<div class="group">Participação nos dias de PR</div><div class="list">${evs.map(e => { const mv = movById(e.movement_id); if (!mv) return ''; const n = new Set(S.pr_results.filter(r => r.event_id === e.id && P.st.some(m => m.id === r.member_id)).map(r => r.member_id)).size;
+      return `<button class="card" data-act="open-event" data-id="${esc(e.id)}"><div class="card-main"><div class="card-t">${esc(mv.name)}${isLoad(mv) ? ` · ${esc(eventLabel(e))}` : ''}</div><div class="card-s">${fmtShort(e.date)} · ${n} de ${total} alunos lançaram</div>${meter(n, total, C_IN)}</div><div class="card-v"><div class="num">${pc(n)}%</div></div></button>`; }).join('')}</div>` : ''}
+    ${topMovs.length ? `<div class="group">Movimentos com mais marcas</div><div class="kcard klist">${topMovs.map(([id, n]) => `<div class="krow krow3"><span class="kt"></span><span class="kname">${esc(movById(id).name)}</span>${meter(n, maxM, C_IN)}<span class="kn">${n}</span></div>`).join('')}</div>` : ''}
+    <div class="group">Ainda não lançaram nenhum PR (${never.length})</div>
+    ${never.length ? `<div class="list">${never.sort((a, b) => a.m.name.localeCompare(b.m.name, 'pt-BR')).map(x => `<div class="card"><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(x.m.id)}" style="padding:0;text-align:left">${esc(x.m.name)}</button><div class="card-s">${x.m.user_id ? 'Já entrou no app' : 'Convite pendente'}</div></div>${waBtn(x.m, invite(x.m), 'Incentivar')}</div>`).join('')}</div>` : '<div class="empty">Todo mundo já lançou pelo menos um PR. 🎉</div>'}`;
+}
+
 function prsView() {
   const admin = coach();
   let h = `<div class="row"><h1 class="h1">PRs</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-event">+ Marcar PR</button>' : `<button class="btn sm" data-act="add-old" data-member="${esc(S.me.id)}">+ Lançar meu PR</button>`}</div>`;
-  h += seg('prMode', [['dias', 'Dias de PR'], ['ranking', '🏆 Ranking']]);
+  h += seg('prMode', [['dias', 'Dias de PR'], ['ranking', '🏆 Ranking']].concat(admin ? [['resumo', '📊 Resumo']] : []));
   if (S.prMode === 'ranking') return h + rankingView();
+  if (S.prMode === 'resumo' && admin) return h + prOverview();
   h += admin ? `<p class="sub">Escolha o movimento, o tipo (RM ou máx. repetições) e a data. Cada aluno lança o próprio resultado.</p>`
     : `<p class="sub">Já fez um PR antes do app ou fora do dia marcado? Toque em <b>“+ Lançar meu PR”</b>, escolha o movimento e a data em que fez. Abaixo, os PRs marcados pelo coach.</p>`;
   if (!S.pr_events.length) return h + `<div class="empty">${admin ? 'Nenhum PR marcado ainda. Toque em “+ Marcar PR”.' : 'O coach ainda não marcou nenhum PR. Seus PRs antigos você lança na aba Evolução.'}</div>`;
