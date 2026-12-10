@@ -88,6 +88,15 @@ begin
   where c.created_at > now() - interval '2 hours' and p.last is not null and c.date - p.last >= 5
     and a.is_admin and a.active and a.id <> m.id;
 
+  -- Aluno: check-in bloqueado manualmente pelo coach (uma vez por bloqueio, das 7h às 22h)
+  if v_h between 7 and 22 then
+    insert into _o
+    select m.id, 'blocked', m.blocked_at::text, 'Seu acesso ao check-in está bloqueado',
+           'Sua mensalidade está em dia? Já enviou o comprovante? Se não enviou ou tem qualquer problema, toque aqui e fale com o coach no WhatsApp.', './#checkin'
+    from members m
+    where m.active and not m.is_admin and m.checkin_blocked and m.blocked_at is not null and m.blocked_at > now() - interval '1 day';
+  end if;
+
   if v_h between 9 and 21 then
     -- Aluno: mensalidade (amanhã, hoje e todo dia depois de vencida até pagar)
     insert into _o
@@ -96,7 +105,7 @@ begin
                 when m.paid_until = v_today then 'Sua mensalidade vence hoje'
                 else 'Sua mensalidade está vencida' end,
            case when m.paid_until >= v_today then 'Faça o pagamento para não perder o acesso ao treino e ao check-in.'
-                else 'Você não consegue fazer check-in nem ver o treino. Entre em contato com a administração.' end, './'
+                else 'Sua mensalidade está em dia? Já enviou o comprovante? Se não enviou ou tem qualquer problema, toque aqui e fale com o coach no WhatsApp.' end, './'
     from members m
     where m.active and not m.is_admin and m.paid_until is not null and m.paid_until <= v_today + 1;
 

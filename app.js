@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 51;
+const APP_VERSION = 52;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -300,6 +300,7 @@ function demoBackend() {
       if (fn === 'ranking_data') return D.pr_results.map(r => { const m = D.members.find(x => x.id === r.member_id), e = D.pr_events.find(x => x.id === r.event_id);
         return m?.active ? { id: r.id, member_id: r.member_id, name: m.name, sex: m.sex, movement_id: e ? e.movement_id : r.movement_id, date: e ? e.date : r.date, kind: r.kind || 'rm', rm_reps: r.rm_reps || 1, pct: r.pct ?? null, load: r.load ?? null, value: r.value } : null; }).filter(Boolean);
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
+      if (fn === 'coach_contact') { const c = D.members.find(m => m.is_admin && m.phone); return { name: c?.name || 'Coach', phone: c?.phone || '11999990000' }; }
       if (fn === 'coach_whatsapp') return D.members.find(m => m.is_admin && m.phone)?.phone || '11999990000';
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
@@ -904,7 +905,6 @@ function checkinView() {
     h += `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in abre só no dia da aula.</p>`;
   }
   const blocked = !admin && (!!S.me.checkin_blocked || meLate());
-  if (!admin && S.me.checkin_blocked) h += `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Seu check-in está bloqueado</b><br><span class="small">Entre em contato com o administrador para liberar.</span></span></div>`;
   const slots = slotsFor(date);
   const dayMine = S.checkins.some(c => c.member_id === S.me.id && c.date === date);
   if (!slots.length) h += `<div class="empty">Sem aulas ${date === t ? 'hoje' : 'neste dia'}.</div>`;
@@ -1265,17 +1265,27 @@ const lateList = () => coach() ? payMembers().filter(m => payInfo(m).st === 'lat
 
 /** Faixa piscando para o aluno com mensalidade vencida (aparece em todas as abas). */
 /** Caixinha "já paguei": abre o WhatsApp do coach para o aluno mandar o comprovante. */
-async function loadCoachPhone() { if (S.coachPhone !== undefined || !S.me || S.me.is_admin || !meLate()) return; try { S.coachPhone = (await DB.rpc('coach_whatsapp')) || ''; } catch { S.coachPhone = ''; } }
+const needsHelp = () => !!S.me && !S.me.is_admin && (meLate() || !!S.me.checkin_blocked);
+async function loadCoachPhone() {
+  if (S.coachPhone !== undefined || !needsHelp()) return;
+  try { const c = await DB.rpc('coach_contact'); S.coachPhone = c?.phone || ''; S.coachName = c?.name || ''; }
+  catch { try { S.coachPhone = (await DB.rpc('coach_whatsapp')) || ''; } catch { S.coachPhone = ''; } }
+}
+/** Caixinha de ajuda (mensalidade vencida ou check-in bloqueado): botão abre o WhatsApp do coach. */
 function receiptBox() {
-  if (!meLate()) return '';
-  const l = waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Já paguei minha mensalidade do ${GYM}. Segue o comprovante de pagamento:`);
-  return `<div class="receipt"><b>💬 Já pagou?</b><span>Se você já pagou e sua mensalidade não está atrasada, envie o comprovante de pagamento. Assim que a administração confirmar, seu acesso é liberado.</span>
-    ${l ? `<a class="btn wide wa" href="${esc(l)}" target="_blank" rel="noopener">📎 Enviar comprovante no WhatsApp</a>` : '<span class="small">Fale com a administração no box.</span>'}</div>`;
+  if (!needsHelp()) return '';
+  const late = meLate();
+  const msg = late ? `Oi! Aqui é ${S.me.name}. Sobre minha mensalidade do ${GYM}: segue o comprovante de pagamento (ou: tenho um problema).`
+    : `Oi! Aqui é ${S.me.name}. Meu check-in no app do ${GYM} está bloqueado. Minha mensalidade está em dia, segue o comprovante (ou: tenho um problema).`;
+  const l = waLink({ phone: S.coachPhone }, msg);
+  return `<div class="receipt"><b>💬 Sua mensalidade está em dia?</b><span>Já enviou o comprovante de pagamento? Se não enviou, ou se tem qualquer problema, clique aqui.</span>
+    ${l ? `<a class="btn wide wa" href="${esc(l)}" target="_blank" rel="noopener">📲 Clique aqui · falar com ${esc(S.coachName ? firstName(S.coachName) : 'o coach')} no WhatsApp</a>` : '<span class="small">Fale com a administração no box.</span>'}</div>`;
 }
 function lateBanner() {
-  if (!meLate()) return '';
-  const p = payInfo(S.me);
-  return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(p.due).slice(0, 5)}</b><span>Entre em contato com a administração para liberar o treino do dia e o check-in.</span></div>${receiptBox()}`;
+  if (!needsHelp()) return '';
+  if (meLate()) { const p = payInfo(S.me);
+    return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(p.due).slice(0, 5)}</b><span>Seu acesso ao treino do dia e ao check-in está bloqueado.</span></div>${receiptBox()}`; }
+  return `<div class="late-banner" role="alert"><b>🔒 Seu acesso ao check-in está bloqueado</b><span>Enquanto estiver bloqueado, você não consegue fazer check-in nas aulas.</span></div>${receiptBox()}`;
 }
 function soonCardMe() {
   if (S.me?.is_admin) return '';
@@ -1974,7 +1984,7 @@ function sheetMember(m) {
 }
 
 /* ================= ações ================= */
-async function refresh() { await loadAll(); S.rk = null; render(); }
+async function refresh() { await loadAll(); if (S.me) S.me = S.members.find(m => m.id === S.me.id) || S.me; await loadCoachPhone(); S.rk = null; render(); }
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {
@@ -2041,7 +2051,7 @@ const ACT = {
   'slot-del': el => guard(async () => { await DB.remove('class_slots', el.dataset.id); await loadAll(); render(); sheetSlots(); }),
   'toggle-block': () => guard(async () => {
     const m = S.ctx.member, b = !m.checkin_blocked;
-    if (b && !confirm(`Bloquear o check-in de ${m.name}? Quando tentar fazer check-in, vai aparecer para entrar em contato com o administrador.`)) return;
+    if (b && !confirm(`Bloquear o check-in de ${m.name}? Ele(a) recebe uma notificação e vê no app um aviso com botão para falar com você no WhatsApp.`)) return;
     await DB.update('members', m.id, { checkin_blocked: b });
     await loadAll(); render(); sheetMember(memById(m.id)); toast(b ? 'Check-in bloqueado' : 'Check-in liberado');
   }),
