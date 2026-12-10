@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 47;
+const APP_VERSION = 48;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -391,7 +391,7 @@ function render() {
   const right = S.me.is_admin
     ? `<div class="mode" role="group" aria-label="Visão"><button class="${coach() ? 'on' : ''}" data-act="mode" data-v="coach">Coach</button><button class="${coach() ? '' : 'on'}" data-act="mode" data-v="aluno">Eu</button></div>`
     : `<div class="who">${esc(firstName(S.me.name))}<br>Aluno</div>`;
-  const nav = S.view ? `<button class="hb" data-act="back" aria-label="Voltar">‹ Voltar</button>`
+  const nav = NAV.length || S.view ? `<button class="hb" data-act="back" aria-label="Voltar">‹ Voltar</button>`
     : S.tab !== 'wod' ? `<button class="hb" data-act="home" aria-label="Voltar para o início">‹ Início</button>` : '';
   $('#app').innerHTML = `${DEMO ? '<div class="demo">Modo demonstração · dados de exemplo</div>' : ''}
   <header class="top"><div class="top-in">${nav}<button class="brand" data-act="home" aria-label="Início"><img src="icons/logo.jpg" alt=""><span><b>MY</b>CROSS<small>PRs</small></span></button>${right}</div></header>
@@ -412,6 +412,17 @@ function view() {
 const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button class="${S[key] === v ? 'on' : ''}" data-act="set" data-k="${key}" data-v="${v}">${l}</button>`).join('')}</div>`;
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
+/* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey'];
+const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
+const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
+function navBack() {
+  const o = NAV.pop();
+  if (!o) { if (S.view) { S.view = null; } else { S.tab = 'wod'; } render(); scrollTo(0, 0); return; }
+  NAV_KEYS.forEach(k => { S[k] = o[k]; }); render(); requestAnimationFrame(() => scrollTo(0, o.y || 0));
+}
+// gesto/botão "voltar" do celular
+window.addEventListener('popstate', () => { if (!$('#sheet').hidden) { closeSheet(); try { window.history.pushState({ mc: 1 }, ''); } catch { /* ok */ } return; } if (S.me && NAV.length) navBack(); });
 const sexOk = memberId => !S.sex || memById(memberId)?.sex === S.sex;
 
 /* ---- PRs ---- */
@@ -1942,7 +1953,7 @@ async function guard(fn) { try { await fn(); } catch (err) { toast(err.message |
 const ACT = {
   tab: el => { S.tab = el.dataset.k; S.view = null; render(); scrollTo(0, 0); },
   set: el => { S[el.dataset.k] = el.dataset.v; render(); },
-  back: () => { S.view = null; render(); scrollTo(0, 0); },
+  back: () => { if (NAV.length && window.history.state?.mc) window.history.back(); else navBack(); },
   home: () => { S.tab = 'wod'; S.view = null; render(); scrollTo(0, 0); },
   close: () => closeSheet(),
   'new-event': () => sheetEvent(null),
@@ -2068,7 +2079,7 @@ const ACT = {
   'push-off': () => guard(pushDisable),
   'push-later': () => { try { localStorage.setItem(ASK_KEY, todayStr()); } catch { /* ok */ } render(); },
   logout: () => guard(async () => { if (S.pushOn) { const sub = await pushSub().catch(() => null); if (sub) await DB.rpc('remove_push', { p_endpoint: sub.endpoint }).catch(() => {}); S.pushOn = false; }
-    await DB.signOut(); S.me = null; S.coachPhone = undefined; S.view = null; S.tab = 'wod'; loginScreen('login'); })
+    await DB.signOut(); S.me = null; S.coachPhone = undefined; NAV.length = 0; S.view = null; S.tab = 'wod'; loginScreen('login'); })
 };
 
 const CHANGE = {
@@ -2210,7 +2221,9 @@ document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
   const fn = ACT[el.dataset.act]; if (!fn) return;
   if (el.tagName !== 'A') e.preventDefault();
+  const before = S.me && el.dataset.act !== 'back' ? navSnap() : null;
   fn(el, e);
+  if (before && navKey(before) !== navKey(navSnap())) { NAV.push(before); if (NAV.length > 40) NAV.shift(); try { window.history.pushState({ mc: 1 }, ''); } catch { /* sem histórico: o Voltar do topo continua funcionando */ } render(); }
 });
 document.addEventListener('change', e => { const el = e.target.closest('[data-change]'); if (el && CHANGE[el.dataset.change]) CHANGE[el.dataset.change](el); });
 document.addEventListener('input', e => {
@@ -2289,7 +2302,7 @@ async function afterLogin() {
   S.me = S.members.find(m => m.id === me.id) || me;
   await loadCoachPhone();
   touchSeen();
-  if (location.hash === '#checkin') { S.tab = 'checkin'; history.replaceState(null, '', location.pathname + location.search); }
+  if (location.hash === '#checkin') { S.tab = 'checkin'; window.history.replaceState(null, '', location.pathname + location.search); }
   render();
   payModal();
   pushCheck();
