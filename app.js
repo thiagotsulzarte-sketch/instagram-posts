@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 59;
+const APP_VERSION = 60;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -237,7 +237,13 @@ function buildDemo() {
   const md = n => addDays(n).slice(5);
   ['1994-' + md(0), '1990-03-12', '1997-' + md(3), '1988-07-21', '1995-' + md(12), '1992-01-30', '1999-09-02', null].forEach((b, i) => { members[i + 1].birth_date = b; });
   wod_results.filter(r => r.wod_id === 'w1').forEach(r => wod_results.push({ ...r, id: r.id + 'b', wod_id: 'w11', value: r.value - 1000 - 3, rx: false, rpe: 8, feel: 2 }));
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments };
+  const dAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
+  const competitions = [
+    { id: 'cp1', member_id: 'm1', name: 'Kvra Games', date: dAgo(40), place: 2, total: 28, category: 'Scaled', notes: 'Primeira competição! Muito nervosa no começo, mas a energia da galera do box foi demais.', created_at: dAgo(40) },
+    { id: 'cp2', member_id: 'm1', name: 'Desafio de Verão', date: dAgo(200), place: 7, total: 35, category: 'Iniciante', notes: 'Aprendi muito, quero voltar mais forte.', created_at: dAgo(200) },
+    { id: 'cp3', member_id: 'm0', name: 'Kvra Games', date: dAgo(40), place: 1, total: 20, category: 'RX', notes: 'Campeão! Treino pago.', created_at: dAgo(40) },
+    { id: 'cp4', member_id: 'm2', name: 'Kvra Games', date: dAgo(40), place: 5, total: 20, category: 'RX', notes: null, created_at: dAgo(40) }];
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions };
 }
 
 function demoBackend() {
@@ -248,7 +254,7 @@ function demoBackend() {
     if (!me) return [];
     if (me.is_admin) return D[t];
     if (t === 'members') return D.members.filter(m => m.id === meId);
-    if (t === 'pr_results' || t === 'wod_results' || t === 'checkins') return D[t].filter(r => r.member_id === meId);
+    if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions'].includes(t)) return D[t].filter(r => r.member_id === meId);
     if (t === 'member_payments') return [];
     if (t === 'wods' && me.paid_until && me.paid_until < dstr(new Date())) return [];
     if (t === 'wods') return D.wods.filter(w => wodReleased(w.date));
@@ -311,10 +317,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments'];
-const OPTIONAL = new Set(['member_payments']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -415,7 +421,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -609,8 +615,11 @@ function evoTarget() {
 }
 
 function evoView() {
-  const mid = evoTarget(), admin = coach();
-  let h = `<div class="row"><h1 class="h1">Evolução</h1><span class="spacer"></span><button class="btn sm" data-act="add-old" data-member="${esc(mid)}">+ Adicionar PR</button></div>`;
+  const mid = evoTarget(), admin = coach(), comp = S.evoMode === 'comp';
+  let h = `<div class="row"><h1 class="h1">Evolução</h1><span class="spacer"></span>${comp ? '<button class="btn sm" data-act="comp-new">+ Competição</button>' : `<button class="btn sm" data-act="add-old" data-member="${esc(mid)}">+ Adicionar PR</button>`}</div>`;
+  if (S.evoMode == null) S.evoMode = '';
+  h += seg('evoMode', [['', '📈 PRs'], ['comp', '🏆 Competições']]);
+  if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
   if (admin) h += `<label class="f">Aluno<select data-change="evoMember">${S.members.map(m => `<option value="${esc(m.id)}"${m.id === mid ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>`;
   else h += '<p class="sub">Seus recordes e como você está evoluindo. Já tem PRs de antes? Toque em “+ Adicionar PR” e coloque a data em que fez. Sua melhor marca entra no ranking; o histórico completo só você vê.</p>';
   const mine = S.pr_results.filter(r => r.member_id === mid);
@@ -763,6 +772,7 @@ function wodsView() {
         <div class="small">${esc(SCORE_TYPES[w.score_type])}${w.cap_minutes ? ' · time cap ' + esc(w.cap_minutes) + ' min' : ''}</div>
         ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
         ${admin ? `<div class="row"><button class="btn sm" data-act="open-wod" data-id="${esc(w.id)}">Ver scores (${rs.length})</button><button class="btn sm ghost" data-act="edit-wod" data-id="${esc(w.id)}">Editar</button></div>`
+          : !mine && skipOf(w.id, S.me.id) ? `<div class="row"><span>Você marcou:</span>${pill('eq', 'Não fiz · ' + skipTxt(skipOf(w.id, S.me.id).reason))}<span class="spacer"></span><button class="btn sm ghost" data-act="skip-edit" data-id="${esc(w.id)}">Editar</button></div>`
           : mine ? `<div class="row"><span>Seu score:</span>${pill('up', wodScore(w, mine).v + ' ' + wodScore(w, mine).u)}${pill(mine.rx ? 'blue' : 'eq', mine.rx ? 'RX' : 'Scaled')}<span class="spacer"></span><button class="btn sm ghost" data-act="open-wod" data-id="${esc(w.id)}">Editar</button></div>`
           : `<button class="btn wide" data-act="open-wod" data-id="${esc(w.id)}">Lançar meu score</button>`}
       </div>`;
@@ -1072,7 +1082,8 @@ function wodView(id) {
     ${rs.length ? rs.map((r, i) => { const sc = wodScore(w, r); return `<div class="rank"><div class="pos">${i + 1}</div>
       <button data-act="edit-wod-result" data-id="${esc(r.id)}"><div class="card-t">${esc(memById(r.member_id)?.name || '—')}</div>
       <div class="row" style="gap:6px;margin-top:3px">${pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}${w.score_type === 'tempo' ? pill(r.finished ? 'up' : 'down', r.finished ? 'Fechou no cap' : 'Não fechou') : ''}</div></button>
-      <div class="num">${esc(sc.v)} <span class="small">${esc(sc.u)}</span></div></div>`; }).join('') : '<div class="empty">Ninguém lançou score ainda.</div>'}`;
+      <div class="num">${esc(sc.v)} <span class="small">${esc(sc.u)}</span></div></div>`; }).join('') : '<div class="empty">Ninguém lançou score ainda.</div>'}
+    ${(() => { const sk = S.wod_skips.filter(x => x.wod_id === id && sexOk(x.member_id)); return sk.length ? `<div class="group">🙅 Não fizeram este treino (${sk.length})</div><div class="list">${sk.map(x => `<div class="card"><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(x.member_id)}" style="padding:0;text-align:left">${esc(memById(x.member_id)?.name || '—')}</button><div class="card-s">${esc(skipTxt(x.reason))}${x.note ? ' · “' + esc(x.note) + '”' : ''}</div></div></div>`).join('')}</div>` : ''; })()}`;
 }
 
 
@@ -1982,6 +1993,7 @@ function sheetWodResult(w, memberId, existing) {
   openSheet(`${sheetHead(esc(w.title), `${fmtDate(w.date)}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}`)}
     ${w.description ? `<div class="invite small" style="white-space:pre-wrap;color:var(--ink)">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
     ${mid ? compareBox(w, mid) : ''}
+    ${mid ? `<button type="button" class="btn ghost wide skip-btn" data-act="skip-open">🙅 Não fiz este treino</button>` : ''}
     <form data-form="wodresult" novalidate>
       ${admin && !mid ? `<label class="f">Aluno<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label>`
         : admin ? `<p><b>${esc(memById(mid)?.name)}</b></p>` : ''}
@@ -2000,6 +2012,79 @@ function sheetWodResult(w, memberId, existing) {
       <button class="btn wide">Salvar score</button>
       ${existing ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-wod-result">Apagar score</button>' : ''}
     </form>`, { wod: w, member: mid, existing });
+}
+
+/* ---- Competições: painel de conquistas (aluno vê o seu, coach vê de todos) ---- */
+const medal = p => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p ? '🏅' : '🎽';
+const placeTxt = c => c.place ? `${c.place}º lugar${c.total ? ` de ${c.total}` : ''}` : 'Participou';
+const compsOf = mid => S.competitions.filter(c => c.member_id === mid).sort((a, b) => b.date.localeCompare(a.date));
+const compCard = (c, showName) => `<button class="card comp" data-act="comp-edit" data-id="${esc(c.id)}"><span class="medal">${medal(c.place)}</span>
+  <div class="card-main"><div class="card-t">${showName ? esc(memById(c.member_id)?.name || '—') : esc(c.name)}</div>
+  <div class="card-s">${showName ? esc(c.name) + ' · ' : ''}${fmtShort(c.date)}${c.category ? ' · ' + esc(c.category) : ''}</div>
+  <div class="card-s"><b style="color:var(--ink)">${placeTxt(c)}</b></div>
+  ${c.notes ? `<div class="card-s comp-note">“${esc(c.notes)}”</div>` : ''}</div></button>`;
+function compStats(cs) {
+  const pod = cs.filter(c => c.place && c.place <= 3).length, best = cs.filter(c => c.place).reduce((m, c) => !m || c.place < m ? c.place : m, 0), y = todayStr().slice(0, 4);
+  return `<div class="stats"><div class="stat"><div class="num">${cs.length}</div><div class="small">${cs.length === 1 ? 'Competição' : 'Competições'}</div></div>
+    <div class="stat"><div class="num" style="color:var(--gold)">${pod}</div><div class="small">${pod === 1 ? 'Pódio' : 'Pódios'} (top 3)</div></div>
+    <div class="stat"><div class="num">${best ? medal(best) + ' ' + best + 'º' : '—'}</div><div class="small">Melhor colocação</div></div>
+    <div class="stat"><div class="num">${cs.filter(c => c.date.startsWith(y)).length}</div><div class="small">Em ${y}</div></div></div>`;
+}
+function compMeView(mid) {
+  const cs = compsOf(mid);
+  if (!cs.length) return `<div class="empty">🏆 <b>Seu painel de conquistas</b><br>Já competiu? Toque em “+ Competição” e registre: nome, data, colocação e o que achou. Cada competição vira uma medalha aqui.</div>`;
+  const shelf = cs.filter(c => c.place && c.place <= 3);
+  return compStats(cs) + (shelf.length ? `<div class="group">🏅 Pódios</div><div class="shelf">${shelf.map(c => `<div class="shelf-item"><span>${medal(c.place)}</span><small>${esc(c.name)}</small></div>`).join('')}</div>` : '')
+    + `<div class="group">Minhas competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`;
+}
+function compBoxView() {
+  const cs = S.competitions.filter(c => memById(c.member_id)).sort((a, b) => b.date.localeCompare(a.date));
+  if (!cs.length) return `<div class="empty">Nenhuma competição registrada ainda. Os alunos registram as deles aqui em Evolução › Competições, ou você toca em “+ Competição” para lançar por eles.</div>`;
+  const athletes = new Set(cs.map(c => c.member_id)), pod = cs.filter(c => c.place && c.place <= 3).length, gold = cs.filter(c => c.place === 1).length;
+  const ev = {}; cs.forEach(c => { const k = normTxt(c.name) + '|' + c.date; (ev[k] ||= { name: c.name, date: c.date, xs: [] }).xs.push(c); });
+  const evs = Object.values(ev).sort((a, b) => b.date.localeCompare(a.date));
+  const rank = {}; cs.forEach(c => { const r = rank[c.member_id] ||= { m: memById(c.member_id), n: 0, pod: 0 }; r.n++; if (c.place && c.place <= 3) r.pod++; });
+  const top = Object.values(rank).sort((a, b) => b.pod - a.pod || b.n - a.n).slice(0, 10);
+  return `<p class="sub">Competições de todos os alunos. Cada aluno vê só as dele.</p>
+    <div class="stats"><div class="stat"><div class="num">${athletes.size}</div><div class="small">${athletes.size === 1 ? 'Atleta competiu' : 'Atletas competiram'}</div></div>
+    <div class="stat"><div class="num">${evs.length}</div><div class="small">${evs.length === 1 ? 'Competição' : 'Competições'}</div></div>
+    <div class="stat"><div class="num" style="color:var(--gold)">${pod}</div><div class="small">${pod === 1 ? 'Pódio' : 'Pódios'} (top 3)</div></div>
+    <div class="stat"><div class="num">${gold}</div><div class="small">🥇 ${gold === 1 ? 'Título' : 'Títulos'}</div></div></div>
+    <div class="group">🏆 Atletas do box</div><div class="list">${top.map((r, i) => `<button class="card" data-act="open-member" data-id="${esc(r.m.id)}"><span class="idx">${i + 1}</span><div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="card-s">${r.n === 1 ? '1 competição' : r.n + ' competições'}${r.pod ? ` · ${r.pod === 1 ? '1 pódio' : r.pod + ' pódios'}` : ''}</div></div><div class="card-v medals">${cs.filter(c => c.member_id === r.m.id && c.place).sort((a, b) => a.place - b.place).map(c => medal(c.place)).slice(0, 5).join('')}</div></button>`).join('')}</div>
+    ${evs.map(e => `<div class="group">${esc(e.name)} · ${fmtShort(e.date)} · ${e.xs.length === 1 ? '1 atleta' : e.xs.length + ' atletas'}</div><div class="list">${e.xs.sort((a, b) => (a.place || 999) - (b.place || 999)).map(c => compCard(c, true)).join('')}</div>`).join('')}`;
+}
+function sheetComp(c) {
+  const admin = coach(), mid = c?.member_id || (admin ? '' : S.me.id);
+  openSheet(`${sheetHead(c ? 'Editar competição' : 'Nova competição', c && admin ? esc(memById(c.member_id)?.name || '') : '')}
+    <form data-form="comp" novalidate>
+      ${admin && !c ? `<label class="f">Atleta<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}"${m.id === S.me.id ? '' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
+      <label class="f">Nome da competição<input name="name" value="${esc(c?.name || '')}" placeholder="Ex.: Kvra Games" required></label>
+      <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(c?.date || todayStr())}" required></label>
+      <label class="f">Categoria (opcional)<input name="category" value="${esc(c?.category || '')}" placeholder="RX, Scaled, Dupla…"></label></div>
+      <div class="two"><label class="f">Colocação<input name="place" inputmode="numeric" value="${esc(c?.place ?? '')}" placeholder="Ex.: 3"></label>
+      <label class="f">De quantos? (opcional)<input name="total" inputmode="numeric" value="${esc(c?.total ?? '')}" placeholder="Ex.: 40"></label></div>
+      <label class="f">O que você achou da competição?<textarea name="notes" placeholder="Como foi, o que aprendeu, o que quer melhorar…">${esc(c?.notes || '')}</textarea></label>
+      <button class="btn wide">${c ? 'Salvar' : 'Registrar competição'}</button>
+      ${c ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-comp">Apagar competição</button>' : ''}
+    </form>`, { comp: c, member: mid });
+}
+
+/* ---- "Não fiz este treino" ---- */
+const SKIP_REASONS = { descanso: ['😴', 'Semana de descanso'], competicao: ['🏆', 'Competição'], lesao: ['🤕', 'Lesão ou dor'], viagem: ['✈️', 'Viagem'], outro: ['📝', 'Outro motivo'] };
+const skipOf = (wodId, memberId) => S.wod_skips.find(x => x.wod_id === wodId && x.member_id === memberId);
+const skipTxt = k => (SKIP_REASONS[k] || SKIP_REASONS.outro).join(' ');
+function sheetSkip(w, mid) {
+  const ex = skipOf(w.id, mid), cur = ex?.reason || '';
+  openSheet(`${sheetHead('Não fiz este treino', `${esc(w.title)} · ${fmtDate(w.date)}`)}
+    ${coach() && mid !== S.me.id ? `<p><b>${esc(memById(mid)?.name || '')}</b></p>` : ''}
+    <form data-form="skip" novalidate>
+      <div class="flabel">Por quê?</div>
+      <div class="chips">${Object.entries(SKIP_REASONS).map(([k, [ic, l]]) => `<label class="chip${cur === k ? ' on' : ''}"><input type="radio" name="reason" value="${k}"${cur === k ? ' checked' : ''} hidden data-change="radio">${ic} ${l}</label>`).join('')}</div>
+      <label class="f">Quer explicar? (opcional)<input name="note" value="${esc(ex?.note || '')}" placeholder="Ex.: vou competir no sábado"></label>
+      <p class="small" style="margin-top:-4px">Fica registrado para você e para o coach. Não conta como treino nem entra no ranking.</p>
+      <button class="btn wide">Salvar</button>
+      ${ex ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-skip">Desfazer (vou lançar o score)</button>' : ''}
+    </form>`, { wod: w, member: mid, skip: ex });
 }
 
 function inviteText(m) {
@@ -2143,6 +2228,12 @@ const ACT = {
   'emp-det': el => empDetail(el.dataset.k),
   'pr-det': el => prDetail(el.dataset.k),
   'fq-det': el => fqDetail(el.dataset.k),
+  'comp-new': () => sheetComp(null),
+  'comp-edit': el => sheetComp(S.competitions.find(c => c.id === el.dataset.id)),
+  'del-comp': () => guard(async () => { if (!confirm('Apagar esta competição?')) return; await DB.remove('competitions', S.ctx.comp.id); closeSheet(); await refresh(); toast('Competição apagada'); }),
+  'skip-open': () => { const { wod, member } = S.ctx; closeSheet(); sheetSkip(wod, member); },
+  'skip-edit': el => sheetSkip(wodById(el.dataset.id), S.me.id),
+  'del-skip': () => guard(async () => { await DB.remove('wod_skips', S.ctx.skip.id); const { wod, member } = S.ctx; closeSheet(); await refresh(); sheetWodResult(wod, member); }),
   progress: () => { S.view = { name: 'progress' }; render(); scrollTo(0, 0); },
   'new-wod': () => sheetWod(null),
   'edit-wod': el => sheetWod(wodById(el.dataset.id)),
@@ -2301,6 +2392,25 @@ const FORM = {
     if (S.ctx.wod) await DB.update('wods', S.ctx.wod.id, row); else await DB.insert('wods', row);
     closeSheet(); await refresh(); toast('Treino salvo');
   },
+  async comp(fd) {
+    const { comp } = S.ctx, member_id = comp?.member_id || S.ctx.member || fd.get('member_id'); if (!member_id) throw new Error('Escolha o atleta');
+    const name = String(fd.get('name') || '').trim(); if (!name) throw new Error('Digite o nome da competição');
+    const date = fd.get('date'); if (!date) throw new Error('Escolha a data');
+    const int = k => { const v = String(fd.get(k) || '').replace(/\D/g, ''); return v ? Number(v) : null; };
+    const row = { name, date, category: String(fd.get('category') || '').trim() || null, place: int('place'), total: int('total'), notes: String(fd.get('notes') || '').trim() || null };
+    if (row.place && row.total && row.place > row.total) throw new Error('A colocação não pode ser maior que o total de atletas');
+    if (comp) await DB.update('competitions', comp.id, row); else await DB.insert('competitions', { member_id, ...row });
+    closeSheet(); await refresh(); toast(comp ? 'Salvo' : row.place === 1 ? 'Campeão! 🥇 Parabéns!' : row.place && row.place <= 3 ? 'Pódio! 🏆 Parabéns!' : 'Competição registrada! 🏆');
+  },
+  async skip(fd) {
+    const { wod, member, skip } = S.ctx, reason = fd.get('reason'); if (!reason) throw new Error('Escolha o motivo');
+    const note = String(fd.get('note') || '').trim() || null;
+    const res = S.wod_results.find(r => r.wod_id === wod.id && r.member_id === member);
+    if (res && !confirm('Você já lançou score neste treino. Apagar o score e marcar que não fez?')) return;
+    if (res) await DB.remove('wod_results', res.id);
+    if (skip) await DB.update('wod_skips', skip.id, { reason, note }); else await DB.upsert('wod_skips', { wod_id: wod.id, member_id: member, reason, note }, 'wod_id,member_id');
+    closeSheet(); await refresh(); toast(reason === 'descanso' ? 'Anotado! Descanso também é treino 😴' : reason === 'competicao' ? 'Anotado! Boa competição 🏆' : 'Anotado!');
+  },
   async wodresult(fd) {
     const { wod, existing } = S.ctx;
     const member_id = S.ctx.member || fd.get('member_id'); if (!member_id) throw new Error('Escolha o aluno');
@@ -2315,6 +2425,7 @@ const FORM = {
     const row = { wod_id: wod.id, member_id, value, rx, finished, notes: String(fd.get('notes') || '').trim() || null, rpe: opt('rpe'), feel: opt('feel') };
     if (existing) await DB.update('wod_results', existing.id, { value, rx, finished, notes: row.notes, rpe: row.rpe, feel: row.feel });
     else await DB.upsert('wod_results', row, 'wod_id,member_id');
+    const sk = skipOf(wod.id, member_id); if (sk) await DB.remove('wod_skips', sk.id).catch(() => {});
     closeSheet(); await refresh();
     const prevH = sameHistory(wod, member_id).filter(x => x.w.id !== wod.id && x.w.date < wod.date)[0], now = S.wod_results.find(r => r.wod_id === wod.id && r.member_id === member_id);
     const d = prevH && now ? scoreDelta(wod, now, prevH.r) : null;
