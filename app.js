@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 46;
+const APP_VERSION = 47;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -419,7 +419,7 @@ const sexOk = memberId => !S.sex || memById(memberId)?.sex === S.sex;
 /* ---- resumo de PRs para o coach: quem lançou, quem não lançou, quem mais bate PR ---- */
 function prStats() {
   const t = todayStr(), mk = t.slice(0, 7);
-  const st = S.members.filter(m => m.active && !m.is_admin), ids = new Set(st.map(m => m.id));
+  const st = S.members.filter(m => m.active), ids = new Set(st.map(m => m.id)); // coaches também treinam: entram na conta
   const rs = S.pr_results.filter(r => ids.has(r.member_id)).map(r => ({ ...r, mov: resMov(r), date: resDate(r) })).filter(r => r.mov && r.date && movById(r.mov));
   // novo PR = resultado melhor que todos os anteriores do aluno no mesmo movimento e tipo
   const groups = {}; rs.forEach(r => { const mv = movById(r.mov), k = `${r.member_id}|${r.mov}|${isLoad(mv) ? seriesKey(r) : ''}`; (groups[k] ||= []).push(r); });
@@ -438,7 +438,7 @@ function prOverview() {
   const t = todayStr(), evs = S.pr_events.filter(e => e.date <= t).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   const fmtR = (mv, unit, r) => unit === 'reps' && isLoad(mv) ? `${fmtVal('reps', r.value)} reps` : fmtFull(unit, r.value);
   const invite = m => `Oi, ${firstName(m.name)}! Tudo bem? Já lançou seus PRs no app do ${GYM}? É só ir na aba PRs e tocar em "+ Lançar meu PR". Assim você acompanha sua evolução e aparece no ranking! 🏆💪`;
-  return `<p class="sub">Só alunos ativos (sem contar os coaches). "Marca" = qualquer resultado lançado. "PR batido" = resultado melhor que o anterior do aluno no mesmo movimento.</p>
+  return `<p class="sub">Todos os ativos, incluindo os coaches. "Marca" = qualquer resultado lançado. "PR batido" = resultado melhor que o anterior do aluno no mesmo movimento.</p>
     <div class="stats">
       <div class="stat"><div class="num">${did.length}<span class="small">/${total}</span></div><div class="small">Já lançaram PR · ${pc(did.length)}%</div></div>
       <div class="stat"><div class="num">${never.length}</div><div class="small">Nunca lançaram · ${pc(never.length)}%</div></div>
@@ -897,7 +897,7 @@ function checkinView() {
 
 /* ---- presença: quantos vieram e quantos não vieram (dia e média do mês) ---- */
 function presenceData() {
-  const st = S.members.filter(m => m.active && !m.is_admin), ids = new Set(st.map(m => m.id)), t = todayStr();
+  const st = S.members.filter(m => m.active), ids = new Set(st.map(m => m.id)), t = todayStr(); // coaches também treinam
   const came = d => new Set(S.checkins.filter(c => c.date === d && ids.has(c.member_id)).map(c => c.member_id));
   const hasClass = d => S.class_slots.some(s => s.weekday === weekdayOf(d));
   const back = n => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
