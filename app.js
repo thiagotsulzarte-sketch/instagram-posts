@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 105;
+const APP_VERSION = 106;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -163,7 +163,7 @@ function supaBackend() {
 }
 
 /* ================= banco: demonstração ================= */
-const MOVES = `Back Squat|Levantamento|kg;Front Squat|Levantamento|kg;Overhead Squat|Levantamento|kg;Deadlift|Levantamento|kg;Sumo Deadlift|Levantamento|kg;Clean|Levantamento|kg;Power Clean|Levantamento|kg;Squat Clean|Levantamento|kg;Hang Clean|Levantamento|kg;Hang Power Clean|Levantamento|kg;Clean and Jerk|Levantamento|kg;Snatch|Levantamento|kg;Power Snatch|Levantamento|kg;Squat Snatch|Levantamento|kg;Hang Snatch|Levantamento|kg;Hang Power Snatch|Levantamento|kg;Shoulder Press|Levantamento|kg;Push Press|Levantamento|kg;Push Jerk|Levantamento|kg;Split Jerk|Levantamento|kg;Bench Press|Levantamento|kg;Thruster|Levantamento|kg;Cluster|Levantamento|kg;Sumo Deadlift High Pull (SDHP)|Levantamento|kg;Pull-up (máx. reps)|Ginástica|reps;Strict Pull-up (máx. reps)|Ginástica|reps;Chest to Bar (máx. reps)|Ginástica|reps;Bar Muscle-up (máx. reps)|Ginástica|reps;Ring Muscle-up (máx. reps)|Ginástica|reps;Toes to Bar (máx. reps)|Ginástica|reps;Handstand Push-up (máx. reps)|Ginástica|reps;Strict HSPU (máx. reps)|Ginástica|reps;Double Under (máx. reps)|Ginástica|reps;Handstand Walk|Ginástica|metros;Wall Ball (máx. reps)|Ginástica|reps;Burpee (máx. reps)|Ginástica|reps;Box Jump (máx. reps)|Ginástica|reps;Burpee Box Jump Over (máx. reps)|Ginástica|reps;Pistol (máx. reps)|Ginástica|reps;Prancha|Ginástica|hold;Flexão (máx. reps)|Ginástica|reps;Wall Walk (máx. reps)|Ginástica|reps;Rope Climb (máx. subidas)|Ginástica|reps;Devil Press (máx. reps)|Halteres e Kettlebell|reps;Devil Press|Halteres e Kettlebell|kg;Dumbbell Snatch (máx. reps)|Halteres e Kettlebell|reps;Dumbbell Clean and Jerk|Halteres e Kettlebell|kg;Dumbbell Thruster (máx. reps)|Halteres e Kettlebell|reps;Kettlebell Swing (máx. reps)|Halteres e Kettlebell|reps;Turkish Get-up|Halteres e Kettlebell|kg;Remo 500 m|Cardio|tempo;Remo 1000 m|Cardio|tempo;Remo 2000 m|Cardio|tempo;Corrida 400 m|Cardio|tempo;Corrida 1 km|Cardio|tempo;Corrida 5 km|Cardio|tempo;Ski 1000 m|Cardio|tempo;Bike 50 cal|Cardio|tempo;Fran|Benchmark (Girls)|tempo;Grace|Benchmark (Girls)|tempo;Isabel|Benchmark (Girls)|tempo;Diane|Benchmark (Girls)|tempo;Elizabeth|Benchmark (Girls)|tempo;Helen|Benchmark (Girls)|tempo;Karen|Benchmark (Girls)|tempo;Annie|Benchmark (Girls)|tempo;Jackie|Benchmark (Girls)|tempo;Nancy|Benchmark (Girls)|tempo;Amanda|Benchmark (Girls)|tempo;Linda|Benchmark (Girls)|tempo;Eva|Benchmark (Girls)|tempo;Kelly|Benchmark (Girls)|tempo;Cindy|Benchmark (Girls)|rounds;Mary|Benchmark (Girls)|rounds;Chelsea|Benchmark (Girls)|rounds;Murph|Hero WOD|tempo;DT|Hero WOD|tempo;JT|Hero WOD|tempo;Michael|Hero WOD|tempo;Randy|Hero WOD|tempo;Kalsu|Hero WOD|tempo;Bull|Hero WOD|tempo;Loredo|Hero WOD|tempo;Nate|Hero WOD|rounds;Badger|Hero WOD|tempo`
+const MOVES = `Back Squat|Levantamento|kg;Front Squat|Levantamento|kg;Overhead Squat|Levantamento|kg;Deadlift|Levantamento|kg;Sumo Deadlift|Levantamento|kg;Clean|Levantamento|kg;Power Clean|Levantamento|kg;Squat Clean|Levantamento|kg;Hang Clean|Levantamento|kg;Hang Power Clean|Levantamento|kg;Clean and Jerk|Levantamento|kg;Snatch|Levantamento|kg;Power Snatch|Levantamento|kg;Squat Snatch|Levantamento|kg;Hang Snatch|Levantamento|kg;Hang Power Snatch|Levantamento|kg;Shoulder Press|Levantamento|kg;Push Press|Levantamento|kg;Push Jerk|Levantamento|kg;Split Jerk|Levantamento|kg;Bench Press|Levantamento|kg;Thruster|Levantamento|kg;Cluster|Levantamento|kg;Sumo Deadlift High Pull (SDHP)|Levantamento|kg;Pull-up (máx. reps)|Ginástica|reps;Strict Pull-up (máx. reps)|Ginástica|reps;Chest to Bar (máx. reps)|Ginástica|reps;Bar Muscle-up (máx. reps)|Ginástica|reps;Ring Muscle-up (máx. reps)|Ginástica|reps;Toes to Bar (máx. reps)|Ginástica|reps;Handstand Push-up (máx. reps)|Ginástica|reps;Strict HSPU (máx. reps)|Ginástica|reps;Double Under (máx. reps)|Ginástica|reps;Handstand Walk|Ginástica|metros;Wall Ball (máx. reps)|Ginástica|reps;Burpee (máx. reps)|Ginástica|reps;Box Jump (máx. reps)|Ginástica|reps;Burpee Box Jump Over (máx. reps)|Ginástica|reps;Pistol (máx. reps)|Ginástica|reps;Prancha|Ginástica|hold;Flexão (máx. reps)|Ginástica|reps;Wall Walk (máx. reps)|Ginástica|reps;Rope Climb (máx. subidas)|Ginástica|reps;Devil Press (máx. reps)|Halteres e Kettlebell|reps;Devil Press|Halteres e Kettlebell|kg;Dumbbell Snatch (máx. reps)|Halteres e Kettlebell|reps;Dumbbell Clean and Jerk|Halteres e Kettlebell|kg;Dumbbell Thruster (máx. reps)|Halteres e Kettlebell|reps;Kettlebell Swing (máx. reps)|Halteres e Kettlebell|reps;Turkish Get-up|Halteres e Kettlebell|kg;Remo 500 m|Cardio|tempo;Remo 1000 m|Cardio|tempo;Remo 2000 m|Cardio|tempo;Corrida 400 m|Cardio|tempo;Corrida 1 km|Cardio|tempo;Corrida 5 km|Cardio|tempo;Fran|Benchmark (Girls)|tempo;Grace|Benchmark (Girls)|tempo;Isabel|Benchmark (Girls)|tempo;Diane|Benchmark (Girls)|tempo;Elizabeth|Benchmark (Girls)|tempo;Helen|Benchmark (Girls)|tempo;Karen|Benchmark (Girls)|tempo;Annie|Benchmark (Girls)|tempo;Jackie|Benchmark (Girls)|tempo;Nancy|Benchmark (Girls)|tempo;Amanda|Benchmark (Girls)|tempo;Linda|Benchmark (Girls)|tempo;Eva|Benchmark (Girls)|tempo;Kelly|Benchmark (Girls)|tempo;Cindy|Benchmark (Girls)|rounds;Mary|Benchmark (Girls)|rounds;Chelsea|Benchmark (Girls)|rounds;Murph|Hero WOD|tempo;DT|Hero WOD|tempo;JT|Hero WOD|tempo;Michael|Hero WOD|tempo;Randy|Hero WOD|tempo;Kalsu|Hero WOD|tempo;Bull|Hero WOD|tempo;Loredo|Hero WOD|tempo;Nate|Hero WOD|rounds;Badger|Hero WOD|tempo`
   .split(';').map(s => s.split('|'));
 
 const newCode = () => Math.random().toString(16).slice(2, 8).toUpperCase();
@@ -1264,7 +1264,7 @@ function celebrate(emoji, title, sub, btn, onBtn) {
 /* ---- Desafios do mês: ~10 desafios simples. Completa o desafio quem bate a meta (só conta o que o coach validou).
    O nível do mês (Diamante / Ouro / Prata / Bronze) vem de QUANTOS desafios a pessoa completou. ---- */
 const TIERS = [['diamond', '💎', 'Diamante', 0.9], ['gold', '🥇', 'Ouro', 0.7], ['silver', '🥈', 'Prata', 0.5], ['bronze', '🥉', 'Bronze', 0.3]];
-const CH_UNITS = { reps: 'reps', metros: 'm', cal: 'cal', min: 'min' };
+const CH_UNITS = { reps: 'reps', metros: 'm', cal: 'cal', min: 'min', vez: 'vez' };
 /** Banco de desafios simples para sortear 10 por mês (sem repetir os do mês anterior). */
 /** Banco de desafios para sortear 10 por mês (sem repetir os do mês anterior).
    Só coisas que dá para fazer no box com o coach vendo, sem remo e sem bike. */
@@ -1276,6 +1276,9 @@ const CH_POOL = [
   ['Air squats', '🪑', 'reps', 300], ['Push press', '⬆️', 'reps', 100], ['Lunges com peso', '🎒', 'reps', 80], ['Burpee over the bar', '🚧', 'reps', 50], ['Wall walks', '🧗', 'reps', 30],
   ['Goblet squats', '🏺', 'reps', 100], ['V-ups', '✌️', 'reps', 100], ['Ring rows', '💍', 'reps', 100], ['Devil press', '😈', 'reps', 40], ['Step-ups', '🪜', 'reps', 150]];
 /** Desafios de dia fixo (o 5º item é o dia da semana: 1 = segunda ... 5 = sexta). Entram 2 por mês no sorteio. */
+/** Relâmpago: feito uma vez, rapidinho (1–2 min), com o coach vendo. Ligado a uma conquista: o coach confirma e o aluno ganha a conquista. */
+const CH_POOL_QUICK = [['200 m em menos de 1 min', '⚡', 'r200_60'], ['400 m em menos de 2 min', '💨', 'r400_120'], ['10 pull-ups seguidos', '🔟', 'pullup10'], ['50 double unders seguidos', '🌀', 'du50'],
+  ['20 flexões seguidas', '💪', 'pushup20'], ['10 toes to bar seguidos', '🦿', 't2b10'], ['Parada de mão 30 s', '🤸', 'hs_hold'], ['Subir na corda', '🪢', 'rope'], ['Remo 500 m em menos de 2 min', '🚣', 'rw500_120'], ['Wall walk', '🧗‍♀️', 'wall_walk']];
 const CH_POOL_DAY = [['Corrida 2 km na segunda', '🏃', 'metros', 2000, 1], ['Prancha 3 min na terça', '🧱', 'min', 3, 2], ['Wall walks 10 na quarta', '🧗', 'reps', 10, 3],
   ['Burpees 50 na quinta', '🔥', 'reps', 50, 4], ['Wall balls 100 na sexta', '🏐', 'reps', 100, 5], ['Double unders 50 seguidos na sexta', '🌀', 'reps', 50, 5], ['Flexões 30 na segunda', '💪', 'reps', 30, 1], ['Pull-ups 20 na quarta', '🙌', 'reps', 20, 3]];
 const nf = v => Number(v || 0).toLocaleString('pt-BR');
@@ -1286,7 +1289,7 @@ const chAgg = (c, xs) => c.weekday != null ? xs.reduce((m, e) => Math.max(m, Num
 const chMine = (c, mid) => { const es = S.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === mid); return { es, ok: chAgg(c, es.filter(e => e.status === 'ok')), pend: chAgg(c, es.filter(e => e.status === 'pending')) }; };
 const WD_PL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const chDay = c => c.weekday != null ? `📅 só ${WD_PL[c.weekday]}` : '';
-const chGoalTxt = c => c.weekday != null ? `${nf(c.goal)} ${chU(c)} de uma vez, numa ${WD_PL[c.weekday]}${c.weekday % 6 ? '-feira' : ''}` : `${nf(c.goal)} ${chU(c)} no mês`;
+const chGoalTxt = c => c.unit === 'vez' ? `⚡ relâmpago: fazer 1 vez${c.weekday != null ? `, numa ${WD_PL[c.weekday]}${c.weekday % 6 ? '-feira' : ''}` : ' no mês'}, com o coach vendo` : c.weekday != null ? `${nf(c.goal)} ${chU(c)} de uma vez, numa ${WD_PL[c.weekday]}${c.weekday % 6 ? '-feira' : ''}` : `${nf(c.goal)} ${chU(c)} no mês`;
 const chBoard = c => (S.chBoard || []).filter(r => r.challenge_id === c.id).map(r => ({ ...r, ok: Number(r.ok) || 0, pending: Number(r.pending) || 0 }));
 const chPend = () => coach() ? S.challenge_entries.filter(e => e.status === 'pending') : [];
 /** Quantos desafios precisa completar para cada nível (com 10 desafios: 9, 7, 5 e 3). */
@@ -1324,7 +1327,7 @@ const PERKS = n => `<details class="moves perks"><summary><span>🎁 Níveis e v
   <div class="small">Completa o desafio quem bate a meta no mês. Tudo é feito no box, com o coach vendo, e só conta o que ele confirmou. Os desafios mudam todo mês.</div></div></details>`;
 const chMini = (c, ok, pend) => { const done = ok >= c.goal, p = Math.min(100, ok / c.goal * 100), pp = Math.min(100 - p, pend / c.goal * 100);
   return `<button class="ch-mini${done ? ' done' : ''}" data-act="ch-open" data-id="${esc(c.id)}"><span class="ch-mi">${esc(c.emoji || '🎯')}</span><span class="ch-mt">${esc(c.title)}</span>
-    <span class="ch-mv">${done ? '✓ completo' : `${nf(ok)}/${nf(c.goal)} ${chU(c)}`}${c.weekday != null && !done ? ` · ${WD_PL[c.weekday].slice(0, 3)}` : ''}</span><span class="ch-mb"><i style="width:${p}%"></i><i class="pend" style="width:${pp}%"></i></span></button>`; };
+    <span class="ch-mv">${done ? '✓ completo' : c.unit === 'vez' ? (pend ? '⏳ esperando o coach' : '⚡ relâmpago') : `${nf(ok)}/${nf(c.goal)} ${chU(c)}`}${c.weekday != null && !done ? ` · ${WD_PL[c.weekday].slice(0, 3)}` : ''}</span><span class="ch-mb"><i style="width:${p}%"></i><i class="pend" style="width:${pp}%"></i></span></button>`; };
 function challengeCard() {
   const cs = chActive(), admin = coach();
   if (!cs.length) return admin ? `<button class="ch-empty" data-act="ch-gen">🎯 Nenhum desafio rolando agora · <b>gerar os 10 desafios do mês ›</b></button>` : '';
@@ -1479,8 +1482,8 @@ function sheetChEntry(c, forMid) {
   openSheet(`<div class="fiz-head"><div class="fiz-emo">${esc(c.emoji || '🎯')}</div><h2 class="h2">${esc(c.title)}</h2><div class="small">Meta: ${chGoalTxt(c)}</div>${admin ? '' : `<div class="small muted">Você tem ${nf(ok)}/${nf(c.goal)} ${chU(c)}${pend ? ` · ⏳ ${nf(pend)} esperando o coach` : ''} · <button type="button" class="linkbtn" data-act="ch-info">detalhes</button></div>`}</div>
     <form data-form="chentry" novalidate>
       ${admin ? forMid ? `<input type="hidden" name="member_id" value="${esc(forMid)}"><p class="center"><b>${esc(memById(forMid)?.name || '')}</b></p>` : `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
-      <label class="fiz-num"><span>${admin ? 'Quanto fez?' : 'Quanto você fez?'}</span><input name="amount" inputmode="decimal" placeholder="0" autocomplete="off" required><b>${chU(c)}</b></label>
-      ${quick > 0 ? `<button type="button" class="chip fiz-quick" data-act="fiz-fill" data-v="${quick}">${c.weekday != null ? `Fiz a meta: ${nf(quick)} ${chU(c)}` : ok + pend ? `Fiz o que faltava: ${nf(quick)} ${chU(c)}` : `Fiz tudo: ${nf(quick)} ${chU(c)}`}</button>` : ''}
+      ${c.unit === 'vez' ? `<input type="hidden" name="amount" value="1">${c.skill ? `<p class="center small">🏅 Vale a conquista <b>${esc(skillOf(c.skill).name)}</b></p>` : ''}` : `<label class="fiz-num"><span>${admin ? 'Quanto fez?' : 'Quanto você fez?'}</span><input name="amount" inputmode="decimal" placeholder="0" autocomplete="off" required><b>${chU(c)}</b></label>`}
+      ${quick > 0 && c.unit !== 'vez' ? `<button type="button" class="chip fiz-quick" data-act="fiz-fill" data-v="${quick}">${c.weekday != null ? `Fiz a meta: ${nf(quick)} ${chU(c)}` : ok + pend ? `Fiz o que faltava: ${nf(quick)} ${chU(c)}` : `Fiz tudo: ${nf(quick)} ${chU(c)}`}</button>` : ''}
       <details class="fiz-day"><summary>📅 ${c.weekday != null ? `Foi em ${fmtShort(max).slice(0, 5)} (${WD_PL[c.weekday]})` : 'Foi hoje'} · <u>mudar o dia</u></summary><input type="date" name="date" value="${max}" min="${c.start_date}" max="${max}"></details>
       <button class="btn wide fiz-btn">${admin ? '✓ Lançar confirmado' : '🙋 Fiz! Enviar pro coach'}</button>
       ${admin ? '' : '<p class="small muted fiz-tip">Vai direto pro coach. Quando ele confirmar, conta no seu desafio.</p>'}
@@ -1492,8 +1495,14 @@ function sheetChPick(mid) {
   openSheet(`${sheetHead('Qual desafio?', esc(memById(mid)?.name || ''))}<div class="list">${chActive().map(c => `<button class="card" data-act="ch-entry" data-id="${esc(c.id)}" data-m="${esc(mid)}"><span class="ach-ic">${esc(c.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${esc(c.title)}</div><div class="card-s">${chGoalTxt(c)}</div></div></button>`).join('')}</div>`, { chPerson: mid });
 }
 /** Coach decide; a prova é apagada depois (economiza espaço). */
+/** Desafio ligado a uma conquista: confirmado = aluno ganha a conquista (se ainda não tem). */
+async function chGrant(chId, mid, date) {
+  const c = S.challenges.find(x => x.id === chId); if (!c?.skill || !mid || achOf(mid).some(a => a.skill === c.skill)) return;
+  await DB.insert('achievements', { member_id: mid, skill: c.skill, date: date || todayStr(), notes: `Desafio do mês: ${c.title}` }).catch(() => {});
+}
 async function chJudge(id, status) {
   const e = S.challenge_entries.find(x => x.id === id);
+  if (status === 'ok' && e) await chGrant(e.challenge_id, e.member_id, e.date);
   if (e?.proof_path) await DB.proofDel(e.proof_path).catch(() => {});
   await DB.update('challenge_entries', id, { status, proof_path: null });
 }
@@ -1528,7 +1537,9 @@ function genChallenges() {
   const nc = nextCycle(), prev = new Set(S.challenges.filter(c => c.end_date === nc.last).map(c => normTxt(c.title)));
   let pool = CH_POOL.filter(p => !prev.has(normTxt(p[0]))); if (pool.length < 10) pool = CH_POOL.slice();
   const days = mix(CH_POOL_DAY.filter(p => !prev.has(normTxt(p[0])))).filter((p, i, xs) => xs.findIndex(q => q[4] === p[4]) === i).slice(0, 2);
-  const list = mix(pool).slice(0, 10 - days.length).concat(days).map(([title, emoji, unit, goal, weekday]) => ({ title, emoji, unit, goal, weekday: weekday ?? null }));
+  const quick = mix(CH_POOL_QUICK.filter(p => !prev.has(normTxt(p[0])))).slice(0, 2).map(([title, emoji, skill]) => ({ title, emoji, unit: 'vez', goal: 1, weekday: null, skill }));
+  const list = mix(pool).slice(0, 10 - days.length - quick.length).map(([title, emoji, unit, goal, weekday]) => ({ title, emoji, unit, goal, weekday: weekday ?? null }))
+    .concat(days.map(([title, emoji, unit, goal, weekday]) => ({ title, emoji, unit, goal, weekday }))).concat(quick);
   sheetChGen(list, nc);
 }
 const mix = xs => xs.map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
@@ -1564,7 +1575,7 @@ function sheetChEdit(c) {
       <div class="two"><label class="f">Nome<input name="title" value="${esc(c?.title || '')}" placeholder="Ex.: Burpees" required></label>
       <label class="f">Emoji<input name="emoji" value="${esc(c?.emoji || '🎯')}" maxlength="4"></label></div>
       <div class="two"><label class="f">Meta<input name="goal" inputmode="decimal" value="${esc(c?.goal ?? '')}" placeholder="Ex.: 60" required></label>
-      <label class="f">Unidade<select name="unit">${Object.keys(CH_UNITS).filter(k => k !== 'cal' || c?.unit === 'cal').map(k => `<option value="${k}"${(c?.unit || 'reps') === k ? ' selected' : ''}>${k === 'reps' ? 'Repetições' : k === 'metros' ? 'Metros' : k === 'cal' ? 'Calorias' : 'Minutos'}</option>`).join('')}</select></label></div>
+      <label class="f">Unidade<select name="unit">${Object.keys(CH_UNITS).filter(k => k !== 'cal' || c?.unit === 'cal').map(k => `<option value="${k}"${(c?.unit || 'reps') === k ? ' selected' : ''}>${k === 'reps' ? 'Repetições' : k === 'metros' ? 'Metros' : k === 'cal' ? 'Calorias' : k === 'vez' ? '⚡ 1 vez (relâmpago)' : 'Minutos'}</option>`).join('')}</select></label></div>
       <div class="two"><label class="f">Começa<input type="date" name="start_date" value="${esc(c?.start_date || cur?.start_date || nc.start)}" required></label>
       <label class="f">Termina<input type="date" name="end_date" value="${esc(c?.end_date || cur?.end_date || nc.end)}" required></label></div>
       <label class="f">Dia da semana<select name="weekday"><option value="">Qualquer dia (soma tudo no mês)</option>${[1, 2, 3, 4, 5, 6, 0].map(k => `<option value="${k}"${c?.weekday === k ? ' selected' : ''}>Só ${WD_PL[k]} (tem que fazer de uma vez)</option>`).join('')}</select></label>
@@ -3089,7 +3100,7 @@ const COMP_FORMATS = ['Individual', 'Dupla', 'Dupla mista', 'Trio', 'Time'];
 const COMP_RATING = { 5: '🤩 Amei', 4: '😀 Gostei muito', 3: '🙂 Foi ok', 2: '😕 Não curti muito', 1: '😣 Não gostei' };
 const COMP_MOVES = ['Muscle-up', 'Bar muscle-up', 'Pull-up', 'Chest to bar', 'Toes to bar', 'Rope climb', 'Handstand push-up', 'Handstand walk', 'Double under',
   'Wall ball', 'Thruster', 'Snatch', 'Clean', 'Clean and jerk', 'Deadlift', 'Front squat', 'Overhead squat', 'Burpee', 'Box jump', 'Pistol',
-  'Dumbbell', 'Kettlebell', 'Corrida', 'Remo', 'Bike', 'Ski', 'Sled', 'Fôlego (cardio)', 'Força / carga pesada', 'Ginástica', 'Estratégia / ritmo', 'Cabeça / nervosismo'];
+  'Dumbbell', 'Kettlebell', 'Corrida', 'Remo', 'Sled', 'Fôlego (cardio)', 'Força / carga pesada', 'Ginástica', 'Estratégia / ritmo', 'Cabeça / nervosismo'];
 /** Formato: o que a pessoa escolheu ou, nos registros antigos, o que dá para ler da categoria. */
 const fmtOf = c => c.format || (/mista/i.test(c.category || '') ? 'Dupla mista' : /dupla/i.test(c.category || '') ? 'Dupla' : /trio/i.test(c.category || '') ? 'Trio' : /\b(time|equipe|team)\b/i.test(c.category || '') ? 'Time' : /individual/i.test(c.category || '') ? 'Individual' : '');
 /** "À frente de X% dos atletas" (precisa do total); null se não dá para calcular. */
@@ -3415,6 +3426,8 @@ const ACT = {
   'ch-gen': () => genChallenges(),
   'fiz-fill': el => { const i = document.querySelector('form[data-form=chentry] [name=amount]'); if (i) { i.value = el.dataset.v; i.focus(); } },
   'gen-swap': el => { const g = genSync(), i = +el.dataset.i, cur = g.list[i], used = new Set(g.list.map(c => normTxt(c.title)));
+    if (cur.unit === 'vez') { const q = CH_POOL_QUICK.filter(p => !used.has(normTxt(p[0]))); if (!q.length) return toast('Não tem mais relâmpagos');
+      const [title, emoji, skill] = mix(q)[0]; g.list[i] = { title, emoji, unit: 'vez', goal: 1, weekday: null, skill }; return sheetChGen(); }
     const src = cur.weekday != null ? CH_POOL_DAY : CH_POOL, opts = src.filter(p => !used.has(normTxt(p[0]))); if (!opts.length) return toast('Não tem mais opções desse tipo');
     const [title, emoji, unit, goal, weekday] = mix(opts)[0]; g.list[i] = { title, emoji, unit, goal, weekday: weekday ?? null }; sheetChGen(); },
   'gen-del': el => { const g = genSync(); g.list.splice(+el.dataset.i, 1); sheetChGen(); },
@@ -3668,6 +3681,7 @@ const FORM = {
     if (ch.weekday != null && weekdayOf(date) !== ch.weekday) throw new Error(`Este desafio só vale às ${WD_PL[ch.weekday]}s`);
     const before = monthBoard().by.get(member_id)?.t || null;
     await DB.insert('challenge_entries', { challenge_id: ch.id, member_id, amount, date, note: String(fd.get('note') || '').trim() || null, status: admin ? 'ok' : 'pending' });
+    if (admin) await chGrant(ch.id, member_id, date);
     await refresh();
     if (admin && S.ctx?.forMid) { sheetChPerson(member_id); toast('Lançado ✅'); return; }
     if (admin) { const p = monthBoard().by.get(member_id), t = p?.t; toast(t && t[0] !== before?.[0] ? `${t[1]} ${fName(memById(member_id)?.name)} chegou no ${t[2]}!` : chBoard(ch).find(x => x.member_id === member_id)?.ok >= ch.goal ? `✓ ${fName(memById(member_id)?.name)} completou ${ch.title}!` : 'Lançado ✅'); sheetChallenge(ch); }

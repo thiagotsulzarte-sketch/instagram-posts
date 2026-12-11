@@ -1435,3 +1435,11 @@ end $function$
 insert into public.movements (name, category, unit)
 select v.name, 'Cardio', v.unit from (values ('Corrida 200 m', 'tempo'), ('Corrida 2 km', 'tempo'), ('Remo 30 min', 'metros'), ('Corrida 30 min', 'metros')) v(name, unit)
 where not exists (select 1 from public.movements m where lower(m.name) = lower(v.name));
+-- Desafio relâmpago: feito uma vez (ex.: 200 m em menos de 1 min), o coach confirma e o aluno ganha a conquista ligada.
+alter table public.challenges drop constraint if exists challenges_unit_check;
+alter table public.challenges add constraint challenges_unit_check check (unit in ('reps', 'metros', 'cal', 'min', 'vez'));
+alter table public.challenges add column if not exists skill text;
+-- O MyCross não tem bike nem esqui: tira esses movimentos da lista.
+delete from movements m
+ where m.name in ('Ski 1000 m', 'Bike 50 cal')
+   and not exists (select 1 from pr_results r where r.movement_id = m.id);
