@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 117;
+const APP_VERSION = 118;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -273,7 +273,10 @@ function buildDemo() {
   return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
     { id: 'n1', emoji: '🔥', title: 'Dia da Murph', body: 'Treino especial em homenagem. Venha com colete se tiver! Escalas para todos os níveis.', event_date: addDays(8), created_at: dAgo(2) },
     { id: 'n2', emoji: '🚌', title: 'Viagem para o campeonato', body: 'Inscrições abertas até sexta. Fale com o coach.', event_date: addDays(20), created_at: dAgo(1) },
-    { id: 'n3', emoji: '🌎', title: 'Open 2027 vem aí!', body: null, event_date: null, created_at: dAgo(0) }] };
+    { id: 'n3', emoji: '🌎', title: 'Open 2027 vem aí!', body: null, event_date: null, created_at: dAgo(0) }],
+    wod_likes: wods.filter(w => w.date <= dAgo(0)).flatMap((w, i) => ['m2', 'm3', 'm4', 'm5'].slice(0, 2 + (i % 3)).map(m => ({ id: `lk${w.id}${m}`, wod_id: w.id, member_id: m, created_at: w.date + 'T12:00:00' }))),
+    checkin_cancels: [{ id: 'cc1', member_id: 'm3', date: dAgo(0), time: '19:10', checked_at: dAgo(0) + 'T09:12:00', by_coach: false, created_at: dAgo(0) + 'T17:40:00' },
+      { id: 'cc2', member_id: 'm4', date: dAgo(0), time: '07:00', checked_at: dAgo(1) + 'T21:05:00', by_coach: false, created_at: dAgo(0) + 'T06:20:00' }] };
 }
 
 function demoBackend() {
@@ -285,7 +288,7 @@ function demoBackend() {
     if (me.is_admin) return D[t];
     if (t === 'members') return D.members.filter(m => m.id === meId);
     if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions', 'achievements', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests'].includes(t)) return D[t].filter(r => r.member_id === meId);
-    if (t === 'member_payments') return [];
+    if (t === 'member_payments' || t === 'checkin_cancels') return [];
     if (t === 'wods' && me.paid_until && me.paid_until < dstr(new Date())) return [];
     if (t === 'wods') { const td = dstr(new Date()), dia = D.challenges.some(c => c.start_date <= td && c.end_date >= td && D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === meId && e.status === 'ok').reduce((x, e) => x + Number(e.amount), 0) >= (c.diamond ?? c.goal * 2));
       return D.wods.filter(w => dia || wodReleased(w.date)); }
@@ -361,10 +364,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], wod_likes: [], checkin_cancels: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news'];
-const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -913,6 +916,20 @@ function wodScoreHTML(w, r) {
   const sc = wodScore(w, r);
   return `<div class="num">${esc(sc.v)}</div><div class="small">${esc(sc.u)}</div><div style="margin-top:4px">${pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}</div>`;
 }
+/* ---- curtir o treino ---- */
+const likesOf = id => S.wod_likes.filter(l => l.wod_id === id);
+function likeBar(w) {
+  const xs = likesOf(w.id), n = xs.length;
+  if (coach()) return `<button class="like-bar coach" data-act="like-who" data-id="${esc(w.id)}"><span class="like-ic on">❤️</span><span>${n ? `<b>${plural(n, 'curtida')}</b> · ver quem curtiu` : 'Ninguém curtiu ainda'}</span><span class="spacer"></span>${n ? '<span class="muted">›</span>' : ''}</button>`;
+  const me = xs.some(l => l.member_id === S.me.id), others = n - (me ? 1 : 0);
+  return `<button class="like-bar${me ? ' liked' : ''}" data-act="like" data-id="${esc(w.id)}"><span class="like-ic${me ? ' on' : ''}">${me ? '❤️' : '🤍'}</span><span>${me ? `<b>Você curtiu!</b>${others ? ` · + ${plural(others, 'pessoa')}` : ''}` : `<b>Curtiu o treino?</b> Toque no coração${n ? ` · ${plural(n, 'curtida')}` : ''}`}</span></button>`;
+}
+function sheetLikes(w) {
+  const xs = likesOf(w.id).map(l => ({ l, m: memById(l.member_id) })).filter(x => x.m).sort((a, b) => (b.m.id === S.me.id) - (a.m.id === S.me.id) || nameCmp(a.m, b.m));
+  const vis = S.members.filter(m => m.active && !m.is_admin).length;
+  openSheet(`${sheetHead(`❤️ Curtidas · ${esc(w.title)}`, `${fmtDate(w.date)} · ${plural(xs.length, 'pessoa curtiu', 'pessoas curtiram')}${vis ? ` (${Math.round(xs.length / vis * 100)}% dos alunos)` : ''}`)}
+    ${xs.length ? `<div class="list">${xs.map(({ l, m }) => `<button class="card" data-act="ficha" data-id="${esc(m.id)}"><span class="like-ic on">❤️</span><div class="card-main"><div class="card-t">${esc(m.name)}</div><div class="card-s">curtiu ${fmtShort(String(l.created_at).slice(0, 10)).slice(0, 5)} às ${new Date(l.created_at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</div></div><span class="muted">›</span></button>`).join('')}</div>` : '<div class="empty">Ninguém curtiu este treino ainda.</div>'}`);
+}
 function wodsView() {
   const admin = coach(), t = todayStr();
   let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + newsCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() + newsCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
@@ -931,6 +948,7 @@ function wodsView() {
           : !mine && skipOf(w.id, S.me.id) ? `<div class="row"><span>Você marcou:</span>${pill('eq', 'Não fiz · ' + skipTxt(skipOf(w.id, S.me.id).reason))}<span class="spacer"></span><button class="btn sm ghost" data-act="skip-edit" data-id="${esc(w.id)}">Editar</button></div>`
           : mine ? `<div class="row"><span>Seu score:</span>${pill('up', wodScore(w, mine).v + ' ' + wodScore(w, mine).u)}${pill(mine.rx ? 'blue' : 'eq', mine.rx ? 'RX' : 'Scaled')}<span class="spacer"></span><button class="btn sm ghost" data-act="open-wod" data-id="${esc(w.id)}">Editar</button></div>`
           : `<button class="btn wide" data-act="open-wod" data-id="${esc(w.id)}">Lançar meu score</button>`}
+        ${likeBar(w)}
       </div>`;
     }).join('');
   } else {
@@ -939,7 +957,7 @@ function wodsView() {
   h += early.map(w => `<div class="wod-today"><div class="small">🌙 Treino de amanhã · ${fmtDate(w.date)}${!wodReleased(w.date) ? ' · 💎 liberado antes por você ser Diamante' : ''}</div>
     <h2 class="h2" style="margin:6px 0 4px">${esc(w.title)}</h2>
     <div class="small">${esc(wodKind(w))}${w.cap_minutes ? ' · time cap ' + esc(w.cap_minutes) + ' min' : ''}</div>
-    ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}${wodPhoto(w)}</div>`).join('');
+    ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}${wodPhoto(w)}${likeBar(w)}</div>`).join('');
   if (!admin) h += progressCard();
   const card = w => {
     const rs = S.wod_results.filter(r => r.wod_id === w.id);
@@ -1936,11 +1954,23 @@ function presenceBlock() {
       ${fTile('not', nc, off > 0 ? 'Sem check-in' : 'Não vieram')}
       ${fTile('avg', num1(P.avg), `Média por dia no mês · ${avgPct}%`)}</div>
     ${P.monthCame.size < total ? `<button class="btn sm ghost" data-act="fq-det" data-k="month0" style="margin:-2px 0 10px">Ver quem não veio nenhuma vez no mês (${total - P.monthCame.size}) ›</button>` : ''}
-    ${dayXray(P, d, c, off)}
+    ${dayXray(P, d, c, off)}${cancelBlock(d)}
     ${P.best ? `<p class="small" style="margin:-4px 0 10px">Melhor dia do mês: <b>${fmtShort(P.best.d).slice(0, 5)} (${WEEKDAYS[weekdayOf(P.best.d)]})</b> com ${plural(P.best.n, 'aluno')}. ${P.monthCame.size} de ${total} alunos vieram pelo menos 1 vez no mês e ${total - P.monthCame.size} ainda não vieram.</p>` : ''}
     ${chart ? `<div class="group">Alunos por dia · últimos dias com aula</div><div class="kcard">${chart}</div><p class="small">Toque numa barra para ver o dia. A linha tracejada é a média do mês.</p>` : ''}`;
 }
 
+/** Quem fez check-in e depois desfez (no dia escolhido). Trocar de horário aparece separado. */
+function cancelBlock(d) {
+  const xs = S.checkin_cancels.filter(x => x.date === d).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  if (!xs.length) return '';
+  const hm = ts => ts ? new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
+  const rows = xs.map(x => { const m = memById(x.member_id); if (!m) return '';
+    const now = S.checkins.find(c => c.member_id === x.member_id && c.date === d && c.time !== x.time);
+    const tag = x.by_coach ? pill('eq', 'coach cancelou') : now ? pill('blue', `trocou p/ ${now.time}`) : pill('down', 'desistiu');
+    return `<button class="card" data-act="ficha" data-id="${esc(m.id)}"><div class="card-main"><div class="card-t">${esc(m.name)}</div><div class="card-s">Aula ${esc(x.time || '')} · marcou ${hm(x.checked_at)} · desfez ${hm(x.created_at)}</div></div>${tag}</button>`; }).join('');
+  const quit = xs.filter(x => !x.by_coach && !S.checkins.some(c => c.member_id === x.member_id && c.date === d && c.time !== x.time)).length;
+  return `<details class="cancel-box"${quit ? ' open' : ''}><summary>↩️ Desfizeram o check-in <b>${xs.length}</b>${quit ? ` · ${plural(quit, 'desistência', 'desistências')}` : ''}</summary><div class="list" style="margin-top:8px">${rows}</div></details>`;
+}
 /** Presença: dias com aula no box (pelos horários + dias especiais) x dias que a pessoa veio. Conta a partir do 1º check-in dela. */
 function presence(mid, from, to) {
   const own = [...new Set(S.checkins.filter(c => c.member_id === mid && c.date <= to).map(c => c.date))].sort();
@@ -3604,6 +3634,13 @@ const ACT = {
       ${wa ? `<a class="btn wide" style="margin-top:12px" href="${esc(wa)}" target="_blank" rel="noopener">💬 Mandar no WhatsApp</a>` : ''}
       <button class="btn ghost wide" style="margin-top:8px" data-act="temp-pw-copy">📋 Copiar mensagem</button>`, { member: m, tempMsg: msg });
   }),
+  'like': el => guard(async () => {
+    const id = el.dataset.id, mine = S.wod_likes.find(l => l.wod_id === id && l.member_id === S.me.id);
+    if (mine) { S.wod_likes = S.wod_likes.filter(l => l !== mine); render(); await DB.remove('wod_likes', mine.id); }
+    else { const tmp = { id: 'tmp' + Date.now(), wod_id: id, member_id: S.me.id, created_at: new Date().toISOString() }; S.wod_likes.push(tmp); render(); toast('❤️ Valeu! O coach vai saber que você curtiu');
+      const row = await DB.insert('wod_likes', { wod_id: id, member_id: S.me.id }); if (row?.id) tmp.id = row.id; else await refresh(); }
+  }),
+  'like-who': el => { const w = S.wods.find(x => x.id === el.dataset.id); if (w) sheetLikes(w); },
   'news-open': el => { const n = S.news.find(x => x.id === el.dataset.id); if (n) sheetNews(n); },
   'news-all': () => sheetNewsAll(),
   'news-edit': el => sheetNewsEdit(S.news.find(x => x.id === el.dataset.id)),
