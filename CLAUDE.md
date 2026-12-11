@@ -46,12 +46,16 @@ Pedido do Thiago: apagar propaganda sem pedir autorização, mas LER antes.
 ## Jogo animado (Reels normal a cada 3 dias, 19:00)
 Pedido do Thiago: um vídeo de jogo animado a cada 3 dias, postado como Reels NORMAL (não é teste: ele quer que os seguidores também joguem e engajem). Sempre CrossFit ou HYROX. Ele adorou a "Prova de CrossFit" de 06/12.
 Quando: se o último "Jogo" no `log.md` foi há 3 dias ou mais, faça um hoje e agende 19:00 America/Sao_Paulo como `REEL`.
-Rodízio de formatos (siga a ordem, veja o último no log):
-1. Prova de CrossFit (temas novos: kettlebell, ginástica, levantamento olímpico, benchmarks/"Girls", siglas do box, certo ou errado, nível Games). Já feito: nível iniciante (06/12).
-2. Desafio do Box (copos trocados: caixas de salto escondendo kettlebell e anilha; varie objetos, esconderijo e velocidade).
-3. Prova de HYROX (8 corridas de 1 km + 8 estações na ordem: SkiErg 1000 m, Sled Push 50 m, Sled Pull 50 m, Burpee Broad Jump 80 m, Remo 1000 m, Farmers Carry 200 m, Sandbag Lunges 100 m, Wall Balls 100 reps; e o que o CrossFit treina pra cada uma).
-4. Encontre o kettlebell (modelo `kettlebell.html`, aprovado: 3 rodadas na prateleira do box; troque `seed` e a posição `kb` de cada rodada pra ter cenas novas).
-5. Jogo dos 7 erros (modelo `erros.html`, aprovado: cena A e B com 7 diferenças; nas próximas vezes mude quais 7 coisas mudam e ajuste a lista `D` com nome, x, y e raio).
+Formato (pedido do Thiago 11/12: "o único que viralizou foi o de perguntas sobre CrossFit, temos que seguir essa linha"): AGORA TODO JOGO É PROVA DE CROSSFIT (quiz de perguntas, modelo `prova.html`). Números da semana 03 a 09/12: a Prova teve 4.913 de alcance, 247 compartilhamentos e 24 s de média assistida; o Encontre o kettlebell teve 201 de alcance. Desafio do Box, kettlebell e 7 erros ficam aposentados (modelos guardados, não use sem o Thiago pedir).
+Sequência das próximas provas (siga a ordem, veja a última no log; cada uma mais difícil que a anterior):
+1. 13/12: Prova de CrossFit nível intermediário (mistura: movimentos, siglas, benchmarks, regras de rep).
+2. Prova dos benchmarks ("Girls" e Heróis: Fran, Grace, Isabel, Cindy, Murph, Diane, Helen... o que tem em cada um). Nível intermediário/avançado.
+3. Certo ou errado do box (afirmações; resposta CERTO ou ERRADO com explicação curta). Nível avançado.
+4. Prova de levantamento olímpico e força (snatch, clean, jerk, posições, nomes). Nível avançado.
+5. Prova de ginástica (kipping, butterfly, toes to bar, HSPU, muscle-up na barra; sem argola). Nível avançado.
+6. Prova nível Games (história, atletas, provas famosas: só fato com certeza absoluta).
+Depois recomece com temas novos (siglas do box, kettlebell, HYROX em formato de pergunta) sempre no nível mais alto.
+Mantenha o que funcionou na de 06/12: 10 perguntas, 5 s cada com tique, gancho "Você acerta as 10?", coach falando em legenda, revelação com ding, final "Comenta quantas você acertou" + "Manda pra 3 amigos do box" + Seguir.
 Como fazer: copie o modelo de `modelo/jogos/` (`prova.html` para provas, `desafio.html` para os copos, `kettlebell.html` e `erros.html` (esses dois usam `comum.js`, copie junto); formatos novos: crie um HTML no mesmo padrão: canvas 1080x1920, `window.draw(t)` e `window.T_END`). Mesmo visual: fundo #14110f com brilho laranja, ícones apagados de equipamento, coach com camiseta laranja escrito THIAGO e boné, balão de fala com legenda palavra por palavra (palavra atual em laranja), 5 s pra responder cada pergunta com tique por segundo, "ding" na resposta.
 Final sempre: "Quantas você acertou? Comenta o número" (ou "Comenta ACERTEI"), "Manda pra 3 amigos do box e descobre quem acerta", botão Seguir sendo tocado virando "Seguindo ✓", @thiagotiefaldi e "Me segue".
 Gerar: `node modelo/jogos/rec.js <html> <mudo.mp4> 30`, trilha `python3 modelo/jogos/musica.py trilha.wav <duração> <tempos dos dings> <tempos dos tiques>` (kettlebell.html e erros.html já expõem `window.DINGS` e `window.TICKS`) e junte com ffmpeg (`-map 0:v -map 1:a -c:v copy -c:a aac -shortest`). Confira 4 a 6 quadros (contact sheet): nada cortado ou sobreposto, resposta certa. Máximo 90 s.
