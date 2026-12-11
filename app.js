@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 91;
+const APP_VERSION = 92;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1219,9 +1219,9 @@ const chStatusPill = e => e.status === 'ok' ? pill('up', '✓ Confirmado') : e.s
 function chEntryRow(e, withName) {
   const c = S.challenges.find(x => x.id === e.challenge_id), m = memById(e.member_id);
   const btns = e.status === 'pending' ? `<button class="btn sm conf-ok" data-act="ch-ok" data-id="${esc(e.id)}">✓ Confirmar</button><button class="conf-no" data-act="ch-no" data-id="${esc(e.id)}" aria-label="Recusar">✕</button>`
-    : `<button class="btn sm ghost" data-act="ch-undo" data-id="${esc(e.id)}">↩ Desfazer</button>`;
+    : `<button class="btn sm ghost undo" data-act="ch-undo" data-id="${esc(e.id)}">Desfazer</button>`;
   return `<div class="conf"><span class="conf-emo">${esc(c?.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${withName ? esc(m?.name || '') : `${nf(e.amount)} ${c ? chU(c) : ''}`}</div>
-    <div class="card-s">${withName ? `<b>${nf(e.amount)} ${c ? chU(c) : ''}</b> de ` : ''}${esc((c?.title || '').toLowerCase())} · ${fmtShort(e.date).slice(0, 5)}</div><div class="conf-st">${chStatusPill(e)}</div></div>${btns}</div>`;
+    <div class="card-s">${withName ? `<b>${nf(e.amount)} ${c ? chU(c) : ''}</b> de ` : ''}${esc((c?.title || '').toLowerCase())} · ${fmtShort(e.date).slice(0, 5)}</div>${withName ? '' : `<div class="conf-st">${chStatusPill(e)}</div>`}</div>${btns}</div>`;
 }
 function chAdminView() {
   if (!coach()) { S.view = null; return wodsView(); }
@@ -1238,7 +1238,12 @@ function chAdminView() {
   if (mode === 'hist') {
     const es = S.challenge_entries.filter(e => cs.some(c => c.id === e.challenge_id)).sort((x, y) => (y.status === 'pending') - (x.status === 'pending') || String(y.validated_at || y.created_at).localeCompare(String(x.validated_at || x.created_at)));
     if (!es.length) return h + '<div class="empty">Ninguém lançou nada ainda.</div>';
-    return h + `<p class="sub">Confirmou sem querer? Toque em <b>↩ Desfazer</b>: volta para "esperando" e você decide de novo.</p><div class="conf-list">${es.slice(0, 80).map(e => chEntryRow(e, true)).join('')}</div>`;
+    const grp = st => es.filter(e => e.status === st), rows = l => `<div class="conf-list">${l.slice(0, 60).map(e => chEntryRow(e, true)).join('')}</div>`;
+    const pe = grp('pending'), ok = grp('ok'), no = grp('rejected');
+    h += pe.length ? `<h3 class="ch-sec">⏳ Esperando você <span>${pe.length}</span></h3>${rows(pe)}` : '<p class="small muted ch-sec-ok">✓ Nada esperando confirmação</p>';
+    if (ok.length) h += `<h3 class="ch-sec">✓ Confirmados <span>${ok.length}</span></h3><p class="small muted">Confirmou sem querer? Toque em Desfazer.</p>${rows(ok)}`;
+    if (no.length) h += `<details class="ch-more"><summary>✕ Recusados <span>${no.length}</span></summary>${rows(no)}</details>`;
+    return h;
   }
   const ps = [...b.by.values()].sort((x, y) => y.done - x.done || nameCmp(x, y));
   h += `<p class="small muted">${n} desafios · ${scaleTxt(n)} completos</p>`;
@@ -3120,7 +3125,7 @@ const ACT = {
   'ch-person': el => sheetChPerson(el.dataset.id),
   'ch-undo': el => guard(async () => { const e = S.challenge_entries.find(x => x.id === el.dataset.id); if (!e) return;
     if (!confirm(e.status === 'ok' ? 'Desfazer a confirmação? Volta para “esperando” e deixa de contar.' : 'Desfazer a recusa? Volta para “esperando”.')) return;
-    const ctx = S.ctx; await DB.update('challenge_entries', e.id, { status: 'pending', validated_at: null }); await refresh(); if (ctx) chReopen(ctx); toast('↩ Desfeito. Está esperando de novo'); }),
+    const ctx = S.ctx; await DB.update('challenge_entries', e.id, { status: 'pending', validated_at: null }); await refresh(); if (ctx) chReopen(ctx); toast('Desfeito. Voltou para esperando'); }),
   'ch-entry-for': el => { const c = chActive()[0]; if (!c) return; S.chFor = el.dataset.id; sheetChPick(el.dataset.id); },
   'ch-edit': el => sheetChEdit(S.challenges.find(x => x.id === el.dataset.id) || null),
   'ch-validate': () => sheetChValidate(),
