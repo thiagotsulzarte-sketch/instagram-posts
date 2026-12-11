@@ -6,7 +6,7 @@ create or replace function public.guard_checkin_cancel() returns trigger languag
 begin
   if not coalesce(is_admin(), false)
      and old.date + old.time::time - interval '10 minutes' <= now() at time zone 'America/Sao_Paulo' then
-    raise exception 'Essa aula já começou. Não dá para desfazer o check-in.';
+    raise exception 'O check-in fecha 10 minutos antes da aula. Não dá mais para desfazer: avise o coach.';
   end if;
   return old;
 end $$;

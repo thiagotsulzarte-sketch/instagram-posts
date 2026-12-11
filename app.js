@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 118;
+const APP_VERSION = 120;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1720,8 +1720,9 @@ const WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', '
 const WD_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const weekdayOf = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
 const nowHM = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
-const minus10 = hm => { const [h, m] = hm.split(':').map(Number), t = h * 60 + m + 10; return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; };
-const closed = (date, time) => date < todayStr() || (date === todayStr() && minus10(time) < nowHM());
+const hmAdd = (hm, n) => { const [h, m] = hm.split(':').map(Number), t = h * 60 + m + n; return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; };
+/** O check-in (e o cancelamento) fecha 10 minutos antes da aula. */
+const closed = (date, time) => date < todayStr() || (date === todayStr() && hmAdd(time, -10) <= nowHM());
 const xcpOf = ds => S.class_exceptions.filter(x => x.date === ds);
 const dayOff = ds => xcpOf(ds).find(x => x.kind === 'closed' && !x.time);
 /** Aulas do dia: semana normal - canceladas + extras (dias especiais do coach). */
@@ -1844,7 +1845,9 @@ function checkinView() {
     const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = date !== t || closed(date, s.time);
     const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} ${date === t ? 'confirmado' : 'aluno'}${n === 1 ? '' : 's'}`;
     let btn;
-    if (mine) btn = isClosed ? pill('up', '✓ Você foi') : `<div class="ci-done">${pill('up', '✓ Confirmado')}<button class="link" data-act="ci-cancel" data-id="${esc(mine.id)}">Cancelar</button></div>`;
+    const late = mine && isClosed && date === t && nowHM() < hmAdd(s.time, 30);
+    if (late) btn = `<div class="ci-done">${pill('up', '✓ Confirmado')}<a class="link" href="#" target="_blank" rel="noopener" data-act="ci-miss" data-time="${esc(s.time)}">Não vai conseguir vir? Avisar o coach</a></div>`;
+    else if (mine) btn = isClosed ? pill('up', '✓ Você foi') : `<div class="ci-done">${pill('up', '✓ Confirmado')}<button class="link" data-act="ci-cancel" data-id="${esc(mine.id)}">Cancelar</button></div>`;
     else if (date !== t) btn = '';
     else if (isClosed) btn = pill('eq', 'Encerrada');
     else if (dayMine) btn = '';
@@ -3543,6 +3546,10 @@ const ACT = {
     await DB.insert('eval_requests', { member_id: S.me.id }); await refresh(); toast('✅ Pedido enviado! O coach vai te chamar'); }),
   'eval-reqs': () => sheetEvalReqs(),
   'eval-fail': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); toast('Pedido fechado. O aluno pode pedir de novo'); sheetEvalReqs(); }),
+  'ci-miss': (el, ev) => { const msg = `Oi, coach! Aqui é ${S.me.name}. Fiz check-in na aula das ${el.dataset.time} de hoje, mas aconteceu um imprevisto e não vou conseguir ir. 🙏`, l = waLink({ phone: S.coachPhone }, msg);
+    if (l) { el.href = l; return; }
+    ev?.preventDefault?.(); S.coachPhone = undefined;
+    loadCoachPhone().then(() => { const l2 = waLink({ phone: S.coachPhone }, msg); if (l2) location.href = l2; else toast('Não achei o WhatsApp do coach. Fale com ele no box 💪'); }); },
   'personal-wa': (el, ev) => { const mv = (el.closest('.pers-card')?.querySelector('.pers-in')?.value || '').trim();
     const msg = x => `Oi! Aqui é ${S.me.name}. Quero agendar uma aula personal${x ? ` para destravar ${x}` : ''}. Qual o valor? 💪`, l = waLink({ phone: S.coachPhone }, msg(mv));
     if (l) { el.href = l; return; }
