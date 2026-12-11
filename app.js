@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 101;
+const APP_VERSION = 102;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -354,7 +354,7 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], fqDir: '', fqP: '', fqAll: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
 const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings'];
 const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings']); // se o código do banco ainda não foi rodado, o app funciona sem
@@ -467,7 +467,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -1841,47 +1841,37 @@ function freqRankList() {
   const rows = S.members.filter(m => m.active && !m.is_admin).map(m => ({ m, ...presence(m.id, from, t) }));
   rows.sort((a, b) => low ? a.came - b.came || a.pct - b.pct || nameCmp(a.m, b.m) : b.came - a.came || b.pct - a.pct || nameCmp(a.m, b.m));
   const max = Math.max(1, ...rows.map(r => r.came));
-  let h = `<div class="group">🏆 Ranking de frequência</div><div class="row" style="gap:8px;flex-wrap:wrap">${seg('fqDir', [['', '🔥 Quem mais vem'], ['low', '🧊 Quem menos vem']])}</div>${seg('fqP', [['', 'Este mês'], ['ano', 'No ano']])}`;
+  let h = `${seg('fqDir', [['', '🔥 Quem mais vem'], ['low', '🧊 Quem menos vem']])}<div class="ch-rk">${seg('fqP', [['', 'Este mês'], ['ano', 'No ano']])}</div>`;
   h += `<div class="list">${rows.slice(0, S.fqAll ? rows.length : 10).map((r, i) => `<button class="card fq-row" data-act="freq-member" data-id="${esc(r.m.id)}"><span class="idx">${!low && i < 3 && r.came ? MEDAL[i] : i + 1}</span>
     <div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="fq-bar"><i class="${low ? 'low' : ''}" style="width:${r.came / max * 100}%"></i></div><div class="card-s">${r.came} de ${r.days} aulas · ${plural(r.miss, 'falta', 'faltas')}</div></div>
     <div class="card-v"><div class="num">${r.pct}%</div></div></button>`).join('')}</div>`;
   if (rows.length > 10) h += `<button class="btn wide ghost" data-act="set" data-k="fqAll" data-v="${S.fqAll ? '' : '1'}">${S.fqAll ? 'Mostrar só 10' : `Ver todos (${rows.length})`}</button>`;
   return h;
 }
-/** KPIs do mês (coach): check-ins, alunos, média por aula e cada horário, comparando com o mesmo período do mês passado. */
+/** Comparação de check-ins: este mês (até hoje) x mês passado x retrasado, no total e em cada aula. */
 function kpiBlock() {
-  const t = todayStr(), cm = t.slice(0, 7), lmD = new Date(cm + '-01T12:00'); lmD.setMonth(lmD.getMonth() - 1);
-  const lm = dstr(lmD).slice(0, 7), lmLast = new Date(+cm.slice(0, 4), +cm.slice(5, 7) - 1, 0).getDate(), lmSame = `${lm}-${pad2(Math.min(+t.slice(8), lmLast))}`, lmEnd = `${lm}-${pad2(lmLast)}`;
-  const nowHM = `${pad2(new Date().getHours())}:${pad2(new Date().getMinutes())}`;
-  const ci = (a, b) => S.checkins.filter(c => c.date >= a && c.date <= b);
-  const cur = ci(cm + '-01', t), prev = ci(lm + '-01', lmSame), prevAll = ci(lm + '-01', lmEnd);
-  const classes = (a, b, time) => { let n = 0; for (let d = new Date(a + 'T12:00'); dstr(d) <= b; d.setDate(d.getDate() + 1)) { const ds = dstr(d); n += slotsFor(ds).filter(x => (!time || x.time === time) && (ds < t || x.time <= nowHM)).length; } return n; };
-  const delta = (a, b) => { if (!b) return a ? '<span class="kd up">▲ novo</span>' : ''; const v = Math.round((a - b) / b * 100); return v === 0 ? '<span class="kd">= igual</span>' : `<span class="kd ${v > 0 ? 'up' : 'down'}">${v > 0 ? '▲' : '▼'} ${Math.abs(v)}%</span>`; };
-  const uniq = xs => new Set(xs.map(c => c.member_id)).size, lmN = MESES[+lm.slice(5) - 1], cmN = MESES_LONGOS[+cm.slice(5) - 1];
-  const nC = classes(cm + '-01', t), nP = classes(lm + '-01', lmSame), avgC = nC ? cur.length / nC : 0, avgP = nP ? prev.length / nP : 0;
-  const card = (ic, v, lb, d, sub) => `<div class="kpi"><div class="kpi-l">${ic} ${lb}</div><div class="kpi-v">${v}</div><div class="kpi-d">${d}</div>${sub ? `<div class="kpi-s">${sub}</div>` : ''}</div>`;
-  const times = [...new Set([...S.class_slots.map(x => x.time), ...cur.map(c => c.time), ...prev.map(c => c.time)])].filter(Boolean).sort();
-  const tr = times.map(time => { const a = cur.filter(c => c.time === time).length, b = prev.filter(c => c.time === time).length, n = classes(cm + '-01', t, time); return { time, a, b, n, avg: n ? a / n : 0 }; }).filter(x => x.a || x.b);
-  const best = tr.reduce((m, x) => !m || x.avg > m.avg ? x : m, null);
-  let h = `<div class="group">📊 ${cmN[0].toUpperCase() + cmN.slice(1)} até hoje <span class="small muted">· comparando com 1–${+lmSame.slice(8)} de ${lmN}</span></div>
-    <div class="kpis">${card('✅', cur.length, 'Check-ins no mês', delta(cur.length, prev.length), `${lmN}: ${prev.length} no mesmo período · ${prevAll.length} no mês todo`)}
-    ${card('👥', uniq(cur), 'Alunos que vieram', delta(uniq(cur), uniq(prev)), `${lmN}: ${uniq(prev)}`)}
-    ${card('📈', num1(avgC), 'Média por aula', delta(avgC, avgP), `${lmN}: ${num1(avgP)} · ${plural(nC, 'aula')} no mês`)}
-    ${card('🏆', best ? best.time : '–', 'Aula mais cheia', best ? `<span class="kd">${num1(best.avg)} por aula</span>` : '', best ? `${best.a} check-ins no mês` : '')}</div>`;
-  if (tr.length) h += `<div class="group">⏰ Por horário</div><div class="kpis times">${tr.map(x => `<div class="kpi${best && x.time === best.time ? ' best' : ''}"><div class="kpi-v">${esc(x.time)}</div><div class="kpi-l"><b>${x.a}</b> check-ins</div><div class="kpi-d">${delta(x.a, x.b)}</div><div class="kpi-s">${lmN}: ${x.b} · média ${num1(x.avg)}/aula</div></div>`).join('')}</div>`;
+  const t = todayStr(), ms = [0, -1, -2].map(o => { const d = new Date(t.slice(0, 7) + '-01T12:00'); d.setMonth(d.getMonth() + o); const k = dstr(d).slice(0, 7), last = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate();
+    const to = o === 0 ? t : `${k}-${pad2(last)}`; return { k, o, name: MESES[+k.slice(5, 7) - 1], cis: S.checkins.filter(c => c.date >= k + '-01' && c.date <= to) }; });
+  const maxT = Math.max(1, ...ms.map(m => m.cis.length));
+  let h = `<div class="kpi-tot">${ms.map(m => `<div class="kt${m.o === 0 ? ' now' : ''}"><div class="kt-n">${m.cis.length}</div><div class="kt-bar"><i style="height:${Math.max(4, m.cis.length / maxT * 100)}%"></i></div><div class="kt-l">${m.name}${m.o === 0 ? '<small>até hoje</small>' : ''}</div></div>`).join('')}</div>
+    <p class="small muted center">✅ Check-ins por mês</p>`;
+  const times = [...new Set([...S.class_slots.map(x => x.time), ...ms.flatMap(m => m.cis.map(c => c.time))])].filter(Boolean).sort();
+  const cnt = (m, time) => m.cis.filter(c => c.time === time).length, colMax = ms.map(m => Math.max(1, ...times.map(x => cnt(m, x))));
+  const rows = times.map(time => ({ time, v: ms.map(m => cnt(m, time)) })).filter(r => r.v.some(Boolean));
+  if (!rows.length) return h;
+  h += `<div class="group">⏰ Check-ins em cada aula</div><table class="kt-table"><thead><tr><th>Aula</th>${ms.map(m => `<th${m.o === 0 ? ' class="now"' : ''}>${m.name}${m.o === 0 ? '*' : ''}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr><td class="kt-time">${esc(r.time)}</td>${r.v.map((v, i) => `<td><span class="heat${v === colMax[i] && v ? ' top' : ''}" style="--a:${Math.round(v / colMax[i] * 60)}%">${v || '–'}</span></td>`).join('')}</tr>`).join('')}</tbody></table>
+    <p class="small muted">* ${ms[0].name} até hoje. 🟡 = aula mais cheia do mês. Quanto mais forte a cor, mais check-ins.</p>`;
   return h;
 }
 function freqRanking() {
-  const mk = monthKey(0);
-  const rows = S.members.filter(m => m.active).map(m => { const f = freqStats(m.id); return { m, n: f.month, prev: f.prevMonth }; })
-    .sort((a, b) => b.n - a.n || a.m.name.localeCompare(b.m.name, 'pt-BR'));
-  const max = Math.max(1, ...rows.map(r => r.n));
-  const tot = rows.reduce((a, r) => a + r.n, 0), prevTot = rows.reduce((a, r) => a + r.prev, 0), came = rows.filter(r => r.n > 0).length;
-  const alerts = awayList(true);
-  return `${presenceBlock()}${kpiBlock()}
+  const tab = S.fqTab || '', alerts = awayList(true);
+  let h = `<div class="fq-tabs">${seg('fqTab', [['', '📅 Dia'], ['mes', '📊 Mês'], ['rank', '🏆 Ranking']])}</div>`;
+  if (tab === 'mes') return h + kpiBlock();
+  if (tab === 'rank') return h + freqRankList();
+  return h + `${presenceBlock()}
     <div class="group">Atenção · sem vir há ${ALERT_DAYS} dias ou mais</div>
-    ${alerts.length ? `<div class="list">${awayRows(alerts)}</div><p class="small">“Já falei” tira o aluno do alerta por ${SNOOZE_DAYS} dias. Se ele continuar sem vir, o alerta volta.</p>` : '<div class="empty">Ninguém sumido. Todos treinaram nos últimos dias.</div>'}
-    ${freqRankList()}`;
+    ${alerts.length ? `<div class="list">${awayRows(alerts)}</div><p class="small">“Já falei” tira o aluno do alerta por ${SNOOZE_DAYS} dias. Se ele continuar sem vir, o alerta volta.</p>` : '<div class="empty">Ninguém sumido. Todos treinaram nos últimos dias. 💪</div>'}`;
 }
 function sheetFreq(m) {
   S.freqMonth = 0;
