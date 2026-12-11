@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 97;
+const APP_VERSION = 98;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -664,7 +664,7 @@ function evoOptions(q, sel) {
   return (opts.some(([id]) => id === sel) ? '' : `<option value="">Escolha… (${opts.length})</option>`) + opts.map(([id, n]) => `<option value="${esc(id)}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
 }
 /* ---- Corpo: avaliação física ---- */
-const BODY = { weight: { l: 'Peso', u: 'kg', e: '⚖️' }, fat_pct: { l: 'Gordura', u: '%', e: '🔥' }, muscle_kg: { l: 'Massa muscular', u: 'kg', e: '💪' } };
+const BODY = { weight: { l: 'Peso', u: 'kg', e: '⚖️' }, fat_pct: { l: 'Gordura', u: '%', e: '🔥' }, muscle_kg: { l: 'Massa muscular', u: 'kg', e: '💪' }, height_cm: { l: 'Altura', u: 'cm', e: '📐' } };
 const EVAL_OLD = 90; // dias para a avaliação ficar desatualizada
 const bodyOf = mid => S.body_evals.filter(e => e.member_id === mid).sort((a, b) => a.date.localeCompare(b.date) || String(a.created_at).localeCompare(String(b.created_at)));
 const evalReqOpen = mid => S.eval_requests.find(r => r.member_id === mid && !r.done_at);
@@ -676,8 +676,8 @@ function evalNudge(mid, admin) {
   if (admin) return req ? `<div class="eval-box ok"><span class="eval-ic">📏</span><span>Pediu para marcar avaliação física em ${fmtShort(String(req.created_at).slice(0, 10)).slice(0, 5)}.</span></div>` : '';
   if (req) return `<div class="eval-box ok"><span class="eval-ic">✅</span><span><b>Pedido enviado!</b><br><span class="small">O coach vai te chamar para marcar sua avaliação física.</span></span></div>`;
   if (last && !old) return '';
-  return `<button class="eval-box pulse" data-act="eval-ask"><span class="eval-ic">📏</span><span><b>${last ? `Sua avaliação está desatualizada` : 'Não sabe o seu percentual de gordura?'}</b><br>
-    <span class="small">${last ? `A última foi há ${daysSince(last.date) > 60 ? `${Math.round(daysSince(last.date) / 30)} meses` : plural(daysSince(last.date), 'dia')}. ` : ''}Toque aqui para marcar sua avaliação física com o coach.</span></span><span class="chev">›</span></button>`;
+  return `<button class="eval-box pulse" data-act="eval-ask"><span class="eval-ic">📏</span><span><b>${last ? 'Sua avaliação está desatualizada' : 'Marque sua avaliação física'}</b><br>
+    <span class="small">${last ? `A última foi há ${daysSince(last.date) > 60 ? `${Math.round(daysSince(last.date) / 30)} meses`.replace(/^(\d+) meses$/, (m, n) => n === '1' ? '1 mês' : m) : plural(daysSince(last.date), 'dia')}. Marque sua avaliação física e ` : 'Descubra seu % de gordura e massa muscular e '}acompanhe sua evolução. Toque aqui 👆</span></span><span class="chev">›</span></button>`;
 }
 function bodyChart(pts, k) {
   const W = 340, H = 170, L = 22, R = 22, T = 30, B = 30, vs = pts.map(p => Number(p[k]));
@@ -692,6 +692,16 @@ function bodyChart(pts, k) {
   return `<svg class="body-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
 }
 const fmtMonY = d => `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(d.slice(5, 7)) - 1]}/${d.slice(2, 4)}`;
+/** "Destrave seu movimento": aula personal, abre o WhatsApp do coach com o movimento escolhido. */
+function personalCard() {
+  const got = new Set(achOf(S.me.id).map(a => a.skill)), cats = ['🤸 Ginástica', '➰ Pular corda', '🏋️ Força', '⚡ Cargas · Olímpicos'];
+  const opts = SKILLS.filter(([c]) => cats.includes(c)).map(([c, xs]) => {
+    const left = xs.filter(([k]) => !got.has(k)); return left.length ? `<optgroup label="${esc(c)}">${left.map(([k, e, n]) => `<option value="${esc(n)}"${S.dream === n ? ' selected' : ''}>${e} ${esc(n)}</option>`).join('')}</optgroup>` : ''; }).join('');
+  return `<div class="pers-card"><div class="pers-h"><span class="pers-ic">🎯</span><div><b>Qual movimento é o seu sonho destravar?</b><div class="small">Marque sua aula personal</div></div></div>
+    <ul class="pers-list"><li>👤 <b>Treino individual</b>, só você e o coach</li><li>🔍 <b>Foco nos seus gaps</b>, no que falta para você</li><li>🚫 <b>Não é treino genérico:</b> é feito para você</li><li>📈 <b>Acompanhamento individual</b> até destravar</li></ul>
+    <label class="f">Movimento que quero destravar<select data-change="dream"><option value="">Escolha (ou deixe em branco)</option>${opts}</select></label>
+    <a class="btn wide wa" href="#" target="_blank" rel="noopener" data-act="personal-wa">💬 Quero saber o valor da aula personal</a></div>`;
+}
 function bodyView(admin) {
   const mid = evoTarget(), es = bodyOf(mid), last = es[es.length - 1];
   let h = '';
@@ -699,13 +709,15 @@ function bodyView(admin) {
     <label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>`;
   h += evalNudge(mid, admin);
   h += `<div class="row" style="margin:14px 0 8px"><div class="group" style="margin:0">${last ? `Última avaliação · ${fmtShort(last.date)}` : 'Avaliação física'}</div><span class="spacer"></span><button class="btn sm" data-act="body-new" data-m="${esc(mid)}">+ Nova avaliação</button></div>`;
-  if (!es.length) return h + `<div class="empty">${admin ? 'Nenhuma avaliação lançada para este aluno.' : 'Coloque aqui seu peso, % de gordura e massa muscular a cada avaliação física. O app monta o gráfico da sua evolução.'}</div>`;
+  const mov = admin ? '' : `<div class="group">🎯 Movimento</div>${personalCard()}`;
+  if (!es.length) return h + `<div class="empty">${admin ? 'Nenhuma avaliação lançada para este aluno.' : 'Coloque aqui seu peso, % de gordura e massa muscular a cada avaliação física. O app monta o gráfico da sua evolução.'}</div>${mov}`;
   const prevOf = k => [...es].reverse().filter(e => e[k] != null), delta = k => { const xs = prevOf(k); if (xs.length < 2) return ''; const d = xs[0][k] - xs[1][k]; if (!d) return '<span class="small muted">= igual</span>';
-    const good = k === 'muscle_kg' ? d > 0 : d < 0; return `<span class="small ${good ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${nf1(Math.abs(d))} ${BODY[k].u}</span>`; };
+    const good = k === 'muscle_kg' ? d > 0 : d < 0; return `<span class="small ${k === 'height_cm' ? 'muted' : good ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${nf1(Math.abs(d))} ${BODY[k].u}</span>`; };
   h += `<div class="stats body-stats">${Object.entries(BODY).map(([k, b]) => { const v = prevOf(k)[0]?.[k]; return `<button class="stat${S.bodyK === k ? ' on' : ''}" data-act="set" data-k="bodyK" data-v="${k}"><div class="small">${b.e} ${b.l}</div><div class="num">${nf1(v)}<small> ${v == null ? '' : b.u}</small></div>${delta(k)}</button>`; }).join('')}</div>`;
   const k = BODY[S.bodyK] ? S.bodyK : 'weight', pts = es.filter(e => e[k] != null);
   h += pts.length ? `<div class="kcard"><div class="small muted">${BODY[k].e} ${BODY[k].l} (${BODY[k].u}) ao longo do tempo · toque nos números acima para trocar</div>${bodyChart(pts, k)}</div>` : `<div class="empty">Sem ${BODY[k].l.toLowerCase()} lançado ainda.</div>`;
-  h += `<div class="group">Histórico</div><div class="list">${[...es].reverse().map(e => `<button class="card" data-act="body-edit" data-id="${esc(e.id)}"><div class="card-main"><div class="card-t">${fmtShort(e.date)}</div>
+  h += mov;
+  h += `<div class="group">Histórico das avaliações</div><div class="list">${[...es].reverse().map(e => `<button class="card" data-act="body-edit" data-id="${esc(e.id)}"><div class="card-main"><div class="card-t">${fmtShort(e.date)}</div>
     <div class="card-s">${Object.entries(BODY).filter(([kk]) => e[kk] != null).map(([kk, b]) => `${b.e} ${nf1(e[kk])} ${b.u}`).join(' · ')}${e.note ? ` · ${esc(e.note)}` : ''}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
   return h;
 }
@@ -714,7 +726,7 @@ function sheetBody(e, mid) {
   openSheet(`${sheetHead(e ? 'Editar avaliação' : '⚖️ Nova avaliação física', esc(memById(mid)?.name || ''))}
     <form data-form="body" novalidate>
       <label class="f">Data<input type="date" name="date" value="${esc(e?.date || todayStr())}" max="${todayStr()}" required></label>
-      <div class="body-in">${Object.entries(BODY).map(([k, b]) => `<label class="f">${b.e} ${b.l} (${b.u})<input name="${k}" inputmode="decimal" placeholder="${k === 'weight' ? 'ex.: 72,5' : k === 'fat_pct' ? 'ex.: 18' : 'ex.: 32'}" value="${esc(v(k))}" autocomplete="off"></label>`).join('')}</div>
+      <div class="body-in">${Object.entries(BODY).map(([k, b]) => `<label class="f">${b.e} ${b.l} (${b.u})<input name="${k}" inputmode="decimal" placeholder="${{ weight: 'ex.: 72,5', fat_pct: 'ex.: 18', muscle_kg: 'ex.: 32', height_cm: 'ex.: 172' }[k]}" value="${esc(v(k))}" autocomplete="off"></label>`).join('')}</div>
       <label class="f">Observação (opcional)<input name="note" value="${esc(e?.note || '')}" placeholder="ex.: bioimpedância, adipômetro"></label>
       <p class="small muted">Pode deixar em branco o que não souber.</p>
       <button class="btn wide">Salvar</button>
@@ -744,7 +756,7 @@ function evoView() {
   const mid = evoTarget(), admin = coach(), comp = S.evoMode === 'comp';
   let h = `<div class="row"><h1 class="h1">Evolução</h1><span class="spacer"></span>${comp ? '<button class="btn sm" data-act="comp-new">+ Competição</button>' : S.evoMode === 'skills' || S.evoMode === 'corpo' ? '' : `<button class="btn sm" data-act="add-old" data-member="${esc(mid)}">+ Adicionar PR</button>`}</div>`;
   if (S.evoMode == null) S.evoMode = '';
-  h += seg('evoMode', [['', '<i>📈</i>PRs'], ['skills', '<i>🏅</i>Conquistas'], ['comp', '<i>🏆</i>Competições'], ['corpo', '<i>⚖️</i>Corpo']]).replace('class="seg"', 'class="seg stack"');
+  h += seg('evoMode', [['', '<i>📈</i>PRs'], ['skills', '<i>🏅</i>Conquistas'], ['comp', '<i>🏆</i>Competições'], ['corpo', '<i>⚖️</i>Corpo e movimento']]).replace('class="seg"', 'class="seg stack"');
   if (S.evoMode === 'corpo') return h + bodyView(admin);
   if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
   if (S.evoMode === 'skills') return h + (admin ? `${achRanking()}${achBoxRecent()}<div class="group">Painel do aluno</div><label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>` : '') + achPanel(mid);
@@ -2095,7 +2107,7 @@ const lateList = () => coach() ? payMembers().filter(m => payInfo(m).st === 'lat
 /** Caixinha "já paguei": abre o WhatsApp do coach para o aluno mandar o comprovante. */
 const needsHelp = () => !!S.me && !S.me.is_admin && (meLate() || !!S.me.checkin_blocked);
 async function loadCoachPhone() {
-  if (S.coachPhone !== undefined || !needsHelp()) return;
+  if (S.coachPhone !== undefined || !S.me || S.me.is_admin) return;
   try { const c = await DB.rpc('coach_contact'); S.coachPhone = c?.phone || ''; S.coachName = c?.name || ''; }
   catch { try { S.coachPhone = (await DB.rpc('coach_whatsapp')) || ''; } catch { S.coachPhone = ''; } }
 }
@@ -3230,6 +3242,8 @@ const ACT = {
   'eval-ask': () => guard(async () => { if (!confirm('Pedir para o coach marcar sua avaliação física? Ele recebe o aviso no celular e te chama.')) return;
     await DB.insert('eval_requests', { member_id: S.me.id }); await refresh(); toast('✅ Pedido enviado! O coach vai te chamar'); }),
   'eval-reqs': () => sheetEvalReqs(),
+  'personal-wa': (el, ev) => { const l = waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Quero saber o valor da aula personal${S.dream ? ` para destravar ${S.dream}` : ''} 💪`);
+    if (!l) { ev?.preventDefault?.(); toast('Fale com o coach no box para saber o valor da aula personal'); return; } el.href = l; },
   'eval-done': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); sheetEvalReqs(); }),
   'body-new': el => sheetBody(null, el.dataset.m || evoTarget()),
   'body-edit': el => { const e = S.body_evals.find(x => x.id === el.dataset.id); if (e) sheetBody(e, e.member_id); },
@@ -3344,6 +3358,7 @@ const ACT = {
 };
 
 const CHANGE = {
+  dream: el => { S.dream = el.value; },
   wodfmt: el => { const sc = FMT_SCORE[el.value], sel = el.form?.querySelector('[name=score_type]'); if (sc && sel) sel.value = sc; },
   compdate: el => { const fut = el.value > todayStr(); document.querySelectorAll('.comp-res').forEach(x => { x.hidden = fut; }); document.querySelectorAll('.comp-fut').forEach(x => { x.hidden = !fut; });
     const b = $('#comp-save'); if (b && !S.ctx?.comp) b.textContent = fut ? '🔥 Marcar próximo campeonato' : 'Registrar competição'; },
@@ -3375,10 +3390,10 @@ const CHANGE = {
 const FORM = {
   async body(fd) {
     const { body: e, mid } = S.ctx, row = { date: fd.get('date') || todayStr(), note: String(fd.get('note') || '').trim() || null };
-    const lim = { weight: [20, 300], fat_pct: [2, 70], muscle_kg: [5, 150] };
+    const lim = { weight: [20, 300], fat_pct: [2, 70], muscle_kg: [5, 150], height_cm: [80, 230] };
     for (const k of Object.keys(BODY)) { const t = String(fd.get(k) || '').trim().replace(',', '.'); if (!t) { row[k] = null; continue; }
       const n = Number(t); if (!(n >= lim[k][0] && n <= lim[k][1])) throw new Error(`${BODY[k].l}: confira o número (entre ${lim[k][0]} e ${lim[k][1]} ${BODY[k].u})`); row[k] = n; }
-    if (row.weight == null && row.fat_pct == null && row.muscle_kg == null) throw new Error('Preencha pelo menos um: peso, gordura ou massa muscular');
+    if (Object.keys(BODY).every(k => row[k] == null)) throw new Error('Preencha pelo menos um: peso, gordura, massa muscular ou altura');
     if (row.date > todayStr()) throw new Error('A data não pode ser no futuro');
     if (e) await DB.update('body_evals', e.id, row); else await DB.insert('body_evals', { ...row, member_id: mid });
     if (coach()) for (const r of S.eval_requests.filter(r => r.member_id === mid && !r.done_at)) await DB.update('eval_requests', r.id, { done_at: new Date().toISOString() }).catch(() => {});

@@ -527,14 +527,21 @@ p.center{text-align:center;margin:0 0 10px}
 .eval-box.pulse{animation:evalPulse 1.6s ease-in-out infinite}
 @keyframes evalPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 55%,transparent)}50%{box-shadow:0 0 0 8px transparent;border-color:color-mix(in srgb,var(--gold) 60%,var(--bg))}}
 @media (prefers-reduced-motion:reduce){.eval-box.pulse{animation:none}}
-.body-stats{grid-template-columns:repeat(3,1fr);gap:8px}
+.body-stats{grid-template-columns:repeat(2,1fr);gap:8px}
 .body-stats .stat{border:1.5px solid transparent;text-align:left;color:var(--ink);cursor:pointer;padding:10px}
 .body-stats .stat.on{border-color:var(--gold)}
 .body-stats .num{font-size:22px}
 .body-stats .num small{font-size:12px;color:var(--muted)}
 .body-stats .up{color:var(--up)} .body-stats .down{color:var(--down)}
 .body-chart{width:100%;height:auto;display:block;margin-top:6px}
-.body-in{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.body-in{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .body-in .f{font-size:12px}
 .seg.stack button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12.5px;padding:7px 2px}
 .seg.stack button i{font-style:normal;font-size:17px;line-height:1}
+.seg.stack button{white-space:normal;line-height:1.15}
+.pers-card{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:14px;margin:0 0 14px}
+.pers-h{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.pers-ic{font-size:28px;line-height:1}
+.pers-list{list-style:none;padding:0;margin:6px 0 12px;display:grid;gap:5px;font-size:14px;color:var(--muted)}
+.pers-list b{color:var(--ink)}
+.pers-card .btn.wa{justify-content:center;text-align:center}
