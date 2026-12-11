@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 103;
+const APP_VERSION = 104;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -270,7 +270,7 @@ function buildDemo() {
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
     ent('ch1', 'm1', 30, 'ok', 4), ent('ch1', 'm1', 15, 'pending', 1), ent('ch3', 'm1', 400, 'ok', 3), ent('ch2', 'm6', 20, 'pending', 0), ent('ch3', 'm6', 1200, 'pending', 1)];
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false }] };
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }] };
 }
 
 function demoBackend() {
@@ -906,7 +906,7 @@ function wodScoreHTML(w, r) {
 function wodsView() {
   const admin = coach(), t = todayStr();
   let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
-  if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
+  if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida${fee() ? ` (${feeTxt()})` : ''}. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
   const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
   const today = wods.filter(w => w.date === t);
@@ -2208,8 +2208,12 @@ function payInfo(m) {
 }
 const meLate = () => !S.me?.is_admin && payInfo(S.me).st === 'late';
 const payPill = m => { const p = payInfo(m); return p.st === 'late' ? pill('down', `Vencido há ${plural(p.days, 'dia')}`) : p.st === 'soon' ? pill('gold', p.days === 0 ? 'Vence hoje' : `Vence em ${plural(p.days, 'dia')}`) : p.st === 'ok' ? pill('up', 'Em dia') : ''; };
-const chargeMsg = m => `Oi, ${firstName(m.name)}! Tudo bem? Sua mensalidade do ${GYM} venceu dia ${fmtShort(m.paid_until).slice(0, 5)}. Assim que fizer o pagamento, me manda o comprovante que eu libero seu acesso ao treino e ao check-in. Obrigado! 💪`;
-const remindMsg = m => { const p = payInfo(m); return `Oi, ${firstName(m.name)}! Tudo bem? Passando para lembrar que sua mensalidade do ${GYM} vence ${p.days === 0 ? 'hoje' : 'dia ' + fmtShort(m.paid_until).slice(0, 5)}. Obrigado! 💪`; };
+const chargeMsg = m => `Oi, ${firstName(m.name)}! Tudo bem? Sua mensalidade do ${GYM} venceu dia ${fmtShort(m.paid_until).slice(0, 5)}${fee() ? ` (valor: ${feeTxt()})` : ''}. Assim que fizer o pagamento, me manda o comprovante que eu libero seu acesso ao treino e ao check-in. Obrigado! 💪`;
+const remindMsg = m => { const p = payInfo(m); return `Oi, ${firstName(m.name)}! Tudo bem? Passando para lembrar que sua mensalidade do ${GYM} vence ${p.days === 0 ? 'hoje' : 'dia ' + fmtShort(m.paid_until).slice(0, 5)}${fee() ? ` (valor: ${feeTxt()})` : ''}. Obrigado! 💪`; };
+/** Valor da mensalidade (o coach muda em Alunos › Pagamentos). */
+const fee = () => Number(S.app_settings?.[0]?.fee || 0);
+const feeTxt = () => fee() ? brl(fee()) : '';
+const feeLine = () => fee() ? `Valor da mensalidade: ${feeTxt()}.` : '';
 const payMembers = () => S.members.filter(m => m.active && !m.is_admin);
 const lateList = () => coach() ? payMembers().filter(m => payInfo(m).st === 'late').sort((a, b) => a.paid_until.localeCompare(b.paid_until)) : [];
 
@@ -2225,22 +2229,22 @@ async function loadCoachPhone() {
 function receiptBox() {
   if (!needsHelp()) return '';
   const late = meLate();
-  const msg = late ? `Oi! Aqui é ${S.me.name}. Sobre minha mensalidade do ${GYM}: segue o comprovante de pagamento (ou: tenho um problema).`
+  const msg = late ? `Oi! Aqui é ${S.me.name}. Sobre minha mensalidade do ${GYM}${fee() ? ` (${feeTxt()})` : ''}: segue o comprovante de pagamento (ou: tenho um problema).`
     : `Oi! Aqui é ${S.me.name}. Meu check-in no app do ${GYM} está bloqueado. Minha mensalidade está em dia, segue o comprovante (ou: tenho um problema).`;
   const l = waLink({ phone: S.coachPhone }, msg);
-  return `<div class="receipt"><b>💬 Sua mensalidade está em dia?</b><span>Já enviou o comprovante de pagamento? Se não enviou, ou se tem qualquer problema, clique aqui.</span>
+  return `<div class="receipt"><b>💬 Sua mensalidade está em dia?</b><span>${fee() ? `A mensalidade é <b>${feeTxt()}</b>. ` : ''}Já enviou o comprovante de pagamento? Se não enviou, ou se tem qualquer problema, clique aqui.</span>
     ${l ? `<a class="btn wide wa" href="${esc(l)}" target="_blank" rel="noopener">📲 Clique aqui · falar com a administração</a>` : '<span class="small">Fale com a administração no box.</span>'}</div>`;
 }
 function lateBanner() {
   if (!needsHelp()) return '';
   if (meLate()) { const p = payInfo(S.me);
-    return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(p.due).slice(0, 5)}</b><span>Seu acesso ao treino do dia e ao check-in está bloqueado.</span></div>${receiptBox()}`; }
+    return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(p.due).slice(0, 5)}</b><span>Seu acesso ao treino do dia e ao check-in está bloqueado.${fee() ? ` Valor: ${feeTxt()}.` : ''}</span></div>${receiptBox()}`; }
   return `<div class="late-banner" role="alert"><b>🔒 Seu acesso ao check-in está bloqueado</b><span>Enquanto estiver bloqueado, você não consegue fazer check-in nas aulas.</span></div>${receiptBox()}`;
 }
 function soonCardMe() {
   if (S.me?.is_admin) return '';
   const p = payInfo(S.me); if (p.st !== 'soon') return '';
-  return `<div class="alert gold" style="cursor:default"><span class="cake">💳</span><span><b>Sua mensalidade vence ${p.days === 0 ? 'hoje' : p.days === 1 ? 'amanhã' : `em ${p.days} dias`} (${fmtShort(p.due).slice(0, 5)})</b><br><span class="small">Depois do vencimento, o treino e o check-in ficam bloqueados até o pagamento.</span></span></div>`;
+  return `<div class="alert gold" style="cursor:default"><span class="cake">💳</span><span><b>Sua mensalidade vence ${p.days === 0 ? 'hoje' : p.days === 1 ? 'amanhã' : `em ${p.days} dias`} (${fmtShort(p.due).slice(0, 5)})</b><br><span class="small">${fee() ? `Valor: <b>${feeTxt()}</b>. ` : ''}Depois do vencimento, o treino e o check-in ficam bloqueados até o pagamento.</span></span></div>`;
 }
 function payCard() {
   if (!coach()) return '';
@@ -2263,7 +2267,8 @@ function payView() {
     <div class="row" style="gap:6px;justify-content:flex-end">${btns}</div></div>`;
   const payBtn = m => `<button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
   const T = (k, v, label, color) => `<button class="stat stat-btn" data-act="pay-det" data-k="${k}"><div class="num"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="small">${label}</div><div class="small tap">ver quem ›</div></button>`;
-  let h = `<div class="stats">
+  let h = `<button class="fee-row" data-act="fee-edit"><span>💰 Valor da mensalidade</span><b>${fee() ? feeTxt() : 'definir'}</b><span class="small tap">alterar ›</span></button>
+    <div class="stats">
       ${T('ok', `${paying.length}<span class="small">/${ms.length - free.length}</span>`, 'Em dia (pagando)')}
       ${T('late', late.length, 'Vencidos (bloqueados)', late.length ? 'var(--accent-text)' : '')}
       ${T('soon', soon.length, `Vencem em ${SOON_DAYS} dias`)}
@@ -2324,7 +2329,7 @@ function sheetPay(m) {
       <label class="f">Novo vencimento<input type="date" name="new_until" value="${addMonthsStr(base, 1)}" required></label>
       <p class="small" style="margin-top:-6px">O app soma os meses a partir do vencimento atual${m.paid_until ? '' : ' (ou de hoje)'}. Se quiser outra data, é só mudar.</p>
       <div class="two"><label class="f">Data do pagamento<input type="date" name="paid_at" value="${todayStr()}" max="${todayStr()}" required></label>
-      <label class="f">Valor (R$, opcional)<input name="amount" inputmode="decimal" placeholder="Ex.: 180"></label></div>
+      <label class="f">Valor (R$, opcional)<input name="amount" inputmode="decimal" placeholder="Ex.: 180" value="${fee() || ''}"></label></div>
       <button class="btn wide">Confirmar pagamento</button>
     </form>`, { member: m, pay: true });
 }
@@ -3296,6 +3301,8 @@ const ACT = {
       <p class="small">Esqueceu a senha atual? Saia do app e toque em “Esqueci a senha” na tela de entrar.</p>
     </form>`, {}),
   'ms-ok': el => { try { localStorage.setItem(`mycross-ms-${el.dataset.id}-${el.dataset.n}`, '1'); } catch {} render(); },
+  'fee-edit': () => openSheet(`${sheetHead('💰 Valor da mensalidade', 'Aparece para os alunos no aviso de vencimento, na notificação, no envio do comprovante e no aviso de atraso.')}
+    <form data-form="fee" novalidate><label class="f">Valor (R$)<input name="fee" inputmode="decimal" value="${fee() ? String(fee()).replace('.', ',') : ''}" placeholder="ex.: 150" required></label><button class="btn wide">Salvar</button></form>`, {}),
   'go-pay': () => { S.tab = 'alunos'; S.alMode = 'pag'; S.view = null; render(); scrollTo(0, 0); },
   pay: el => sheetPay(memById(el.dataset.id)),
   'pay-undo': el => guard(async () => {
@@ -3506,6 +3513,11 @@ const CHANGE = {
 };
 
 const FORM = {
+  async fee(fd) {
+    const v = Number(String(fd.get('fee') || '').replace(/[^\d,.]/g, '').replace(',', '.'));
+    if (!(v > 0 && v < 10000)) throw new Error('Digite o valor, ex.: 150');
+    await DB.update('app_settings', 1, { fee: v }); closeSheet(); await refresh(); toast(`💰 Mensalidade agora é ${brl(v)}. Os avisos já mostram o novo valor`);
+  },
   async xcp(fd) {
     const k = fd.get('kind'), date = fd.get('date'), time = String(fd.get('time') || '').slice(0, 5), note = String(fd.get('note') || '').trim() || null;
     if (!date || date < todayStr()) throw new Error('Escolha um dia de hoje em diante');
@@ -3835,12 +3847,13 @@ function payModal() {
     : p.days === 0 ? ['💳', 'Sua mensalidade vence hoje', 'Faça o pagamento hoje para não perder o acesso ao treino e ao check-in.']
     : p.days === 1 ? ['💳', 'Sua mensalidade vence amanhã', `Vence dia ${due}. Faça o pagamento para não perder o acesso ao treino e ao check-in.`]
     : ['💳', `Sua mensalidade vence dia ${due}`, `Faltam ${plural(p.days, 'dia')}. Faça o pagamento para não perder o acesso ao treino e ao check-in.`];
+  const fullText = fee() ? `${feeLine()} ${text}` : text;
   document.querySelector('.pay-modal')?.remove();
   const el = document.createElement('div');
   el.className = 'pay-modal' + (p.st === 'late' ? ' late' : '');
   el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true');
-  const wl = p.st === 'late' ? waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Já paguei minha mensalidade do ${GYM}. Segue o comprovante de pagamento:`) : '';
-  el.innerHTML = `<div class="pay-modal-card"><div class="pm-icon">${icon}</div><h2 class="h2">${esc(title)}</h2><p>${esc(text)}</p>${wl ? `<a class="btn wide wa" style="margin-bottom:10px" href="${esc(wl)}" target="_blank" rel="noopener">📎 Já paguei: enviar comprovante</a>` : ''}<button class="btn wide${wl ? ' ghost' : ''}" data-act="modal-ok">Entendi</button></div>`;
+  const wl = p.st === 'late' ? waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Já paguei minha mensalidade do ${GYM}${fee() ? ` (${feeTxt()})` : ''}. Segue o comprovante de pagamento:`) : '';
+  el.innerHTML = `<div class="pay-modal-card"><div class="pm-icon">${icon}</div><h2 class="h2">${esc(title)}</h2><p>${esc(fullText)}</p>${wl ? `<a class="btn wide wa" style="margin-bottom:10px" href="${esc(wl)}" target="_blank" rel="noopener">📎 Já paguei: enviar comprovante</a>` : ''}<button class="btn wide${wl ? ' ghost' : ''}" data-act="modal-ok">Entendi</button></div>`;
   document.body.appendChild(el);
 }
 
