@@ -637,3 +637,5 @@ label.check input{width:20px;height:20px}
 .stat .small small.up{color:#3fb950;font-weight:700}.stat .small small.down{color:#f85149;font-weight:700}
 .ach-rk-me{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:4px 0 12px;border-radius:16px;background:linear-gradient(135deg,rgba(245,197,24,.16),rgba(245,197,24,.04));border:1px solid rgba(245,197,24,.35)}
 .ach-rk-me .num{font-size:34px;min-width:56px;text-align:center;color:var(--gold)}
+button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.ch-rk-row .ch-rk-n small{display:block;font-size:12px;font-weight:500;color:var(--muted);margin-top:2px}

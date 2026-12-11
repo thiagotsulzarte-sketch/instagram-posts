@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 112;
+const APP_VERSION = 113;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1249,12 +1249,16 @@ function achRankCalc(yr) {
   return xs;
 }
 function achRanking() {
+  if (S.achRk == null) S.achRk = '';
   const yr = S.achRk === 'ano', xs = achRankCalc(yr);
   let h = `<div class="group">📊 Quem mais conquistou</div>${seg('achRk', [['', 'Este mês'], ['ano', 'No ano']])}`;
   if (!xs.length) return h + '<div class="empty">Ninguém conquistou nada ainda neste período.</div>';
-  h += `<div class="list">${xs.map((p, i) => `<button class="card" data-act="ach-rk" data-id="${esc(p.id)}"><span class="idx">${i < 3 ? MEDAL[i] : i + 1}</span><div class="card-main"><div class="card-t">${esc(memById(p.id).name)}${p.id === S.me.id ? ' <span class="small muted">(você)</span>' : ''}</div>
-    <div class="card-s">${[p.skills ? `🏅 ${plural(p.skills, 'conquista')}` : '', p.ch ? `🎯 ${plural(p.ch, 'desafio', 'desafios')}` : '', p.best ? `${p.best[1]} ${p.best[2]}${yr && p.dia > 1 ? ` (${p.dia}×)` : ''}` : ''].filter(Boolean).join(' · ')}</div></div><div class="card-v"><div class="num">${p.score}</div><div class="small">ver ›</div></div></button>`).join('')}</div>`;
-  return h + `<p class="small muted">👆 Toque no nome para ver as conquistas da pessoa.</p><p class="small muted">💡 Ideias para premiar o top 3: post no Instagram do box, brinde, camiseta ou uma aula especial.</p>`;
+  const pos = p => xs.findIndex(q => q.score === p.score), lead = xs[0];
+  h += `<div class="ach-rk-me"><div class="num">👑</div><div><b>${esc(shortName(nameKey(memById(lead.id).name)))} lidera ${yr ? 'o ano' : 'o mês'}</b><div class="small">${plural(lead.score, 'ponto')} · conquistas + desafios completos</div></div></div>`;
+  h += `<div class="ch-rank">${xs.map(p => { const i = pos(p), you = p.id === S.me.id;
+    const sub = [p.skills ? `🏅 ${p.skills}` : '', p.ch ? `🎯 ${p.ch}` : '', p.best ? `${p.best[1]}${yr && p.dia > 1 ? ` ${p.dia}×` : ''}` : ''].filter(Boolean).join(' · ');
+    return `<button class="ch-rk-row tap${you ? ' me' : ''}" data-act="ach-rk" data-id="${esc(p.id)}"><span class="idx">${i < 3 ? MEDAL[i] : i + 1}</span><span class="ch-rk-n">${esc(you ? 'Você' : shortName(nameKey(memById(p.id).name)))}<small>${sub}</small></span><b>${p.score}</b><span class="muted">›</span></button>`; }).join('')}</div>`;
+  return h + `<p class="small muted">🏅 conquistas · 🎯 desafios completos. Toque no nome para ver as conquistas da pessoa. 💡 Premie o top 3: post no Instagram, brinde ou camiseta.</p>`;
 }
 function achBoxRecent() {
   const xs = [...S.achievements].sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at).localeCompare(String(a.created_at))).slice(0, 8);
