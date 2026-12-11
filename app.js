@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 100;
+const APP_VERSION = 101;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -354,7 +354,7 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], fqDir: '', fqP: '', fqAll: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
 const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings'];
 const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings']); // se o código do banco ainda não foi rodado, o app funciona sem
@@ -734,9 +734,9 @@ function sheetEvalReqs() {
   const xs = evalReqs(); if (!xs.length) { closeSheet(); return refresh(); }
   openSheet(`${sheetHead('📏 Querem marcar avaliação', 'Chame no WhatsApp e combine o dia.')}<div class="list">${xs.map(r => { const m = memById(r.member_id), es = bodyOf(r.member_id), last = es[es.length - 1];
     const wa = m && waLink(m, `Oi, ${fName(m.name)}! Vi que você quer marcar sua avaliação física 📏 Qual dia e horário fica bom pra você?`);
-    return `<div class="away"><div class="card-main"><div class="card-t">${esc(m?.name || '')}</div><div class="card-s">pediu em ${fmtShort(String(r.created_at).slice(0, 10))} · ${last ? `última: ${fmtShort(last.date)}` : 'nunca fez'}</div></div>
-      <div class="row" style="gap:6px;justify-content:flex-end">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn sm ghost" data-act="ficha" data-id="${esc(r.member_id)}">+ Telefone</button>`}
-      <button class="btn sm ghost" data-act="eval-done" data-id="${esc(r.id)}">✓ Marcado</button><button class="btn sm ghost" data-act="eval-fail" data-id="${esc(r.id)}">✕ Não deu certo</button></div></div>`; }).join('')}</div>
+    return `<div class="req-card"><div class="req-top"><span class="req-ic">📏</span><div><div class="card-t">${esc(m?.name || '')}</div><div class="card-s">Pediu em ${fmtShort(String(r.created_at).slice(0, 10)).slice(0, 5)} · ${last ? `última avaliação: ${fmtShort(last.date)}` : 'nunca fez avaliação'}</div></div></div>
+      ${wa ? `<a class="btn wide wa" href="${esc(wa)}" target="_blank" rel="noopener">💬 Chamar no WhatsApp</a>` : `<button class="btn wide ghost" data-act="ficha" data-id="${esc(r.member_id)}">+ Cadastrar telefone</button>`}
+      <div class="req-btns"><button class="btn sm" data-act="eval-done" data-id="${esc(r.id)}">✓ Marcado</button><button class="btn sm ghost" data-act="eval-fail" data-id="${esc(r.id)}">✕ Não deu certo</button></div></div>`; }).join('')}</div>
     <p class="small muted">✓ Marcado: combinou o dia. ✕ Não deu certo: o pedido sai daqui e o aluno pode pedir de novo depois. Quando você lançar a avaliação, o pedido sai sozinho.</p>`, { evalReqs: true });
 }
 function evalAlertCard() {
@@ -1650,7 +1650,7 @@ function freqHTML(memberId, own) {
   const inMonth = f.days.filter(d => d.startsWith(mk)).length;
   // dias de treino do box no ano = dias com treino publicado + dias em que a pessoa treinou (nunca passa de 100%)
   const year = f.days.filter(d => d.startsWith(yr)).length, boxYear = new Set(boxDays.concat(f.days).filter(d => d.startsWith(yr))).size;
-  const missMonth = boxDays.filter(d => d.startsWith(cm) && d < t && !set.has(d)).length;
+  const pm = presence(memberId, cm + '-01', t);
   const since = f.last ? dDiff(f.last, t) : null;
   const pct = boxYear ? Math.min(100, Math.round(year / boxYear * 100)) : 0;
   const fromM = f.days[0] && f.days[0].startsWith(yr) ? +f.days[0].slice(5, 7) : f.days[0] ? 1 : +cm.slice(5);
@@ -1660,15 +1660,12 @@ function freqHTML(memberId, own) {
   const best = months.filter(x => x.n).reduce((a, x) => !a || x.n > a.n ? x : a, null), worst = done.length >= 2 ? done.reduce((a, x) => !a || x.n < a.n ? x : a, null) : null;
   const mName = k => MESES_LONGOS[+k.slice(5) - 1];
   const feelsMonth = Object.entries(feel).filter(([d]) => d.startsWith(mk)).map(([, v]) => v);
-  return `${boxYear ? `<div class="year-card"><div class="small">🏋️ Treinos do ${esc(GYM)} em ${yr}</div>
-      <div class="year-num"><b>${year}</b><span>/${boxYear}</span><small>${pct}%</small></div>
-      <div class="year-bar"><i style="width:${pct}%"></i></div>
-      <div class="small">${own ? 'Você fez' : 'Fez'} ${plural(year, 'treino')} dos ${boxYear} que o box lançou neste ano.</div></div>` : ''}
+  return `${presenceCard(memberId, own)}
     <div class="stats stats3 mini">
       <div class="stat"><div class="num">${f.week}</div><div class="small">Semana</div></div>
       <div class="stat"><div class="num">${f.month}</div><div class="small">Mês</div></div>
       <div class="stat"><div class="num">${year}</div><div class="small">Ano</div></div>
-      <div class="stat"><div class="num"${missMonth ? ' style="color:var(--down)"' : ''}>${missMonth}</div><div class="small">${missMonth === 1 ? 'Falta' : 'Faltas'} no mês</div></div>
+      <div class="stat"><div class="num"${pm.miss ? ' style="color:var(--down)"' : ''}>${pm.miss}</div><div class="small">${pm.miss === 1 ? 'Falta' : 'Faltas'} no mês</div></div>
       <div class="stat"><div class="num">${since == null ? '—' : since === 0 ? '✅' : since}</div><div class="small">${since === 0 ? 'Treinou hoje' : since == null ? 'Sem treinos' : since === 1 ? 'Dia sem treinar' : 'Dias sem treinar'}</div></div>
       <div class="stat"><div class="num">${f.total}</div><div class="small">No total</div></div></div>
     <div class="cal-card"><div class="row"><button class="btn sm ghost" data-act="freq-month" data-d="-1" aria-label="Mês anterior">‹</button>
@@ -1822,6 +1819,58 @@ function presenceBlock() {
     ${chart ? `<div class="group">Alunos por dia · últimos dias com aula</div><div class="kcard">${chart}</div><p class="small">Toque numa barra para ver o dia. A linha tracejada é a média do mês.</p>` : ''}`;
 }
 
+/** Presença: dias com aula no box (pelos horários + dias especiais) x dias que a pessoa veio. Conta a partir do 1º check-in dela. */
+function presence(mid, from, to) {
+  const own = [...new Set(S.checkins.filter(c => c.member_id === mid && c.date <= to).map(c => c.date))].sort();
+  const start = [from, own[0] || to].sort().pop(), set = new Set(own.filter(d => d >= from));
+  let days = 0; for (let d = new Date(start + 'T12:00'); dstr(d) <= to; d.setDate(d.getDate() + 1)) { const ds = dstr(d); if (slotsFor(ds).length || set.has(ds)) days++; }
+  const came = set.size, pct = days ? Math.min(100, Math.round(came / days * 100)) : 0;
+  return { days, came, miss: Math.max(0, days - came), pct };
+}
+const presMsg = p => !p.days ? '' : p.pct >= 75 ? '🔥 Mandando muito bem!' : p.pct >= 50 ? '💪 Bom ritmo. Dá para vir mais!' : p.pct >= 25 ? '⚠️ Você está faltando bastante. Bora voltar!' : '🆘 Sentimos sua falta! Cada treino conta.';
+function presenceCard(mid, own) {
+  const t = todayStr(), m = presence(mid, t.slice(0, 7) + '-01', t), y = presence(mid, t.slice(0, 4) + '-01-01', t);
+  const row = (lb, p) => `<div class="pres-row"><div class="pres-l"><b>${lb}</b><span>${p.days ? `${own ? 'Você veio' : 'Veio'} <b>${p.came}</b> de <b>${p.days}</b> aulas` : 'Sem aulas ainda'}</span></div>
+    <div class="pres-bar"><i style="width:${p.pct}%"></i></div><div class="pres-n"><span>${p.pct}%</span>${p.miss ? `<small>${plural(p.miss, 'falta', 'faltas')}</small>` : '<small>nenhuma falta</small>'}</div></div>`;
+  return `<div class="pres-card"><div class="small muted">📊 ${own ? 'Sua presença' : 'Presença'} no ${esc(GYM)}</div>${row(`${MESES_LONGOS[+t.slice(5, 7) - 1][0].toUpperCase()}${MESES_LONGOS[+t.slice(5, 7) - 1].slice(1)}`, m)}${row(`Ano de ${t.slice(0, 4)}`, y)}
+    ${own && m.days ? `<div class="pres-msg">${presMsg(m)}</div>` : ''}</div>`;
+}
+/** Ranking de frequência do coach: quem mais vem e quem menos vem (mês ou ano). */
+function freqRankList() {
+  const t = todayStr(), yr = S.fqP === 'ano', from = yr ? t.slice(0, 4) + '-01-01' : t.slice(0, 7) + '-01', low = S.fqDir === 'low';
+  const rows = S.members.filter(m => m.active && !m.is_admin).map(m => ({ m, ...presence(m.id, from, t) }));
+  rows.sort((a, b) => low ? a.came - b.came || a.pct - b.pct || nameCmp(a.m, b.m) : b.came - a.came || b.pct - a.pct || nameCmp(a.m, b.m));
+  const max = Math.max(1, ...rows.map(r => r.came));
+  let h = `<div class="group">🏆 Ranking de frequência</div><div class="row" style="gap:8px;flex-wrap:wrap">${seg('fqDir', [['', '🔥 Quem mais vem'], ['low', '🧊 Quem menos vem']])}</div>${seg('fqP', [['', 'Este mês'], ['ano', 'No ano']])}`;
+  h += `<div class="list">${rows.slice(0, S.fqAll ? rows.length : 10).map((r, i) => `<button class="card fq-row" data-act="freq-member" data-id="${esc(r.m.id)}"><span class="idx">${!low && i < 3 && r.came ? MEDAL[i] : i + 1}</span>
+    <div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="fq-bar"><i class="${low ? 'low' : ''}" style="width:${r.came / max * 100}%"></i></div><div class="card-s">${r.came} de ${r.days} aulas · ${plural(r.miss, 'falta', 'faltas')}</div></div>
+    <div class="card-v"><div class="num">${r.pct}%</div></div></button>`).join('')}</div>`;
+  if (rows.length > 10) h += `<button class="btn wide ghost" data-act="set" data-k="fqAll" data-v="${S.fqAll ? '' : '1'}">${S.fqAll ? 'Mostrar só 10' : `Ver todos (${rows.length})`}</button>`;
+  return h;
+}
+/** KPIs do mês (coach): check-ins, alunos, média por aula e cada horário, comparando com o mesmo período do mês passado. */
+function kpiBlock() {
+  const t = todayStr(), cm = t.slice(0, 7), lmD = new Date(cm + '-01T12:00'); lmD.setMonth(lmD.getMonth() - 1);
+  const lm = dstr(lmD).slice(0, 7), lmLast = new Date(+cm.slice(0, 4), +cm.slice(5, 7) - 1, 0).getDate(), lmSame = `${lm}-${pad2(Math.min(+t.slice(8), lmLast))}`, lmEnd = `${lm}-${pad2(lmLast)}`;
+  const nowHM = `${pad2(new Date().getHours())}:${pad2(new Date().getMinutes())}`;
+  const ci = (a, b) => S.checkins.filter(c => c.date >= a && c.date <= b);
+  const cur = ci(cm + '-01', t), prev = ci(lm + '-01', lmSame), prevAll = ci(lm + '-01', lmEnd);
+  const classes = (a, b, time) => { let n = 0; for (let d = new Date(a + 'T12:00'); dstr(d) <= b; d.setDate(d.getDate() + 1)) { const ds = dstr(d); n += slotsFor(ds).filter(x => (!time || x.time === time) && (ds < t || x.time <= nowHM)).length; } return n; };
+  const delta = (a, b) => { if (!b) return a ? '<span class="kd up">▲ novo</span>' : ''; const v = Math.round((a - b) / b * 100); return v === 0 ? '<span class="kd">= igual</span>' : `<span class="kd ${v > 0 ? 'up' : 'down'}">${v > 0 ? '▲' : '▼'} ${Math.abs(v)}%</span>`; };
+  const uniq = xs => new Set(xs.map(c => c.member_id)).size, lmN = MESES[+lm.slice(5) - 1], cmN = MESES_LONGOS[+cm.slice(5) - 1];
+  const nC = classes(cm + '-01', t), nP = classes(lm + '-01', lmSame), avgC = nC ? cur.length / nC : 0, avgP = nP ? prev.length / nP : 0;
+  const card = (ic, v, lb, d, sub) => `<div class="kpi"><div class="kpi-l">${ic} ${lb}</div><div class="kpi-v">${v}</div><div class="kpi-d">${d}</div>${sub ? `<div class="kpi-s">${sub}</div>` : ''}</div>`;
+  const times = [...new Set([...S.class_slots.map(x => x.time), ...cur.map(c => c.time), ...prev.map(c => c.time)])].filter(Boolean).sort();
+  const tr = times.map(time => { const a = cur.filter(c => c.time === time).length, b = prev.filter(c => c.time === time).length, n = classes(cm + '-01', t, time); return { time, a, b, n, avg: n ? a / n : 0 }; }).filter(x => x.a || x.b);
+  const best = tr.reduce((m, x) => !m || x.avg > m.avg ? x : m, null);
+  let h = `<div class="group">📊 ${cmN[0].toUpperCase() + cmN.slice(1)} até hoje <span class="small muted">· comparando com 1–${+lmSame.slice(8)} de ${lmN}</span></div>
+    <div class="kpis">${card('✅', cur.length, 'Check-ins no mês', delta(cur.length, prev.length), `${lmN}: ${prev.length} no mesmo período · ${prevAll.length} no mês todo`)}
+    ${card('👥', uniq(cur), 'Alunos que vieram', delta(uniq(cur), uniq(prev)), `${lmN}: ${uniq(prev)}`)}
+    ${card('📈', num1(avgC), 'Média por aula', delta(avgC, avgP), `${lmN}: ${num1(avgP)} · ${plural(nC, 'aula')} no mês`)}
+    ${card('🏆', best ? best.time : '–', 'Aula mais cheia', best ? `<span class="kd">${num1(best.avg)} por aula</span>` : '', best ? `${best.a} check-ins no mês` : '')}</div>`;
+  if (tr.length) h += `<div class="group">⏰ Por horário</div><div class="kpis times">${tr.map(x => `<div class="kpi${best && x.time === best.time ? ' best' : ''}"><div class="kpi-v">${esc(x.time)}</div><div class="kpi-l"><b>${x.a}</b> check-ins</div><div class="kpi-d">${delta(x.a, x.b)}</div><div class="kpi-s">${lmN}: ${x.b} · média ${num1(x.avg)}/aula</div></div>`).join('')}</div>`;
+  return h;
+}
 function freqRanking() {
   const mk = monthKey(0);
   const rows = S.members.filter(m => m.active).map(m => { const f = freqStats(m.id); return { m, n: f.month, prev: f.prevMonth }; })
@@ -1829,15 +1878,10 @@ function freqRanking() {
   const max = Math.max(1, ...rows.map(r => r.n));
   const tot = rows.reduce((a, r) => a + r.n, 0), prevTot = rows.reduce((a, r) => a + r.prev, 0), came = rows.filter(r => r.n > 0).length;
   const alerts = awayList(true);
-  return `${presenceBlock()}<div class="group">Mês de ${MESES_LONGOS[+mk.slice(5) - 1]} (acumulado)</div><div class="stats">
-      <div class="stat"><div class="num">${tot}</div><div class="small">Treinos em ${MESES[+mk.slice(5) - 1]}</div></div>
-      <div class="stat"><div class="num">${came}<span class="small">/${rows.length}</span></div><div class="small">Alunos que vieram</div></div>
-      <div class="stat"><div class="num">${came ? (tot / came).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : 0}</div><div class="small">Média por aluno</div></div>
-      <div class="stat"><div class="num">${prevTot}</div><div class="small">Treinos no mês passado</div></div></div>
+  return `${presenceBlock()}${kpiBlock()}
     <div class="group">Atenção · sem vir há ${ALERT_DAYS} dias ou mais</div>
     ${alerts.length ? `<div class="list">${awayRows(alerts)}</div><p class="small">“Já falei” tira o aluno do alerta por ${SNOOZE_DAYS} dias. Se ele continuar sem vir, o alerta volta.</p>` : '<div class="empty">Ninguém sumido. Todos treinaram nos últimos dias.</div>'}
-    <div class="group">Treinos de cada aluno em ${MESES_LONGOS[+mk.slice(5) - 1]}</div>
-    ${rows.map(r => `<button class="mbar wide" data-act="freq-member" data-id="${esc(r.m.id)}"><span>${esc(r.m.name)}</span><div><i style="width:${r.n / max * 100}%"></i></div><b class="num">${r.n}</b></button>`).join('')}`;
+    ${freqRankList()}`;
 }
 function sheetFreq(m) {
   S.freqMonth = 0;

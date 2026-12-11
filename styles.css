@@ -577,3 +577,34 @@ label.check input{width:20px;height:20px}
 .notif-mock{display:flex;gap:10px;align-items:flex-start;background:color-mix(in srgb,var(--ink) 8%,var(--surface));border-radius:14px;padding:10px 12px;font-size:14px}
 .notif-mock img{width:32px;height:32px;border-radius:8px;flex:none}
 .notif-mock div div{color:var(--muted);font-size:13px}
+/* pedidos de avaliação */
+.req-card{background:var(--surface);border-radius:16px;padding:14px;display:grid;gap:10px}
+.req-top{display:flex;gap:12px;align-items:flex-start}
+.req-ic{font-size:24px;line-height:1}
+.req-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* presença do aluno */
+.pres-card{background:linear-gradient(160deg,color-mix(in srgb,var(--blue) 22%,var(--surface)) 0%,var(--surface) 75%);border:1px solid color-mix(in srgb,var(--blue) 45%,var(--line));border-radius:16px;padding:14px 16px;margin-bottom:12px;display:grid;gap:12px}
+.pres-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center}
+.pres-l{display:flex;flex-direction:column;font-size:14px}
+.pres-l span{color:var(--muted)} .pres-l span b{color:var(--ink)}
+.pres-bar{grid-column:1;height:10px;border-radius:5px;background:var(--surface2);overflow:hidden}
+.pres-bar i{display:block;height:100%;background:var(--blue);border-radius:5px}
+.pres-n{grid-column:2;grid-row:1 / span 2;text-align:right;display:flex;flex-direction:column}
+.pres-n span{font-size:24px;font-weight:800}
+.pres-n small{color:var(--muted);font-size:12px}
+.pres-msg{font-weight:600;font-size:14px}
+/* ranking de frequência */
+.fq-row .card-main{min-width:0}
+.fq-bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;margin:5px 0 3px}
+.fq-bar i{display:block;height:100%;background:var(--up);border-radius:3px}
+.fq-bar i.low{background:var(--down)}
+/* KPIs do coach */
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpis.times{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.kpi{background:var(--surface);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kpi.best{border:1.5px solid var(--gold)}
+.kpi-l{font-size:13px;color:var(--muted)} .kpi-l b{color:var(--ink);font-size:15px}
+.kpi-v{font-size:28px;font-weight:800;line-height:1.1}
+.kpi-d{min-height:18px}
+.kd{font-size:13px;font-weight:700;color:var(--muted)} .kd.up{color:var(--up)} .kd.down{color:var(--down)}
+.kpi-s{font-size:12px;color:var(--muted)}
