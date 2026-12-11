@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 98;
+const APP_VERSION = 99;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -270,7 +270,7 @@ function buildDemo() {
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
     ent('ch1', 'm1', 30, 'ok', 4), ent('ch1', 'm1', 15, 'pending', 1), ent('ch3', 'm1', 400, 'ok', 3), ent('ch2', 'm6', 20, 'pending', 0), ent('ch3', 'm6', 1200, 'pending', 1)];
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [] };
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false }] };
 }
 
 function demoBackend() {
@@ -354,10 +354,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests'];
-const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -907,7 +907,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + achHomeCard() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
   const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
@@ -1585,7 +1585,33 @@ const weekdayOf = ds => { const [y, m, d] = ds.split('-').map(Number); return ne
 const nowHM = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 const minus10 = hm => { const [h, m] = hm.split(':').map(Number), t = h * 60 + m + 10; return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; };
 const closed = (date, time) => date < todayStr() || (date === todayStr() && minus10(time) < nowHM());
-const slotsFor = ds => S.class_slots.filter(s => s.weekday === weekdayOf(ds)).sort((a, b) => a.time.localeCompare(b.time));
+const xcpOf = ds => S.class_exceptions.filter(x => x.date === ds);
+const dayOff = ds => xcpOf(ds).find(x => x.kind === 'closed' && !x.time);
+/** Aulas do dia: semana normal - canceladas + extras (dias especiais do coach). */
+const slotsFor = ds => { const xs = xcpOf(ds); if (xs.some(x => x.kind === 'closed' && !x.time)) return [];
+  const cut = new Set(xs.filter(x => x.kind === 'closed').map(x => x.time));
+  const base = S.class_slots.filter(s => s.weekday === weekdayOf(ds) && !cut.has(s.time));
+  const extra = xs.filter(x => x.kind === 'extra' && !base.some(s => s.time === x.time)).map(x => ({ id: x.id, weekday: weekdayOf(ds), time: x.time, capacity: null, extra: true, note: x.note }));
+  return [...base, ...extra].sort((a, b) => a.time.localeCompare(b.time)); };
+const nextClassDay = ds => { for (let i = 1; i <= 14; i++) { const d = new Date(ds + 'T12:00'); d.setDate(d.getDate() + i); const x = dstr(d); if (slotsFor(x).length) return x; } return null; };
+/** Mensagem de dia sem aula: "Hoje não tem aula · Feriado · Volta segunda". */
+function noClassBox(ds) {
+  const off = dayOff(ds), nx = nextClassDay(ds), t = todayStr();
+  const when = ds === t ? 'Hoje' : ds === addDays(1) ? 'Amanhã' : `${WEEKDAYS[weekdayOf(ds)]}, ${fmtShort(ds).slice(0, 5)},`;
+  return `<div class="noclass"><span class="noclass-ic">😴</span><div><b>${when} não tem aula</b>${off?.note ? `<div>${esc(off.note)}</div>` : ''}
+    ${nx ? `<div class="small">${weekdayOf(ds) === 0 && !off ? 'Domingo é dia de descanso. ' : ''}Volta ${nx === addDays(1) && ds === t ? 'amanhã' : `${WEEKDAYS[weekdayOf(nx)].toLowerCase()} (${fmtShort(nx).slice(0, 5)})`} às ${esc(slotsFor(nx)[0].time)} 💪</div>` : ''}</div></div>`;
+}
+/** Card na tela inicial do aluno: hoje sem aula, ou aviso de amanhã (sem aula / poucas aulas / extra / cancelada). */
+function noClassCard() {
+  const t = todayStr(), tm = addDays(1);
+  if (!slotsFor(t).length && (dayOff(t) || S.class_slots.length)) return noClassBox(t);
+  const a = slotsFor(tm), xs = xcpOf(tm), today = slotsFor(t);
+  if (!a.length) return noClassBox(tm);
+  const extra = xs.filter(x => x.kind === 'extra'), cut = xs.filter(x => x.kind === 'closed' && x.time);
+  if (extra.length || cut.length) return `<div class="noclass info"><span class="noclass-ic">📅</span><div><b>Amanhã ${extra.length ? `tem aula extra às ${extra.map(x => esc(x.time)).join(' e ')}` : `a aula das ${cut.map(x => esc(x.time)).join(' e ')} foi cancelada`}</b>${(extra[0] || cut[0]).note ? `<div>${esc((extra[0] || cut[0]).note)}</div>` : ''}<div class="small">Aulas amanhã: ${a.map(s => esc(s.time)).join(' · ')}</div></div></div>`;
+  if (a.length <= 2 && a.length < today.length) return `<div class="noclass info"><span class="noclass-ic">📅</span><div><b>Amanhã só tem aula às ${a.map(s => esc(s.time)).join(' e ')}</b><div class="small">Faça seu check-in no app 💪</div></div></div>`;
+  return '';
+}
 
 async function loadCounts(date) {
   if (coach()) return;
@@ -1676,7 +1702,9 @@ function checkinView() {
   const blocked = !admin && (!!S.me.checkin_blocked || meLate());
   const slots = slotsFor(date);
   const dayMine = S.checkins.some(c => c.member_id === S.me.id && c.date === date);
-  if (!slots.length) h += `<div class="empty">Sem aulas ${date === t ? 'hoje' : 'neste dia'}.</div>`;
+  const cuts = xcpOf(date).filter(x => x.kind === 'closed' && x.time);
+  if (!slots.length) h += noClassBox(date);
+  else if (cuts.length) h += `<div class="noclass info"><span class="noclass-ic">⏰</span><div><b>Aula das ${cuts.map(x => esc(x.time)).join(' e ')} cancelada</b>${cuts[0].note ? `<div>${esc(cuts[0].note)}</div>` : ''}</div></div>`;
   else h += `<div class="list">${slots.map(s => {
     const mine = S.checkins.find(c => c.member_id === S.me.id && c.date === date && c.time === s.time);
     const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = date !== t || closed(date, s.time);
@@ -1692,7 +1720,7 @@ function checkinView() {
     const names = admin ? S.checkins.filter(c => c.date === date && c.time === s.time).map(c => memById(c.member_id)?.name).filter(Boolean).sort((a, b) => a.localeCompare(b, 'pt-BR'))
       : (S.ciNames?.[date]?.[s.time] || (mine ? [S.me.name] : []));
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
-      <div class="card-main"><div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
+      <div class="card-main">${s.extra ? `<div class="small" style="color:var(--gold)">🆕 Aula extra${s.note ? ` · ${esc(s.note)}` : ''}</div>` : ''}<div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
       ${admin ? `<div class="names">${names.length ? ciNames(names, true) : '<span class="small">Ninguém fez check-in.</span>'}</div>`
         : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === t && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${ciNames(names)}</div>`
         : date === t && !isClosed ? '<div class="names"><span class="small">Ninguém marcou ainda. Seja o primeiro! 💪</span></div>' : ''}</div>`;
@@ -1706,7 +1734,7 @@ function checkinView() {
 function presenceData() {
   const st = S.members.filter(m => m.active), ids = new Set(st.map(m => m.id)), t = todayStr(); // coaches também treinam
   const came = d => new Set(S.checkins.filter(c => c.date === d && ids.has(c.member_id)).map(c => c.member_id));
-  const hasClass = d => S.class_slots.some(s => s.weekday === weekdayOf(d));
+  const hasClass = d => slotsFor(d).length > 0;
   const back = n => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
   const firstCi = S.checkins.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '');
   // dias com aula nos últimos 14 dias (desde que o check-in começou)
@@ -1721,7 +1749,7 @@ function presenceData() {
 }
 const fTile = (k, v, label, color) => `<button class="stat stat-btn" data-act="fq-det" data-k="${k}"><div class="num"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="small">${label}</div><div class="small tap">ver quem ›</div></button>`;
 /** Hoje ainda tem aula pela frente? (aí "vieram" inclui quem só marcou check-in) */
-const futureToday = () => { const now = new Date(), hm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`; return S.class_slots.some(s => s.weekday === weekdayOf(todayStr()) && s.time > hm); };
+const futureToday = () => { const now = new Date(), hm = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`; return slotsFor(todayStr()).some(s => s.time > hm); };
 /** Detalhe dos quadrinhos da Frequência (dia escolhido nas setas). */
 function fqDetail(k) {
   const P = presenceData(), off = Number(S.fqDay || 0), d = (() => { const x = new Date(); x.setDate(x.getDate() + off); return dstr(x); })();
@@ -1820,9 +1848,26 @@ function sheetFreq(m) {
   openSheet(`${sheetHead(esc(m.name), 'Frequência (cada check-in conta como um treino)')}<div class="row" style="gap:8px;margin-bottom:14px">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : ''}<button class="btn sm ghost" data-act="ficha" data-id="${esc(m.id)}">👤 Ver ficha</button></div><div id="freqbox">${freqHTML(m.id, false)}</div>`, { member: m, freq: true });
 }
 
+function sheetXcp() {
+  openSheet(`${sheetHead('📅 Dia especial', 'Vale só para o dia escolhido. Os horários da semana continuam iguais.')}
+    <form data-form="xcp" novalidate>
+      <label class="f">O que vai acontecer?<select name="kind" data-change="xcpkind"><option value="off">😴 Não tem aula o dia todo</option><option value="cut">⏰ Cancelar um horário</option><option value="extra">🆕 Abrir uma aula extra</option></select></label>
+      <div class="two"><label class="f">Dia<input type="date" name="date" value="${addDays(1)}" min="${todayStr()}" required></label>
+      <label class="f xcp-time" hidden>Horário<input type="time" name="time"></label></div>
+      <label class="f">Recado para os alunos (opcional)<input name="note" placeholder="ex.: Feriado de Natal 🎄" maxlength="80"></label>
+      <label class="check"><input type="checkbox" name="notify" checked> 🔔 Avisar os alunos agora no celular</label>
+      <button class="btn wide">Salvar</button>
+    </form>`, {});
+}
 function sheetSlots() {
   const byDay = [1, 2, 3, 4, 5, 6, 0].map(wd => ({ wd, slots: S.class_slots.filter(s => s.weekday === wd).sort((a, b) => a.time.localeCompare(b.time)) }));
+  const xs = S.class_exceptions.filter(x => x.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)));
+  const eve = !!S.app_settings[0]?.notify_eve;
   openSheet(`${sheetHead('Horários das aulas', 'Os alunos fazem check-in nesses horários. Deixe “vagas” vazio para não ter limite.')}
+    <div class="xcp-box"><div class="row"><b>📅 Dias especiais</b><span class="spacer"></span><button class="btn sm" data-act="xcp-new">+ Adicionar</button></div>
+      <p class="small muted">Feriado, aula cancelada ou aula extra. Só vale para aquele dia.</p>
+      ${xs.length ? `<div class="list">${xs.map(x => `<div class="away"><span class="ach-ic">${x.kind === 'extra' ? '🆕' : x.time ? '⏰' : '😴'}</span><div class="card-main"><div class="card-t">${WD_SHORT[weekdayOf(x.date)]}, ${fmtShort(x.date).slice(0, 5)} · ${x.kind === 'extra' ? `aula extra às ${esc(x.time)}` : x.time ? `sem a aula das ${esc(x.time)}` : 'sem aula'}</div>${x.note ? `<div class="card-s">${esc(x.note)}</div>` : ''}</div><button class="conf-no" data-act="xcp-del" data-id="${esc(x.id)}" aria-label="Apagar">🗑</button></div>`).join('')}</div>` : ''}
+      <button class="toggle-row" data-act="eve-toggle"><span><b>🔔 Avisar na véspera</b><br><span class="small muted">Os alunos recebem às 19h: “Amanhã não tem aula” (domingo, feriado) ou “Amanhã só tem aula às 09:00” (sábado).</span></span><span class="switch${eve ? ' on' : ''}"><i></i></span></button></div>
     ${byDay.map(d => `<div class="group" style="margin-top:12px">${WEEKDAYS[d.wd]}</div><div class="chips">${d.slots.length ? d.slots.map(s => `<span class="chip">${esc(s.time)}${s.capacity ? ` · ${esc(s.capacity)} vagas` : ''} <button class="x" data-act="slot-del" data-id="${esc(s.id)}" aria-label="Remover">×</button></span>`).join('') : '<span class="small">Sem aulas</span>'}</div>`).join('')}
     <form data-form="slot" style="margin-top:18px">
       <div class="two"><label class="f">Dia<select name="weekday">${[1, 2, 3, 4, 5, 6, 0].map(wd => `<option value="${wd}">${WEEKDAYS[wd]}</option>`).join('')}<option value="weekdays">Segunda a sexta</option></select></label>
@@ -3212,6 +3257,9 @@ const ACT = {
     await DB.remove('checkins', el.dataset.id); await refresh(); toast('Check-in cancelado');
   }),
   slots: () => sheetSlots(),
+  'xcp-new': () => sheetXcp(),
+  'xcp-del': el => guard(async () => { if (!confirm('Apagar este dia especial? O dia volta ao horário normal.')) return; await DB.remove('class_exceptions', el.dataset.id); await refresh(); sheetSlots(); }),
+  'eve-toggle': () => guard(async () => { const cur = !!S.app_settings[0]?.notify_eve; await DB.update('app_settings', 1, { notify_eve: !cur }); await refresh(); sheetSlots(); toast(!cur ? '🔔 Aviso na véspera ligado' : 'Aviso na véspera desligado'); }),
   'slot-del': el => guard(async () => { await DB.remove('class_slots', el.dataset.id); await loadAll(); render(); sheetSlots(); }),
   'toggle-block': () => guard(async () => {
     const m = S.ctx.member, b = !m.checkin_blocked;
@@ -3358,6 +3406,7 @@ const ACT = {
 };
 
 const CHANGE = {
+  xcpkind: el => { const t = el.form?.querySelector('.xcp-time'); if (t) t.hidden = el.value === 'off'; },
   dream: el => { S.dream = el.value; },
   wodfmt: el => { const sc = FMT_SCORE[el.value], sel = el.form?.querySelector('[name=score_type]'); if (sc && sel) sel.value = sc; },
   compdate: el => { const fut = el.value > todayStr(); document.querySelectorAll('.comp-res').forEach(x => { x.hidden = fut; }); document.querySelectorAll('.comp-fut').forEach(x => { x.hidden = !fut; });
@@ -3388,6 +3437,17 @@ const CHANGE = {
 };
 
 const FORM = {
+  async xcp(fd) {
+    const k = fd.get('kind'), date = fd.get('date'), time = String(fd.get('time') || '').slice(0, 5), note = String(fd.get('note') || '').trim() || null;
+    if (!date || date < todayStr()) throw new Error('Escolha um dia de hoje em diante');
+    if (k !== 'off' && !/^\d{2}:\d{2}$/.test(time)) throw new Error('Escolha o horário');
+    if (k === 'cut' && !S.class_slots.some(s => s.weekday === weekdayOf(date) && s.time === time)) throw new Error(`Não tem aula às ${time} na ${WEEKDAYS[weekdayOf(date)].toLowerCase()}`);
+    if (k === 'extra' && slotsFor(date).some(s => s.time === time)) throw new Error(`Já tem aula às ${time} nesse dia`);
+    const n = S.checkins.filter(c => c.date === date && (k === 'off' || c.time === time)).length;
+    if (k !== 'extra' && n && !confirm(`${plural(n, 'aluno já fez', 'alunos já fizeram')} check-in. Salvar mesmo assim?`)) return;
+    await DB.insert('class_exceptions', { date, time: k === 'off' ? null : time, kind: k === 'extra' ? 'extra' : 'closed', note, notify: !!fd.get('notify') });
+    await refresh(); sheetSlots(); toast(fd.get('notify') ? '✅ Salvo! Os alunos vão receber o aviso' : '✅ Salvo');
+  },
   async body(fd) {
     const { body: e, mid } = S.ctx, row = { date: fd.get('date') || todayStr(), note: String(fd.get('note') || '').trim() || null };
     const lim = { weight: [20, 300], fat_pct: [2, 70], muscle_kg: [5, 150], height_cm: [80, 230] };
