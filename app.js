@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 74;
+const APP_VERSION = 75;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -471,8 +471,9 @@ const pTile = (k, v, label, color) => `<button class="stat stat-btn" data-act="p
 function prDetail(k) {
   const P = prStats(), mk = P.mk, fmtR = (mv, unit, r) => unit === 'reps' && isLoad(mv) ? `${fmtVal('reps', r.value)} reps` : fmtFull(unit, r.value);
   const byName = xs => xs.slice().sort((a, b) => a.m.name.localeCompare(b.m.name, 'pt-BR'));
-  const nameBtn = m => `<button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button>`;
-  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map(x => `<div class="card"><div class="card-main">${nameBtn(x.m)}<div class="card-s">${sub(x)}</div></div>${right ? `<div class="card-v" style="text-align:right">${right(x)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty">Ninguém por aqui.</div>';
+  const nameBtn = m => `<button class="lnk card-t" data-act="evo-of" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button>`;
+  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map(x => right ? `<div class="card"><div class="card-main">${nameBtn(x.m)}<div class="card-s">${sub(x)}</div></div><div class="card-v" style="text-align:right">${right(x)}</div></div>`
+    : `<button class="card" data-act="evo-of" data-id="${esc(x.m.id)}"><div class="card-main"><div class="card-t">${esc(x.m.name)}</div><div class="card-s">${sub(x)}</div></div><span class="chev">›</span></button>`).join('')}</div>` : '<div class="empty">Ninguém por aqui.</div>';
   const invite = m => `Oi, ${firstName(m.name)}! Tudo bem? Já lançou seus PRs no app do ${GYM}? É só ir na aba PRs e tocar em "+ Lançar meu PR". Assim você acompanha sua evolução e aparece no ranking! 🏆💪`;
   const S2 = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
   const marks = x => `${plural(x.n, 'marca')}${x.beats ? ` · ${plural(x.beats, 'PR batido', 'PRs batidos')}` : ''} · última ${fmtShort(x.last)}`;
@@ -505,7 +506,7 @@ function prOverview() {
       ${pTile('beats', P.beats.length, 'PRs batidos no total', C_IN)}
       ${pTile('beatsMonth', beatsMonth.length, `PRs batidos em ${monthName(P.mk)}`, C_IN)}</div>
     <div class="group">🏆 Quem mais lança PR</div>
-    ${top.length ? `<div class="kcard klist">${top.map((x, i) => `<button class="krow krow3 lnk" data-act="open-member" data-id="${esc(x.m.id)}"><span class="kt">${MEDAL[i] || i + 1}</span><span class="kname">${esc(x.m.name)}<small>${plural(x.n, 'marca')}${x.beats ? ` · ${plural(x.beats, 'PR batido', 'PRs batidos')}` : ''}</small></span>${meter(x.n, maxN, C_IN)}</button>`).join('')}</div>` : '<div class="empty">Ninguém lançou PR ainda.</div>'}
+    ${top.length ? `<div class="kcard klist">${top.map((x, i) => `<button class="krow krow3 lnk" data-act="evo-of" data-id="${esc(x.m.id)}"><span class="kt">${MEDAL[i] || i + 1}</span><span class="kname">${esc(x.m.name)}<small>${plural(x.n, 'marca')}${x.beats ? ` · ${plural(x.beats, 'PR batido', 'PRs batidos')}` : ''}</small></span>${meter(x.n, maxN, C_IN)}</button>`).join('')}</div>` : '<div class="empty">Ninguém lançou PR ainda.</div>'}
     ${beatsMonth.length ? `<div class="group">🔥 PRs batidos em ${monthName(P.mk)}</div><div class="list">${beatsMonth.sort((a, b) => b.r.date.localeCompare(a.r.date)).slice(0, 15).map(b => { const m = memById(b.r.member_id);
       return `<div class="card"><div class="card-main"><div class="card-t">${esc(m?.name || '—')}</div><div class="card-s">${esc(b.mv.name)}${isLoad(b.mv) ? ' · ' + esc(seriesLabel(seriesKey(b.r))) : ''} · ${fmtShort(b.r.date)}</div></div>
         <div class="card-v" style="text-align:right"><div class="num" style="font-size:18px">${esc(fmtR(b.mv, b.unit, b.r))}</div><div class="small">antes ${esc(fmtR(b.mv, b.unit, b.prev))}</div></div></div>`; }).join('')}</div>` : ''}
@@ -1016,7 +1017,7 @@ function fqDetail(k) {
   const c = P.came(d), dayTxt = off === 0 ? 'hoje' : off === -1 ? 'ontem' : fmtShort(d).slice(0, 5);
   const byName = xs => xs.slice().sort((a, b) => nameCmp(a, b));
   const lastTxt = m => { const l = lastCheckin(m.id); return l ? `Último treino: ${l === todayStr() ? 'hoje' : fmtShort(l).slice(0, 5)}${l < todayStr() ? ` · há ${plural(dDiff(l, todayStr()), 'dia')}` : ''}` : 'Ainda não fez check-in no app'; };
-  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub(m)}</div></div>${right ? `<div class="card-v">${right(m)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
+  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="freq-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub(m)}</div></div>${right ? `<div class="card-v">${right(m)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
   const S2 = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
   const ciOf = m => S.checkins.filter(x => x.member_id === m.id && x.date === d).map(x => x.time).sort().join(', ');
   const miss = m => `Oi, ${firstName(m.name)}! Sentimos sua falta no ${GYM} 💪 Bora treinar essa semana?`;
@@ -1461,8 +1462,8 @@ function payView() {
 function payDetail(k) {
   const ms = payMembers(), t = todayStr(), mk = t.slice(0, 7), mes = MESES_LONGOS[+mk.slice(5) - 1];
   const st = m => payInfo(m).st, byName = xs => xs.slice().sort((a, b) => nameCmp(a, b)), byDue = xs => xs.slice().sort((a, b) => a.paid_until.localeCompare(b.paid_until));
-  const card = (m, i, sub, right) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub}</div></div>${right ? `<div class="card-v row" style="gap:6px">${right}</div>` : ''}</div>`;
-  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => card(m, i, sub(m), right ? right(m) : '')).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
+  const card = (m, i, sub, right, act = 'open-member') => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="${act}" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub}</div></div>${right ? `<div class="card-v row" style="gap:6px">${right}</div>` : ''}</div>`;
+  const list = (xs, sub, right, act) => xs.length ? `<div class="list">${xs.map((m, i) => card(m, i, sub(m), right ? right(m) : '', act)).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
   const show = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
   const payBtn = m => `<button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
   const lastTxt = m => { const l = lastCheckin(m.id); return l ? `último treino ${l === t ? 'hoje' : fmtShort(l).slice(0, 5)}` : 'ainda sem check-in no app'; };
@@ -1476,8 +1477,8 @@ function payDetail(k) {
     const cnt = m => S.checkins.filter(c => c.member_id === m.id && c.date > addDays(-n) && c.date <= t).length;
     const miss = m => `Oi, ${firstName(m.name)}! Sentimos sua falta no ${GYM} 💪 Bora treinar essa semana?`;
     return show(`Treinaram nos últimos ${n} dias`, `${plural(yes.length, 'pessoa')} · ${no.length} não ${no.length === 1 ? 'treinou' : 'treinaram'}`,
-      list(yes.sort((a, b) => cnt(b) - cnt(a) || nameCmp(a, b)), m => `${plural(cnt(m), 'treino')} · ${lastTxt(m)}`)
-      + `<div class="group">Não treinaram nos últimos ${n} dias · ${no.length}</div>` + list(no, m => lastTxt(m), m => waBtn(m, miss(m), 'Chamar'))); }
+      list(yes.sort((a, b) => cnt(b) - cnt(a) || nameCmp(a, b)), m => `${plural(cnt(m), 'treino')} · ${lastTxt(m)}`, null, 'freq-member')
+      + `<div class="group">Não treinaram nos últimos ${n} dias · ${no.length}</div>` + list(no, m => lastTxt(m), m => waBtn(m, miss(m), 'Chamar'), 'freq-member')); }
 }
 const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 function parseMoney(v) {
@@ -2520,6 +2521,7 @@ const ACT = {
   'edit-wod-result': el => { const r = S.wod_results.find(x => x.id === el.dataset.id); sheetWodResult(wodById(r.wod_id), r.member_id, r); },
   'new-member': () => sheetMember(null),
   'open-member': el => sheetMember(memById(el.dataset.id)),
+  'evo-of': el => { if (!memById(el.dataset.id)) return; closeSheet(); S.tab = 'evo'; S.evoMember = el.dataset.id; S.evoMode = ''; S.view = null; render(); window.scrollTo(0, 0); },
   'member-evo': () => { const m = S.ctx.member; closeSheet(); S.tab = 'evo'; S.evoMember = m.id; S.view = null; render(); },
   'copy-invite': () => guard(async () => { await navigator.clipboard.writeText(inviteText(S.ctx.member)); toast('Mensagem copiada'); }),
   'reset-access': () => guard(async () => {
