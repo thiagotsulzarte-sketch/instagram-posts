@@ -519,3 +519,22 @@ p.center{text-align:center;margin:0 0 10px}
 .ch-rk-row b{font-size:18px;min-width:22px;text-align:right}
 .ch-pub{margin-top:14px}
 .ch-rkbtn{border:1.5px solid var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold);font-weight:700;font-size:14px;border-radius:99px;padding:7px 14px;cursor:pointer}
+/* Corpo / avaliação física */
+.eval-box{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.5px solid var(--gold);background:color-mix(in srgb,var(--gold) 12%,var(--bg));color:var(--ink);border-radius:16px;padding:14px;margin:4px 0 14px;font-size:15px;cursor:pointer}
+.eval-box.ok{border-color:var(--line);background:var(--surface);cursor:default;font-size:14px}
+.eval-box .eval-ic{font-size:28px;line-height:1}
+.eval-box .chev{margin-left:auto}
+.eval-box.pulse{animation:evalPulse 1.6s ease-in-out infinite}
+@keyframes evalPulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--gold) 55%,transparent)}50%{box-shadow:0 0 0 8px transparent;border-color:color-mix(in srgb,var(--gold) 60%,var(--bg))}}
+@media (prefers-reduced-motion:reduce){.eval-box.pulse{animation:none}}
+.body-stats{grid-template-columns:repeat(3,1fr);gap:8px}
+.body-stats .stat{border:1.5px solid transparent;text-align:left;color:var(--ink);cursor:pointer;padding:10px}
+.body-stats .stat.on{border-color:var(--gold)}
+.body-stats .num{font-size:22px}
+.body-stats .num small{font-size:12px;color:var(--muted)}
+.body-stats .up{color:var(--up)} .body-stats .down{color:var(--down)}
+.body-chart{width:100%;height:auto;display:block;margin-top:6px}
+.body-in{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.body-in .f{font-size:12px}
+.seg.stack button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12.5px;padding:7px 2px}
+.seg.stack button i{font-style:normal;font-size:17px;line-height:1}

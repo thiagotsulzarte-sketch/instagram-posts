@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 96;
+const APP_VERSION = 97;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -246,6 +246,8 @@ function buildDemo() {
   wod_results.filter(r => r.wod_id === 'w1').forEach(r => wod_results.push({ ...r, id: r.id + 'b', wod_id: 'w11', value: r.value - 1000 - 3, rx: false, rpe: 8, feel: 2 }));
   wod_results.filter(r => r.member_id === 'm1').forEach((r, i) => { r.feel = r.feel || [4, 3, 4, 2, 3, 1][i % 6]; });
   const dAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
+  const body_evals = [['m1', -300, 68.5, 27, 23.1], ['m1', -200, 66.8, 25.2, 23.6], ['m1', -110, 65.2, 23.4, 24.2], ['m2', -40, 82, 15, 38]]
+    .map(([m, d, w, f, mu], i) => ({ id: 'be' + i, member_id: m, date: addDays(d), weight: w, fat_pct: f, muscle_kg: mu, note: null, created_at: addDays(d) }));
   const competitions = [
     { id: 'cp6', member_id: 'm1', name: 'Open Interbox', date: dAgo(330), place: 18, total: 30, category: 'Iniciante', format: 'Individual', rating: 3, hard_moves: ['Double under', 'Pull-up'], good_moves: ['Remo'], notes: null, created_at: dAgo(330) },
     { id: 'cp7', member_id: 'm1', name: 'Arena Dupla', date: dAgo(120), place: 4, total: 24, category: 'Scaled', format: 'Dupla', rating: 5, hard_moves: ['Double under', 'Wall ball'], good_moves: ['Burpee', 'Remo'], notes: 'Muito divertido competir com a Bia!', created_at: dAgo(120) },
@@ -268,7 +270,7 @@ function buildDemo() {
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
     ent('ch1', 'm1', 30, 'ok', 4), ent('ch1', 'm1', 15, 'pending', 1), ent('ch3', 'm1', 400, 'ok', 3), ent('ch2', 'm6', 20, 'pending', 0), ent('ch3', 'm6', 1200, 'pending', 1)];
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [] };
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [] };
 }
 
 function demoBackend() {
@@ -279,7 +281,7 @@ function demoBackend() {
     if (!me) return [];
     if (me.is_admin) return D[t];
     if (t === 'members') return D.members.filter(m => m.id === meId);
-    if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions', 'achievements', 'challenge_entries', 'challenge_results'].includes(t)) return D[t].filter(r => r.member_id === meId);
+    if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions', 'achievements', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests'].includes(t)) return D[t].filter(r => r.member_id === meId);
     if (t === 'member_payments') return [];
     if (t === 'wods' && me.paid_until && me.paid_until < dstr(new Date())) return [];
     if (t === 'wods') { const td = dstr(new Date()), dia = D.challenges.some(c => c.start_date <= td && c.end_date >= td && D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === meId && e.status === 'ok').reduce((x, e) => x + Number(e.amount), 0) >= (c.diamond ?? c.goal * 2));
@@ -352,10 +354,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results'];
-const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -661,6 +663,77 @@ function evoOptions(q, sel) {
   if (!opts.length) return '<option value="">Ninguém com esse nome</option>';
   return (opts.some(([id]) => id === sel) ? '' : `<option value="">Escolha… (${opts.length})</option>`) + opts.map(([id, n]) => `<option value="${esc(id)}"${id === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
 }
+/* ---- Corpo: avaliação física ---- */
+const BODY = { weight: { l: 'Peso', u: 'kg', e: '⚖️' }, fat_pct: { l: 'Gordura', u: '%', e: '🔥' }, muscle_kg: { l: 'Massa muscular', u: 'kg', e: '💪' } };
+const EVAL_OLD = 90; // dias para a avaliação ficar desatualizada
+const bodyOf = mid => S.body_evals.filter(e => e.member_id === mid).sort((a, b) => a.date.localeCompare(b.date) || String(a.created_at).localeCompare(String(b.created_at)));
+const evalReqOpen = mid => S.eval_requests.find(r => r.member_id === mid && !r.done_at);
+const evalReqs = () => S.eval_requests.filter(r => !r.done_at && memById(r.member_id)?.active).sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+const nf1 = v => v == null ? '–' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+/** Caixa "marque sua avaliação": pisca quando nunca fez ou está desatualizada. */
+function evalNudge(mid, admin) {
+  const es = bodyOf(mid), last = es[es.length - 1], old = last && daysSince(last.date) > EVAL_OLD, req = evalReqOpen(mid);
+  if (admin) return req ? `<div class="eval-box ok"><span class="eval-ic">📏</span><span>Pediu para marcar avaliação física em ${fmtShort(String(req.created_at).slice(0, 10)).slice(0, 5)}.</span></div>` : '';
+  if (req) return `<div class="eval-box ok"><span class="eval-ic">✅</span><span><b>Pedido enviado!</b><br><span class="small">O coach vai te chamar para marcar sua avaliação física.</span></span></div>`;
+  if (last && !old) return '';
+  return `<button class="eval-box pulse" data-act="eval-ask"><span class="eval-ic">📏</span><span><b>${last ? `Sua avaliação está desatualizada` : 'Não sabe o seu percentual de gordura?'}</b><br>
+    <span class="small">${last ? `A última foi há ${daysSince(last.date) > 60 ? `${Math.round(daysSince(last.date) / 30)} meses` : plural(daysSince(last.date), 'dia')}. ` : ''}Toque aqui para marcar sua avaliação física com o coach.</span></span><span class="chev">›</span></button>`;
+}
+function bodyChart(pts, k) {
+  const W = 340, H = 170, L = 22, R = 22, T = 30, B = 30, vs = pts.map(p => Number(p[k]));
+  let lo = Math.min(...vs), hi = Math.max(...vs); if (lo === hi) { lo -= 1; hi += 1; } const pd = (hi - lo) * .15; lo -= pd; hi += pd;
+  const x = i => pts.length === 1 ? W / 2 : L + i * (W - L - R) / (pts.length - 1), y = v => H - B - (v - lo) / (hi - lo) * (H - T - B);
+  const every = Math.max(1, Math.ceil(pts.length / 5));
+  let g = [.25, .5, .75].map(f => `<line x1="0" x2="${W}" y1="${T + f * (H - T - B)}" y2="${T + f * (H - T - B)}" stroke="var(--line)" stroke-dasharray="3 5"/>`).join('');
+  g += `<polyline fill="none" stroke="var(--gold)" stroke-width="2.5" stroke-linejoin="round" points="${pts.map((p, i) => `${x(i)},${y(p[k])}`).join(' ')}"/>`;
+  pts.forEach((p, i) => { const show = i % every === 0 || i === pts.length - 1;
+    g += `<circle cx="${x(i)}" cy="${y(p[k])}" r="5" fill="var(--gold)" stroke="var(--surface)" stroke-width="2"/>`;
+    if (show) g += `<text x="${x(i)}" y="${y(p[k]) - 12}" text-anchor="middle" style="font-weight:700;fill:var(--ink);font-size:12px" paint-order="stroke" stroke="var(--surface)" stroke-width="4">${nf1(p[k])}</text><text x="${x(i)}" y="${H - 8}" text-anchor="middle" style="fill:var(--muted);font-size:11px">${esc(fmtMonY(p.date))}</text>`; });
+  return `<svg class="body-chart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">${g}</svg>`;
+}
+const fmtMonY = d => `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(d.slice(5, 7)) - 1]}/${d.slice(2, 4)}`;
+function bodyView(admin) {
+  const mid = evoTarget(), es = bodyOf(mid), last = es[es.length - 1];
+  let h = '';
+  if (admin) h += `${evalReqs().length ? `<button class="eval-box" data-act="eval-reqs">📏 <b>${plural(evalReqs().length, 'aluno quer', 'alunos querem')} marcar avaliação física</b> ›</button>` : ''}
+    <label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>`;
+  h += evalNudge(mid, admin);
+  h += `<div class="row" style="margin:14px 0 8px"><div class="group" style="margin:0">${last ? `Última avaliação · ${fmtShort(last.date)}` : 'Avaliação física'}</div><span class="spacer"></span><button class="btn sm" data-act="body-new" data-m="${esc(mid)}">+ Nova avaliação</button></div>`;
+  if (!es.length) return h + `<div class="empty">${admin ? 'Nenhuma avaliação lançada para este aluno.' : 'Coloque aqui seu peso, % de gordura e massa muscular a cada avaliação física. O app monta o gráfico da sua evolução.'}</div>`;
+  const prevOf = k => [...es].reverse().filter(e => e[k] != null), delta = k => { const xs = prevOf(k); if (xs.length < 2) return ''; const d = xs[0][k] - xs[1][k]; if (!d) return '<span class="small muted">= igual</span>';
+    const good = k === 'muscle_kg' ? d > 0 : d < 0; return `<span class="small ${good ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${nf1(Math.abs(d))} ${BODY[k].u}</span>`; };
+  h += `<div class="stats body-stats">${Object.entries(BODY).map(([k, b]) => { const v = prevOf(k)[0]?.[k]; return `<button class="stat${S.bodyK === k ? ' on' : ''}" data-act="set" data-k="bodyK" data-v="${k}"><div class="small">${b.e} ${b.l}</div><div class="num">${nf1(v)}<small> ${v == null ? '' : b.u}</small></div>${delta(k)}</button>`; }).join('')}</div>`;
+  const k = BODY[S.bodyK] ? S.bodyK : 'weight', pts = es.filter(e => e[k] != null);
+  h += pts.length ? `<div class="kcard"><div class="small muted">${BODY[k].e} ${BODY[k].l} (${BODY[k].u}) ao longo do tempo · toque nos números acima para trocar</div>${bodyChart(pts, k)}</div>` : `<div class="empty">Sem ${BODY[k].l.toLowerCase()} lançado ainda.</div>`;
+  h += `<div class="group">Histórico</div><div class="list">${[...es].reverse().map(e => `<button class="card" data-act="body-edit" data-id="${esc(e.id)}"><div class="card-main"><div class="card-t">${fmtShort(e.date)}</div>
+    <div class="card-s">${Object.entries(BODY).filter(([kk]) => e[kk] != null).map(([kk, b]) => `${b.e} ${nf1(e[kk])} ${b.u}`).join(' · ')}${e.note ? ` · ${esc(e.note)}` : ''}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
+  return h;
+}
+function sheetBody(e, mid) {
+  const v = k => e?.[k] == null ? '' : String(e[k]).replace('.', ',');
+  openSheet(`${sheetHead(e ? 'Editar avaliação' : '⚖️ Nova avaliação física', esc(memById(mid)?.name || ''))}
+    <form data-form="body" novalidate>
+      <label class="f">Data<input type="date" name="date" value="${esc(e?.date || todayStr())}" max="${todayStr()}" required></label>
+      <div class="body-in">${Object.entries(BODY).map(([k, b]) => `<label class="f">${b.e} ${b.l} (${b.u})<input name="${k}" inputmode="decimal" placeholder="${k === 'weight' ? 'ex.: 72,5' : k === 'fat_pct' ? 'ex.: 18' : 'ex.: 32'}" value="${esc(v(k))}" autocomplete="off"></label>`).join('')}</div>
+      <label class="f">Observação (opcional)<input name="note" value="${esc(e?.note || '')}" placeholder="ex.: bioimpedância, adipômetro"></label>
+      <p class="small muted">Pode deixar em branco o que não souber.</p>
+      <button class="btn wide">Salvar</button>
+      ${e ? `<button type="button" class="btn wide danger" data-act="body-del" data-id="${esc(e.id)}">Apagar avaliação</button>` : ''}
+    </form>`, { body: e || null, mid });
+}
+function sheetEvalReqs() {
+  const xs = evalReqs(); if (!xs.length) { closeSheet(); return refresh(); }
+  openSheet(`${sheetHead('📏 Querem marcar avaliação', 'Chame no WhatsApp e combine o dia.')}<div class="list">${xs.map(r => { const m = memById(r.member_id), es = bodyOf(r.member_id), last = es[es.length - 1];
+    const wa = m && waLink(m, `Oi, ${fName(m.name)}! Vi que você quer marcar sua avaliação física 📏 Qual dia e horário fica bom pra você?`);
+    return `<div class="away"><div class="card-main"><div class="card-t">${esc(m?.name || '')}</div><div class="card-s">pediu em ${fmtShort(String(r.created_at).slice(0, 10))} · ${last ? `última: ${fmtShort(last.date)}` : 'nunca fez'}</div></div>
+      <div class="row" style="gap:6px;justify-content:flex-end">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn sm ghost" data-act="ficha" data-id="${esc(r.member_id)}">+ Telefone</button>`}
+      <button class="btn sm ghost" data-act="eval-done" data-id="${esc(r.id)}">✓ Marcado</button></div></div>`; }).join('')}</div>
+    <p class="small muted">Quando você lançar a avaliação do aluno, o pedido sai daqui sozinho.</p>`, { evalReqs: true });
+}
+function evalAlertCard() {
+  const xs = evalReqs(); if (!xs.length) return '';
+  return `<button class="alert ach" data-act="eval-reqs"><span class="cake">📏</span><span><b>${xs.length === 1 ? `${esc(fName(memById(xs[0].member_id)?.name))} quer marcar avaliação física` : `${xs.length} alunos querem marcar avaliação física`}</b><br><span class="small">Toque para chamar no WhatsApp</span></span></button>`;
+}
 function evoTarget() {
   if (!coach()) return S.me.id;
   if (!memById(S.evoMember)) S.evoMember = (S.members.find(m => !m.is_admin) || S.me).id;
@@ -669,9 +742,10 @@ function evoTarget() {
 
 function evoView() {
   const mid = evoTarget(), admin = coach(), comp = S.evoMode === 'comp';
-  let h = `<div class="row"><h1 class="h1">Evolução</h1><span class="spacer"></span>${comp ? '<button class="btn sm" data-act="comp-new">+ Competição</button>' : S.evoMode === 'skills' ? '' : `<button class="btn sm" data-act="add-old" data-member="${esc(mid)}">+ Adicionar PR</button>`}</div>`;
+  let h = `<div class="row"><h1 class="h1">Evolução</h1><span class="spacer"></span>${comp ? '<button class="btn sm" data-act="comp-new">+ Competição</button>' : S.evoMode === 'skills' || S.evoMode === 'corpo' ? '' : `<button class="btn sm" data-act="add-old" data-member="${esc(mid)}">+ Adicionar PR</button>`}</div>`;
   if (S.evoMode == null) S.evoMode = '';
-  h += seg('evoMode', [['', '📈 PRs'], ['skills', '🏅 Conquistas'], ['comp', '🏆 Competições']]);
+  h += seg('evoMode', [['', '<i>📈</i>PRs'], ['skills', '<i>🏅</i>Conquistas'], ['comp', '<i>🏆</i>Competições'], ['corpo', '<i>⚖️</i>Corpo']]).replace('class="seg"', 'class="seg stack"');
+  if (S.evoMode === 'corpo') return h + bodyView(admin);
   if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
   if (S.evoMode === 'skills') return h + (admin ? `${achRanking()}${achBoxRecent()}<div class="group">Painel do aluno</div><label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>` : '') + achPanel(mid);
   if (admin) h += `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>${mid !== S.me.id ? `<div class="row" style="gap:8px;margin:-6px 0 12px"><button class="btn sm ghost" data-act="ficha" data-id="${esc(mid)}">👤 Ver ficha</button><button class="btn sm ghost" data-act="freq-member" data-id="${esc(mid)}">📅 Frequência</button></div>` : ''}`;
@@ -821,7 +895,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + achHomeCard() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + achHomeCard() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
   const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
@@ -870,13 +944,29 @@ function wodsView() {
 
 /* ---- Conquistas de habilidade (primeiro Toes to Bar, primeiros 5 km...) ----
    Cada aluno desbloqueia uma vez cada conquista. O coach recebe aviso para mandar parabéns. */
+/** Conquistas de carga: do iniciante ao avançado. O app libera sozinho pelo PR (ou o coach libera). Chaves antigas (squat100, dl100…) mantidas. */
+const LIFTS = {
+  squat: { key: 'squat', emoji: '🦍', name: 'Back Squat', mv: ['back squat'], kg: [40, 60, 80, 100, 110, 120, 130, 140, 150, 160, 180, 200] },
+  fsq: { key: 'fsq', emoji: '🦵', name: 'Front Squat', mv: ['front squat'], kg: [40, 60, 80, 100, 110, 120, 140] },
+  ohs: { key: 'ohs', emoji: '🙌', name: 'Overhead Squat', mv: ['overhead squat'], kg: [30, 40, 50, 60, 70, 80, 100] },
+  dl: { key: 'dl', emoji: '🔩', name: 'Deadlift', mv: ['deadlift', 'sumo deadlift'], kg: [60, 80, 100, 120, 140, 150, 160, 180, 200, 220] },
+  clean: { key: 'clean', emoji: '🧲', name: 'Clean', mv: ['clean', 'squat clean', 'power clean', 'hang clean', 'hang power clean'], kg: [30, 40, 50, 60, 70, 80, 90, 100, 110, 120] },
+  snatch: { key: 'snatch', emoji: '🌩️', name: 'Snatch', mv: ['snatch', 'squat snatch', 'power snatch', 'hang snatch', 'hang power snatch'], kg: [25, 30, 40, 50, 60, 70, 80, 90, 100] },
+  cj: { key: 'cj', emoji: '🏋️‍♀️', name: 'Clean & Jerk', mv: ['clean and jerk'], kg: [40, 50, 60, 70, 80, 90, 100, 110, 120] },
+  jerk: { key: 'jerk', emoji: '🚀', name: 'Jerk', mv: ['push jerk', 'split jerk'], kg: [40, 60, 80, 100, 120] },
+  sp: { key: 'sp', emoji: '💪', name: 'Shoulder Press', mv: ['shoulder press'], kg: [20, 30, 40, 50, 60, 70] },
+  pp: { key: 'pp', emoji: '🔥', name: 'Push Press', mv: ['push press'], kg: [30, 40, 50, 60, 70, 80, 90, 100] },
+  thr: { key: 'thr', emoji: '🌀', name: 'Thruster', mv: ['thruster'], kg: [30, 40, 50, 60, 70, 80, 90, 100] },
+  bench: { key: 'bench', emoji: '🛏️', name: 'Bench Press', mv: ['bench press'], kg: [40, 60, 80, 100, 120, 140] },
+};
+const LIFT_CATS = [['🦍 Cargas · Agachamento', ['squat', 'fsq', 'ohs']], ['🔩 Cargas · Deadlift', ['dl']], ['⚡ Cargas · Olímpicos', ['clean', 'snatch', 'cj', 'jerk']], ['💪 Cargas · Press', ['sp', 'pp', 'thr', 'bench']]];
 const SKILLS = [
   ['🤸 Ginástica', [['pullup', '🙌', 'Primeiro Pull-up'], ['strict_pullup', '💪', 'Strict Pull-up'], ['pullup10', '🔟', '10 Pull-ups seguidos'], ['c2b', '🔝', 'Chest to Bar'], ['t2b', '🦶', 'Toes to Bar (pé na barra)'], ['t2b10', '🦿', '10 Toes to Bar seguidos'],
     ['bmu', '🦅', 'Bar Muscle-up'], ['bmu5', '🪽', '5 Bar Muscle-ups seguidos'], ['rmu', '💍', 'Ring Muscle-up'], ['ring_dip', '⭕', 'Ring Dip'], ['hspu', '🙃', 'Handstand Push-up'], ['hspu10', '🤯', '10 HSPU seguidos'], ['strict_hspu', '🧱', 'Strict HSPU'],
     ['hs_hold', '🤸', 'Parada de mão (30 s)'], ['hs_walk', '🚶', 'Handstand Walk'], ['wall_walk', '🧗‍♀️', 'Wall Walk'], ['rope', '🪢', 'Subida na corda'], ['legless_rope', '🧗', 'Corda sem pernas'], ['pistol', '🦵', 'Pistol'], ['pushup', '💥', 'Flexão completa'], ['pushup20', '💣', '20 flexões seguidas']]],
   ['➰ Pular corda', [['du', '➰', 'Primeiro Double Under'], ['du10', '🔁', '10 Double Unders seguidos'], ['du50', '🌀', '50 Double Unders seguidos'], ['du100', '♾️', '100 Double Unders seguidos']]],
-  ['🏋️ Força', [['bw_squat', '🏋️', 'Agachar o próprio peso'], ['squat100', '🦍', 'Back Squat 100 kg'], ['dl100', '🔩', 'Deadlift 100 kg'], ['dl150', '⛓️', 'Deadlift 150 kg'], ['clean60', '🧲', 'Clean 60 kg'],
-    ['squat_snatch', '⚡', 'Snatch agachado'], ['snatch40', '🌩️', 'Snatch 40 kg'], ['clean_jerk', '🏋️‍♀️', 'Clean & Jerk']]],
+  ['🏋️ Força', [['bw_squat', '🏋️', 'Agachar o próprio peso'], ['squat_snatch', '⚡', 'Snatch agachado'], ['clean_jerk', '🏋️‍♀️', 'Clean & Jerk']]],
+  ...LIFT_CATS.map(([cat, ids]) => [cat, ids.flatMap(id => { const l = LIFTS[id]; return l.kg.map(k => [l.key + k, l.emoji, `${l.name} ${k} kg`]); })]),
   ['📋 Benchmarks (Girls)', [['fran', '💀', 'Fran'], ['fran5', '⏱️', 'Fran abaixo de 5 min'], ['grace', '🦢', 'Grace'], ['helen', '🌪️', 'Helen'], ['cindy', '🔄', 'Cindy'], ['cindy20', '🎯', 'Cindy 20+ rounds'],
     ['diane', '🩸', 'Diane'], ['isabel', '⚡', 'Isabel'], ['karen', '🏐', 'Karen'], ['annie', '🧸', 'Annie'], ['jackie', '🚣‍♀️', 'Jackie'], ['elizabeth', '👑', 'Elizabeth'], ['nancy', '🏃‍♀️', 'Nancy'], ['kelly', '📦', 'Kelly'], ['mary', '🌸', 'Mary'], ['linda', '🧮', 'Linda'], ['amanda', '🌹', 'Amanda'], ['eva', '🍎', 'Eva'], ['chelsea', '⌚', 'Chelsea']]],
   ['🎖️ Heroes', [['murph', '🎖️', 'Primeiro Murph'], ['murph60', '🇺🇸', 'Murph abaixo de 1 hora'], ['dt', '🪖', 'DT'], ['michael', '🏃‍♂️', 'Michael'], ['jt', '🦾', 'JT'], ['randy', '⚔️', 'Randy'], ['nate', '🎗️', 'Nate'],
@@ -916,11 +1006,12 @@ const achNew = () => coach() ? S.achievements.filter(a => !a.coach_ack_at && a.m
 const PR_SKILL = { 'pull-up': [['pullup'], ['pullup10', 10]], 'strict pull-up': [['strict_pullup'], ['pullup']], 'chest to bar': [['c2b'], ['pullup']], 'toes to bar': [['t2b'], ['t2b10', 10]],
   'bar muscle-up': [['bmu'], ['bmu5', 5]], 'ring muscle-up': [['rmu']], 'handstand push-up': [['hspu'], ['hspu10', 10]], 'strict hspu': [['strict_hspu'], ['hspu']], 'handstand walk': [['hs_walk']],
   'wall walk': [['wall_walk']], 'rope climb': [['rope']], 'pistol': [['pistol']], 'flexao': [['pushup'], ['pushup20', 20]], 'double under': [['du'], ['du10', 10], ['du50', 50], ['du100', 100]],
-  'corrida 1 km': [['run1k']], 'corrida 5 km': [['run1k'], ['run5k']], 'remo 2000 m': [['row2k']], 'deadlift': [['dl100', 100], ['dl150', 150]], 'back squat': [['squat100', 100]],
-  'clean': [['clean60', 60]], 'squat clean': [['clean60', 60]], 'power clean': [['clean60', 60]], 'snatch': [['snatch40', 40]], 'squat snatch': [['squat_snatch'], ['snatch40', 40]], 'power snatch': [['snatch40', 40]], 'clean and jerk': [['clean_jerk']],
+  'corrida 1 km': [['run1k']], 'corrida 5 km': [['run1k'], ['run5k']], 'remo 2000 m': [['row2k']], 
+  'squat snatch': [['squat_snatch']], 'clean and jerk': [['clean_jerk']],
   'fran': [['fran'], ['fran5', 0, 300]], 'grace': [['grace']], 'helen': [['helen']], 'cindy': [['cindy'], ['cindy20', 20000]], 'amanda': [['amanda']], 'eva': [['eva']], 'chelsea': [['chelsea']], 'diane': [['diane']], 'isabel': [['isabel']], 'karen': [['karen']], 'annie': [['annie']],
   'jackie': [['jackie']], 'elizabeth': [['elizabeth']], 'nancy': [['nancy']], 'kelly': [['kelly']], 'mary': [['mary']], 'linda': [['linda']],
   'murph': [['murph'], ['murph60', 0, 3600]], 'dt': [['dt']], 'michael': [['michael']], 'jt': [['jt']], 'randy': [['randy']], 'nate': [['nate']], 'badger': [['badger']], 'bull': [['bull']], 'kalsu': [['kalsu']], 'loredo': [['loredo']] };
+Object.values(LIFTS).forEach(l => l.mv.forEach(m => { PR_SKILL[m] = [...(PR_SKILL[m] || []), ...l.kg.map(k => [l.key + k, k])]; }));
 const prKey = n => String(n || '').replace(/\s*\(.*\)\s*$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 function achAuto(mid) {
   const got = {}, add = (skill, date, why) => { if (date && (!got[skill] || date < got[skill].date)) got[skill] = { id: `auto:${mid}:${skill}`, member_id: mid, skill, date, auto: why }; };
@@ -3136,6 +3227,13 @@ const ACT = {
   'fq-det': el => fqDetail(el.dataset.k),
   'pay-det': el => payDetail(el.dataset.k),
   'ach-alerts': () => sheetAchAlerts(),
+  'eval-ask': () => guard(async () => { if (!confirm('Pedir para o coach marcar sua avaliação física? Ele recebe o aviso no celular e te chama.')) return;
+    await DB.insert('eval_requests', { member_id: S.me.id }); await refresh(); toast('✅ Pedido enviado! O coach vai te chamar'); }),
+  'eval-reqs': () => sheetEvalReqs(),
+  'eval-done': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); sheetEvalReqs(); }),
+  'body-new': el => sheetBody(null, el.dataset.m || evoTarget()),
+  'body-edit': el => { const e = S.body_evals.find(x => x.id === el.dataset.id); if (e) sheetBody(e, e.member_id); },
+  'body-del': el => guard(async () => { if (!confirm('Apagar esta avaliação?')) return; await DB.remove('body_evals', el.dataset.id); closeSheet(); await refresh(); toast('Avaliação apagada'); }),
   'ach-see': () => { const xs = achFresh(), first = !S.me.ach_seen; achSeen(xs.map(a => a.skill)); S.achHi = first ? [] : xs.map(a => a.skill); S.tab = 'evo'; S.evoMode = 'skills'; S.evoMember = S.me.id; S.view = null; render(); scrollTo(0, 0); },
   'ach-ack': el => guard(async () => { const fromAch = !!S.ctx?.ach; await DB.update('achievements', el.dataset.id, { coach_ack_at: new Date().toISOString() }); await refresh();
     if (fromAch) { const a = S.achievements.find(x => x.id === el.dataset.id); if (a) sheetAch(a); } else sheetAchAlerts(); if (el.tagName !== 'A') toast('Anotado ✓'); }),
@@ -3275,6 +3373,17 @@ const CHANGE = {
 };
 
 const FORM = {
+  async body(fd) {
+    const { body: e, mid } = S.ctx, row = { date: fd.get('date') || todayStr(), note: String(fd.get('note') || '').trim() || null };
+    const lim = { weight: [20, 300], fat_pct: [2, 70], muscle_kg: [5, 150] };
+    for (const k of Object.keys(BODY)) { const t = String(fd.get(k) || '').trim().replace(',', '.'); if (!t) { row[k] = null; continue; }
+      const n = Number(t); if (!(n >= lim[k][0] && n <= lim[k][1])) throw new Error(`${BODY[k].l}: confira o número (entre ${lim[k][0]} e ${lim[k][1]} ${BODY[k].u})`); row[k] = n; }
+    if (row.weight == null && row.fat_pct == null && row.muscle_kg == null) throw new Error('Preencha pelo menos um: peso, gordura ou massa muscular');
+    if (row.date > todayStr()) throw new Error('A data não pode ser no futuro');
+    if (e) await DB.update('body_evals', e.id, row); else await DB.insert('body_evals', { ...row, member_id: mid });
+    if (coach()) for (const r of S.eval_requests.filter(r => r.member_id === mid && !r.done_at)) await DB.update('eval_requests', r.id, { done_at: new Date().toISOString() }).catch(() => {});
+    closeSheet(); await refresh(); toast(e ? 'Avaliação atualizada ✅' : 'Avaliação salva ✅ Veja sua evolução no gráfico');
+  },
   async event(fd) {
     let movement_id = fd.get('movement_id');
     if (movement_id === '__new') {
@@ -3548,6 +3657,7 @@ async function afterLogin() {
   await loadCoachPhone();
   touchSeen();
   if (location.hash === '#checkin') { S.tab = 'checkin'; window.history.replaceState(null, '', location.pathname + location.search); }
+  if (location.hash === '#avaliacao') { S.tab = 'evo'; S.evoMode = 'corpo'; window.history.replaceState(null, '', location.pathname + location.search); }
   if (location.hash === '#desafios') { if (coach()) { S.tab = 'wod'; S.view = { name: 'chadmin' }; S.chMode = 'hist'; } window.history.replaceState(null, '', location.pathname + location.search); }
   render();
   payModal();
