@@ -448,3 +448,26 @@ details.perks{margin:8px 0 4px}
 .gen-title{flex:1;font-weight:700}
 .gen-bot input{width:80px;flex:none}.gen-bot select{flex:1}
 .gen-top .btn{flex:none;padding:8px 10px}
+/* lançar desafio: simples */
+.fiz-head{text-align:center;margin:4px 0 14px}
+.fiz-emo{font-size:56px;line-height:1.1}
+.fiz-head .h2{margin:4px 0 2px}
+.fiz-num{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.fiz-num span{flex:1;font-weight:700}
+.fiz-num input{width:110px;font-size:30px;font-weight:800;text-align:right;border:0;background:none;color:var(--ink);padding:0}
+.fiz-num input:focus{outline:none}
+.fiz-num b{color:var(--muted);font-size:15px}
+.fiz-quick{display:block;width:100%;margin-bottom:12px;padding:12px;border-color:var(--gold);color:var(--gold)}
+.fiz-day{margin:0 0 16px;font-size:14px;color:var(--muted)}
+.fiz-day summary{cursor:pointer;list-style:none}
+.fiz-day summary::-webkit-details-marker{display:none}
+.fiz-day input{margin-top:8px;width:100%;font-size:16px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+.fiz-btn{font-size:17px;padding:16px}
+.fiz-tip{text-align:center;margin-top:10px}
+/* coach confirma */
+.conf-list{display:grid;gap:8px}
+.conf{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 10px 10px 12px}
+.conf-emo{font-size:26px;flex:none}
+.conf .card-main{flex:1;min-width:0}
+.conf-ok{background:var(--up);color:#06130c;font-weight:800;flex:none}
+.conf-no{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);font-size:14px;cursor:pointer}
