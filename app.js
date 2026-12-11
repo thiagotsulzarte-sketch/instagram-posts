@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 120;
+const APP_VERSION = 121;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1965,7 +1965,7 @@ function presenceBlock() {
 /** Quem fez check-in e depois desfez (no dia escolhido). Trocar de horário aparece separado. */
 function cancelBlock(d) {
   const xs = S.checkin_cancels.filter(x => x.date === d).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
-  if (!xs.length) return '';
+  if (!xs.length) return `<div class="cancel-box">↩️ Desfizeram o check-in: <b>ninguém</b> neste dia 👍</div>`;
   const hm = ts => ts ? new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   const rows = xs.map(x => { const m = memById(x.member_id); if (!m) return '';
     const now = S.checkins.find(c => c.member_id === x.member_id && c.date === d && c.time !== x.time);
