@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 86;
+const APP_VERSION = 87;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -339,6 +339,7 @@ function demoBackend() {
       if (fn === 'comp_names') { const g = {}; D.competitions.forEach(c => { const k = compKey(c.name); (g[k] ||= { name: c.name, uses: 0, d: '' }).uses++; if (c.date > g[k].d) g[k].d = c.date; }); return Object.values(g).sort((a, b) => b.d.localeCompare(a.d)).map(({ name, uses }) => ({ name, uses })); }
       if (fn === 'birthdays_today') { const t = todayStr().slice(5); return D.members.filter(m => m.active && m.birth_date && m.birth_date.slice(5) === t).map(m => ({ id: m.id, name: m.name, sex: m.sex, is_admin: m.is_admin })); }
       if (fn === 'challenge_board') { const o = {}; D.challenge_entries.forEach(e => { const m = D.members.find(x => x.id === e.member_id); if (!m?.active || e.status === 'rejected') return; const r = o[e.challenge_id + e.member_id] ||= { challenge_id: e.challenge_id, member_id: e.member_id, name: m.name, ok: 0, pending: 0 }; const k = e.status === 'ok' ? 'ok' : 'pending', wd = D.challenges.find(c => c.id === e.challenge_id)?.weekday; r[k] = wd != null ? Math.max(r[k], Number(e.amount)) : r[k] + Number(e.amount); }); return Object.values(o); }
+      if (fn === 'mark_ach_seen') { const m = D.members.find(x => x.id === meId); if (m) m.ach_seen = [...new Set([...(m.ach_seen || []), ...a.p_keys])]; return null; }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
       if (fn === 'coach_contact') { const c = D.members.find(m => m.is_admin && m.phone); return { name: c?.name || 'Coach', phone: c?.phone || '11999990000' }; }
       if (fn === 'coach_whatsapp') return D.members.find(m => m.is_admin && m.phone)?.phone || '11999990000';
@@ -874,7 +875,7 @@ const SKILLS = [
     ['hs_hold', '🤸', 'Parada de mão (30 s)'], ['hs_walk', '🚶', 'Handstand Walk'], ['wall_walk', '🧗‍♀️', 'Wall Walk'], ['rope', '🪢', 'Subida na corda'], ['legless_rope', '🧗', 'Corda sem pernas'], ['pistol', '🦵', 'Pistol'], ['pushup', '💥', 'Flexão completa'], ['pushup20', '💣', '20 flexões seguidas']]],
   ['➰ Pular corda', [['du', '➰', 'Primeiro Double Under'], ['du10', '🔁', '10 Double Unders seguidos'], ['du50', '🌀', '50 Double Unders seguidos'], ['du100', '♾️', '100 Double Unders seguidos']]],
   ['🏋️ Força', [['bw_squat', '🏋️', 'Agachar o próprio peso'], ['squat100', '🦍', 'Back Squat 100 kg'], ['dl100', '🔩', 'Deadlift 100 kg'], ['dl150', '⛓️', 'Deadlift 150 kg'], ['clean60', '🧲', 'Clean 60 kg'],
-    ['squat_snatch', '⚡', 'Snatch agachado'], ['snatch40', '🌩️', 'Snatch 40 kg'], ['clean_jerk', '🏋️‍♀️', 'Clean & Jerk'], ['first_pr', '📈', 'Primeiro PR no app']]],
+    ['squat_snatch', '⚡', 'Snatch agachado'], ['snatch40', '🌩️', 'Snatch 40 kg'], ['clean_jerk', '🏋️‍♀️', 'Clean & Jerk']]],
   ['📋 Benchmarks (Girls)', [['fran', '💀', 'Fran'], ['fran5', '⏱️', 'Fran abaixo de 5 min'], ['grace', '🦢', 'Grace'], ['helen', '🌪️', 'Helen'], ['cindy', '🔄', 'Cindy'], ['cindy20', '🎯', 'Cindy 20+ rounds'],
     ['diane', '🩸', 'Diane'], ['isabel', '⚡', 'Isabel'], ['karen', '🏐', 'Karen'], ['annie', '🧸', 'Annie'], ['jackie', '🚣‍♀️', 'Jackie'], ['elizabeth', '👑', 'Elizabeth'], ['nancy', '🏃‍♀️', 'Nancy'], ['kelly', '📦', 'Kelly'], ['mary', '🌸', 'Mary'], ['linda', '🧮', 'Linda'], ['amanda', '🌹', 'Amanda'], ['eva', '🍎', 'Eva'], ['chelsea', '⌚', 'Chelsea']]],
   ['🎖️ Heroes', [['murph', '🎖️', 'Primeiro Murph'], ['murph60', '🇺🇸', 'Murph abaixo de 1 hora'], ['dt', '🪖', 'DT'], ['michael', '🏃‍♂️', 'Michael'], ['jt', '🦾', 'JT'], ['randy', '⚔️', 'Randy'], ['nate', '🎗️', 'Nate'],
@@ -882,8 +883,12 @@ const SKILLS = [
   ['🏆 Competições', [['first_comp', '🏆', 'Primeira competição'], ['open', '🌎', 'Fazer o CrossFit Open'], ['open_rx', '🔥', 'Open no RX'], ['comp_team', '🤝', 'Competir em dupla ou time'], ['comp_rx', '💯', 'Competir na categoria RX'],
     ['comp_podium', '🥇', 'Primeiro pódio'], ['comp_win', '👑', 'Campeão(ã) de uma competição'], ['comp5', '🎪', '5 competições']]],
   ['🏃 Corrida e cardio', [['run1k', '👟', '1 km sem parar'], ['run5k', '🏃', 'Primeiros 5 km'], ['run10k', '🏃‍♂️', 'Primeiros 10 km'], ['row2k', '🚣', '2.000 m de remo']]],
-  ['🔥 No box', [['first_rx', '🔥', 'Primeiro treino RX'], ['month_full', '📅', '1 mês sem faltar'], ['ck50', '5️⃣', '50 treinos no box'], ['ck100', '💯', '100 treinos no box'], ['ck250', '🏅', '250 treinos no box'],
-    ['year1', '🎂', '1 ano de box'], ['year3', '🏛️', '3 anos de box'], ['ch_diamond', '💎', 'Diamante nos desafios do mês']]]
+  ['📅 Frequência', [['first_ci', '👋', 'Primeiro check-in'], ['ck10', '🔟', '10 treinos no box'], ['ck50', '5️⃣', '50 treinos no box'], ['ck100', '💯', '100 treinos no box'], ['ck250', '🏅', '250 treinos no box'], ['ck500', '🏟️', '500 treinos no box'],
+    ['week3', '📆', 'Semana com 3 treinos'], ['week5', '🗓️', 'Semana com 5 treinos'], ['streak4', '🔗', '4 semanas seguidas treinando'], ['streak12', '⛓️', '12 semanas seguidas treinando'],
+    ['month12', '📊', 'Mês com 12 treinos'], ['month20', '🚀', 'Mês com 20 treinos'], ['month_full', '📅', '1 mês sem faltar'], ['early10', '🌅', 'Madrugador: 10 treinos até 7h'], ['night10', '🌙', 'Noturno: 10 treinos depois das 19h'],
+    ['sat10', '🎉', '10 sábados no box'], ['comeback', '🔙', 'Voltou! Treinou depois de 30 dias parado'], ['year1', '🎂', '1 ano de box'], ['year3', '🏛️', '3 anos de box']]],
+  ['📈 Evolução no app', [['first_pr', '📈', 'Primeiro PR no app'], ['pr10', '🔟', '10 PRs lançados'], ['pr50', '📚', '50 PRs lançados'], ['rec1', '🆙', 'Bateu o próprio recorde'], ['rec10', '🔥', '10 recordes batidos'],
+    ['mov10', '🧩', 'PR em 10 movimentos diferentes'], ['first_score', '📝', 'Primeiro score de treino'], ['score50', '🗒️', '50 scores de treino'], ['first_rx', '🔥', 'Primeiro treino RX'], ['ch_diamond', '💎', 'Diamante nos desafios do mês']]]
 ];
 const SKILL_LIST = SKILLS.flatMap(([cat, xs]) => xs.map(([key, emoji, name]) => ({ key, emoji, name, cat })));
 const skillOf = key => SKILL_LIST.find(s => s.key === key) || { key, emoji: '⭐', name: String(key || '').replace(/^custom:/, ''), cat: '⭐ Outras' };
@@ -915,8 +920,27 @@ function achAuto(mid) {
   add('comp_team', first(c => /dupla|trio|time|equipe/i.test(c.format || '')), 'por ter competido em dupla ou time'); add('comp_rx', first(isRx), 'por ter competido no RX');
   add('comp_podium', first(c => c.place >= 1 && c.place <= 3), 'pelo seu primeiro pódio'); add('comp_win', first(c => c.place === 1), 'pelo seu primeiro título');
   add('comp5', cs[4]?.date, 'pelas suas 5 competições');
-  const ck = S.checkins.filter(c => c.member_id === mid && c.date <= todayStr()).map(c => c.date).sort();
-  [[50, 'ck50'], [100, 'ck100'], [250, 'ck250']].forEach(([n, k]) => add(k, ck[n - 1], `pelos seus ${n} treinos no box`));
+  const cks = S.checkins.filter(c => c.member_id === mid && c.date <= todayStr()).sort((a, b) => a.date.localeCompare(b.date)), ck = [...new Set(cks.map(c => c.date))];
+  add('first_ci', ck[0], 'pelo seu primeiro check-in');
+  [[10, 'ck10'], [50, 'ck50'], [100, 'ck100'], [250, 'ck250'], [500, 'ck500']].forEach(([n, k]) => add(k, ck[n - 1], `pelos seus ${n} treinos no box`));
+  const nth = (xs, n) => xs[n - 1]?.date;
+  add('early10', nth(cks.filter(c => c.time && c.time <= '07:00'), 10), 'por 10 treinos até as 7h'); add('night10', nth(cks.filter(c => c.time && c.time >= '19:00'), 10), 'por 10 treinos depois das 19h');
+  add('sat10', ck.filter(d => weekdayOf(d) === 6)[9], 'por 10 sábados no box');
+  const wk = d => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); }, W = {}, M = {};
+  ck.forEach(d => { (W[wk(d)] ||= []).push(d); (M[d.slice(0, 7)] ||= []).push(d); });
+  Object.values(W).forEach(ds => { if (ds.length >= 3) add('week3', ds[2], 'por uma semana com 3 treinos'); if (ds.length >= 5) add('week5', ds[4], 'por uma semana com 5 treinos'); });
+  Object.values(M).forEach(ds => { if (ds.length >= 12) add('month12', ds[11], 'por um mês com 12 treinos'); if (ds.length >= 20) add('month20', ds[19], 'por um mês com 20 treinos'); });
+  const ws = Object.keys(W).sort(); let run = 0;
+  ws.forEach((w, i) => { run = i && dDiff(ws[i - 1], w) === 7 ? run + 1 : 1; const last = W[w][W[w].length - 1]; if (run >= 4) add('streak4', last, 'por 4 semanas seguidas treinando'); if (run >= 12) add('streak12', last, 'por 12 semanas seguidas treinando'); });
+  for (let i = 1; i < ck.length; i++) if (dDiff(ck[i - 1], ck[i]) >= 30) { add('comeback', ck[i], 'por voltar depois de um tempo parado. Bem-vindo(a) de volta!'); break; }
+  const myPrs = S.pr_results.filter(r => r.member_id === mid).sort((a, b) => String(resDate(a)).localeCompare(String(resDate(b))));
+  add('pr10', resDate(myPrs[9] || {}), 'pelos seus 10 PRs lançados'); add('pr50', resDate(myPrs[49] || {}), 'pelos seus 50 PRs lançados');
+  const movs = []; myPrs.forEach(r => { const m = resMov(r); if (m && !movs.some(x => x.m === m)) movs.push({ m, d: resDate(r) }); }); add('mov10', movs[9]?.d, 'por ter PR em 10 movimentos diferentes');
+  const recs = []; [...new Set(myPrs.map(resMov).filter(Boolean))].forEach(id => { const mv = movById(id); if (!mv) return; memberKeys(mid, mv).forEach(key => { const unit = isLoad(mv) ? seriesUnit(mv, key) : mv.unit; let best = null;
+    history(mid, id, key).forEach(r => { if (best && isBetter(unit, r.value, best.value)) recs.push(resDate(r)); if (!best || isBetter(unit, r.value, best.value)) best = r; }); }); });
+  recs.sort(); add('rec1', recs[0], 'por bater o próprio recorde'); add('rec10', recs[9], 'por 10 recordes batidos');
+  const sc = S.wod_results.filter(r => r.member_id === mid).map(r => wodById(r.wod_id)?.date).filter(Boolean).sort();
+  add('first_score', sc[0], 'pelo seu primeiro score de treino'); add('score50', sc[49], 'pelos seus 50 scores de treino');
   const cyc = {}; S.challenges.filter(c => c.start_date <= todayStr()).forEach(c => { (cyc[c.start_date] ||= []).push(c); });
   Object.values(cyc).forEach(cc => { const d = cc.filter(c => chMine(c, mid).ok >= c.goal).length; if (levelOf(d, cc.length)?.[0] === 'diamond') add('ch_diamond', cc[0].end_date < todayStr() ? cc[0].end_date : todayStr(), 'por chegar no Diamante dos desafios'); });
   const j = joinedOf(memById(mid)); if (j) [[1, 'year1'], [3, 'year3']].forEach(([n, k]) => { const d = `${Number(j.slice(0, 4)) + n}${j.slice(4, 10)}`; if (d <= todayStr()) add(k, d, `por completar ${plural(n, 'ano')} de ${GYM}`); });
@@ -924,10 +948,25 @@ function achAuto(mid) {
 }
 /** Todas as conquistas da pessoa: as lançadas + as automáticas (sem repetir). */
 const achOf = mid => { const real = S.achievements.filter(a => a.member_id === mid), has = new Set(real.map(a => a.skill)); return real.concat(achAuto(mid).filter(a => !has.has(a.skill))); };
+/** Aviso de conquista nova: aparece uma vez (guardado no banco), depois a conquista fica só na aba Conquistas. */
+async function achSeen(keys) { if (!keys.length || !S.me) return; S.me.ach_seen = [...new Set([...(S.me.ach_seen || []), ...keys])]; try { await DB.rpc('mark_ach_seen', { p_keys: keys }); } catch { /* tenta de novo na próxima */ } }
+function achNotify() {
+  if (!S.me || S.me.is_admin || document.querySelector('.celebrate')) return;
+  if (document.querySelector('.pay-modal')) { clearTimeout(achNotify.t); achNotify.t = setTimeout(achNotify, 1500); return; }
+  const all = achOf(S.me.id), seen = S.me.ach_seen, fresh = seen ? all.filter(a => !seen.includes(a.skill)) : all;
+  if (!fresh.length) return;
+  fresh.sort((a, b) => b.date.localeCompare(a.date));
+  const s = skillOf(fresh[0].skill), more = fresh.slice(1, 4).map(a => skillOf(a.skill).emoji).join(' ');
+  const title = fresh.length === 1 ? 'Nova conquista! 🎉' : seen ? `${fresh.length} conquistas novas! 🎉` : `Você já tem ${fresh.length} conquistas! 🎉`;
+  const sub = fresh.length === 1 ? `Você desbloqueou <b>${esc(s.name)}</b>!${fresh[0].auto ? `<br><span class="small">${esc(fresh[0].auto.replace(/^p(elo|ela|elos|elas|or) /, m => m))}</span>` : ''}`
+    : `<b>${esc(s.name)}</b>${more ? ` e mais ${fresh.length - 1}: ${more}${fresh.length > 4 ? ' …' : ''}` : ''}<br><span class="small">${seen ? 'O app reconhece sozinho o que você faz: check-in, PR, scores e competições.' : 'O app olhou seus check-ins, PRs e competições e já liberou estas.'}</span>`;
+  celebrate(s.emoji, title, sub, 'Ver minhas conquistas', () => { S.tab = 'evo'; S.evoMode = 'skills'; S.view = null; render(); scrollTo(0, 0); });
+  achSeen(fresh.map(a => a.skill));
+}
 /** Depois de salvar um PR: se liberou conquista nova, comemora. */
 function achCheckNew(mid, before) {
   const xs = achOf(mid).filter(a => !before.has(a.skill)); if (!xs.length) return false;
-  const s = skillOf(xs[0].skill);
+  const s = skillOf(xs[0].skill); if (mid === S.me.id) achSeen(xs.map(a => a.skill));
   if (mid === S.me.id) celebrate(s.emoji, 'Conquista desbloqueada! 🎉', `Seu PR liberou <b>${esc(s.name)}</b>${xs.length > 1 ? ` e mais ${xs.length - 1}` : ''}!<br>Confira em Evolução › Conquistas.`);
   else toast(`${s.emoji} ${fName(memById(mid)?.name)} desbloqueou ${s.name}!`);
   return true;
@@ -1011,12 +1050,12 @@ function sheetAch(a) {
     ${own || admin ? `<button type="button" class="btn danger wide" style="margin-top:14px" data-act="ach-del" data-id="${esc(a.id)}">Desfazer conquista</button>` : ''}`, { ach: a });
 }
 /** Tela de festa quando desbloqueia. */
-function celebrate(emoji, title, sub) {
+function celebrate(emoji, title, sub, btn, onBtn) {
   document.querySelector('.celebrate')?.remove();
   const d = document.createElement('div'); d.className = 'celebrate';
   const conf = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37) % 100}%;animation-delay:${(i % 6) * 0.12}s">${['🎉', '✨', '🎊', '⭐'][i % 4]}</i>`).join('');
-  d.innerHTML = `${conf}<div class="cel-box"><div class="cel-emo">${emoji}</div><div class="cel-t">${esc(title)}</div><div class="cel-s">${sub}</div><button class="btn wide">Bora! 💪</button></div>`;
-  d.addEventListener('click', () => d.remove());
+  d.innerHTML = `${conf}<div class="cel-box"><div class="cel-emo">${emoji}</div><div class="cel-t">${esc(title)}</div><div class="cel-s">${sub}</div><button class="btn wide">${btn ? esc(btn) : 'Bora! 💪'}</button>${btn ? '<button class="btn ghost wide cel-x" style="margin-top:8px">Fechar</button>' : ''}</div>`;
+  d.addEventListener('click', e => { d.remove(); if (onBtn && e.target.closest('.btn') && !e.target.closest('.cel-x')) onBtn(); });
   document.body.appendChild(d);
   setTimeout(() => d.remove(), 7000);
 }
@@ -2846,7 +2885,7 @@ function sheetMember(m) {
 }
 
 /* ================= ações ================= */
-async function refresh() { await loadAll(); if (S.me) S.me = S.members.find(m => m.id === S.me.id) || S.me; await loadCoachPhone(); S.rk = null; render(); }
+async function refresh() { await loadAll(); if (S.me) { const seen = S.me.ach_seen; S.me = S.members.find(m => m.id === S.me.id) || S.me; if (seen && (S.me.ach_seen || []).length < seen.length) S.me.ach_seen = seen; } await loadCoachPhone(); S.rk = null; render(); setTimeout(achNotify, 400); }
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {
@@ -3153,6 +3192,7 @@ const FORM = {
     await DB.insert('achievements', { member_id: member, skill, date, notes, ...(coach() && member !== S.me.id ? { coach_ack_at: new Date().toISOString() } : {}) });
     closeSheet(); await refresh();
     const s = skillOf(skill), own = member === S.me.id;
+    if (own) achSeen([skill]);
     if (own) celebrate(s.emoji, 'Parabéns! 🎉', `Você desbloqueou <b>${esc(s.name)}</b>!<br>Mais uma medalha no seu painel. O coach vai ficar sabendo 😉`);
     else toast(`${s.emoji} Conquista lançada para ${fName(memById(member)?.name)}!`);
   },
@@ -3342,6 +3382,7 @@ async function afterLogin() {
   render();
   payModal();
   pushCheck();
+  setTimeout(achNotify, 600);
 }
 
 /** Janela grande ao abrir o app: 3 dias antes do vencimento, no dia e depois de vencido. Só fecha tocando em "Entendi". */
