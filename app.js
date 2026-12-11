@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 109;
+const APP_VERSION = 110;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -345,6 +345,7 @@ function demoBackend() {
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
       if (fn === 'coach_contact') { const c = D.members.find(m => m.is_admin && m.phone); return { name: c?.name || 'Coach', phone: c?.phone || '11999990000' }; }
       if (fn === 'coach_whatsapp') return D.members.find(m => m.is_admin && m.phone)?.phone || '11999990000';
+      if (fn === 'set_member_password') return 'aluno@email.com';
       if (fn === 'reset_member_access') { const m = D.members.find(x => x.id === a.p_member); m.invite_code = newCode(); m.user_id = null; return m.invite_code; }
       return null;
     }
@@ -3323,7 +3324,8 @@ function sheetMember(m) {
     </form></details>
     ${!me ? `<div class="group">⚙️ Ações</div><div class="list hub-acts">
       <button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in e treino' : '🔒 Bloquear check-in e treino'}</button>
-      ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">🔑 ${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>` : ''}
+      ${!m.is_admin && !pending ? `<button class="btn ghost wide" data-act="temp-pw">🔑 Esqueceu a senha? Criar senha provisória</button>` : ''}
+      ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">🔄 ${pending ? 'Gerar novo código' : 'Trocou de e-mail? Gerar código novo'}</button>` : ''}
       <button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? '👤 Tirar de administrador' : '⭐ Tornar administrador(a)'}</button>
       ${!m.is_admin ? `<button class="btn danger wide" data-act="toggle-member">${m.active ? '⏸️ Desativar aluno (cancelou)' : '▶️ Reativar aluno'}</button>
       <button class="btn danger wide" data-act="del-member">🗑️ Excluir aluno de vez</button>` : ''}
@@ -3512,9 +3514,21 @@ const ACT = {
   'evo-of': el => { if (!memById(el.dataset.id)) return; closeSheet(); S.tab = 'evo'; S.evoMember = el.dataset.id; S.evoMode = ''; S.view = null; render(); window.scrollTo(0, 0); },
   'member-evo': () => { const m = S.ctx.member; closeSheet(); S.tab = 'evo'; S.evoMember = m.id; S.view = null; render(); },
   'copy-invite': () => guard(async () => { await navigator.clipboard.writeText(inviteText(S.ctx.member)); toast('Mensagem copiada'); }),
+  'temp-pw': () => guard(async () => {
+    const m = S.ctx.member, pw = String(100000 + Math.floor(Math.random() * 900000));
+    if (!confirm(`Criar uma senha provisória para ${m.name}? A senha antiga deixa de funcionar. Os dados continuam todos salvos.`)) return;
+    const mail = await DB.rpc('set_member_password', { p_member: m.id, p_password: pw });
+    const msg = `Oi, ${fName(m.name)}! Criei uma senha provisória pra você entrar no app do ${GYM} 💪\n\nE-mail: ${mail}\nSenha: ${pw}\n\nDepois de entrar, se quiser, troque em Conta › Mudar senha.\n${location.origin + location.pathname}`;
+    const wa = waLink(m, msg);
+    openSheet(`${sheetHead('🔑 Senha provisória criada', `${esc(fName(m.name))} entra com o mesmo e-mail de sempre. Não precisa fazer cadastro de novo.`)}
+      <div class="card" style="flex-direction:column;align-items:stretch;gap:6px"><div class="small muted">E-mail</div><b>${esc(mail)}</b><div class="small muted" style="margin-top:6px">Senha</div><div class="num" style="font-size:32px;letter-spacing:4px">${pw}</div></div>
+      ${wa ? `<a class="btn wide" style="margin-top:12px" href="${esc(wa)}" target="_blank" rel="noopener">💬 Mandar no WhatsApp</a>` : ''}
+      <button class="btn ghost wide" style="margin-top:8px" data-act="temp-pw-copy">📋 Copiar mensagem</button>`, { member: m, tempMsg: msg });
+  }),
+  'temp-pw-copy': () => guard(async () => { await navigator.clipboard.writeText(S.ctx.tempMsg); toast('Mensagem copiada'); }),
   'reset-access': () => guard(async () => {
     const m = S.ctx.member;
-    if (m.user_id && !confirm(`Resetar o acesso de ${m.name}? Ele(a) vai precisar entrar de novo com um código novo. Os PRs continuam salvos.`)) return;
+    if (m.user_id && !confirm(`Gerar código novo para ${m.name}? Use só se trocou de e-mail: ele(a) vai precisar fazer o primeiro acesso de novo. Se só esqueceu a senha, use “Criar senha provisória”. Os dados continuam salvos.`)) return;
     await DB.rpc('reset_member_access', { p_member: m.id });
     await loadAll(); render(); sheetMember(memById(m.id)); toast('Novo código gerado');
   }),
