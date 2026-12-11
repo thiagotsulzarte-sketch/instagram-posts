@@ -471,3 +471,22 @@ details.perks{margin:8px 0 4px}
 .conf .card-main{flex:1;min-width:0}
 .conf-ok{background:var(--up);color:#06130c;font-weight:800;flex:none}
 .conf-no{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:none;color:var(--muted);font-size:14px;cursor:pointer}
+/* card de parabéns na tela principal */
+.ach-note{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--gold);background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 26%,var(--surface)),var(--surface));color:var(--ink);border-radius:18px;padding:14px;margin-bottom:14px;font:inherit;cursor:pointer;animation:notePop .5s cubic-bezier(.2,1.5,.4,1)}
+.ach-note-emo{font-size:38px;line-height:1;flex:none;animation:noteWig 2.4s ease-in-out infinite}
+.ach-note-txt{flex:1;display:grid;gap:3px;min-width:0}
+.ach-note-txt b{font-size:16px}
+.ach-note-txt span{font-size:13.5px;color:var(--muted)}
+.ach-note .chev{color:var(--gold);font-size:22px}
+@keyframes notePop{from{transform:scale(.9);opacity:0}}
+@keyframes noteWig{0%,80%,100%{transform:rotate(0)}85%{transform:rotate(-12deg)}90%{transform:rotate(12deg)}95%{transform:rotate(-6deg)}}
+.medal.new{position:relative;box-shadow:0 0 0 2px var(--gold),0 0 18px color-mix(in srgb,var(--gold) 45%,transparent)}
+.medal.new::after{content:'NOVA';position:absolute;top:-8px;right:-4px;background:var(--blue);color:#fff;font-size:10px;font-weight:800;padding:2px 6px;border-radius:99px}
+/* próximas conquistas */
+.ach-next{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:12px}
+.ach-next-h{font-weight:800;margin-bottom:8px}
+.ach-next-i{display:flex;gap:10px;align-items:center;padding:6px 0}
+.ach-next-emo{font-size:26px;flex:none;width:32px;text-align:center}
+.ach-next-b{flex:1;min-width:0}
+.ach-next-bar{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;margin:4px 0 2px}
+.ach-next-bar i{display:block;height:100%;background:var(--gold)}

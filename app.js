@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 88;
+const APP_VERSION = 89;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -820,7 +820,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + achHomeCard() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
   const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
@@ -950,18 +950,41 @@ function achAuto(mid) {
 const achOf = mid => { const real = S.achievements.filter(a => a.member_id === mid), has = new Set(real.map(a => a.skill)); return real.concat(achAuto(mid).filter(a => !has.has(a.skill))); };
 /** Aviso de conquista nova: aparece uma vez (guardado no banco), depois a conquista fica só na aba Conquistas. */
 async function achSeen(keys) { if (!keys.length || !S.me) return; S.me.ach_seen = [...new Set([...(S.me.ach_seen || []), ...keys])]; try { await DB.rpc('mark_ach_seen', { p_keys: keys }); } catch { /* tenta de novo na próxima */ } }
+/** Conquistas novas que o aluno ainda não viu (aparecem como card de parabéns na tela principal). */
+const achFresh = () => { if (!S.me || S.me.is_admin) return []; const seen = S.me.ach_seen; return achOf(S.me.id).filter(a => !seen || !seen.includes(a.skill)).sort((a, b) => b.date.localeCompare(a.date)); };
+function achHomeCard() {
+  const xs = achFresh(); if (!xs.length) return '';
+  const s = skillOf(xs[0].skill), first = !S.me.ach_seen;
+  const t = first ? `Você já tem ${xs.length} conquistas!` : xs.length === 1 ? `Parabéns! Você desbloqueou ${s.name}` : `Parabéns! ${xs.length} conquistas novas`;
+  const sub = first ? 'O app olhou seus treinos, PRs e competições. Toque para ver!' : xs.length === 1 ? (xs[0].auto ? `Ganhou ${xs[0].auto}. Toque para ver a próxima!` : 'Toque para ver e descobrir a próxima!') : `${xs.slice(0, 4).map(a => skillOf(a.skill).emoji).join(' ')} · toque para ver`;
+  return `<button class="ach-note" data-act="ach-see"><span class="ach-note-emo">${s.emoji}</span><span class="ach-note-txt"><b>${esc(t)}</b><span>${esc(sub)}</span></span><span class="chev">›</span></button>`;
+}
+/** Avisa com um toque quando aparece conquista nova enquanto o app está aberto (ex.: depois do check-in). */
 function achNotify() {
-  if (!S.me || S.me.is_admin || document.querySelector('.celebrate')) return;
-  if (document.querySelector('.pay-modal')) { clearTimeout(achNotify.t); achNotify.t = setTimeout(achNotify, 1500); return; }
-  const all = achOf(S.me.id), seen = S.me.ach_seen, fresh = seen ? all.filter(a => !seen.includes(a.skill)) : all;
-  if (!fresh.length) return;
-  fresh.sort((a, b) => b.date.localeCompare(a.date));
-  const s = skillOf(fresh[0].skill), more = fresh.slice(1, 4).map(a => skillOf(a.skill).emoji).join(' ');
-  const title = fresh.length === 1 ? 'Nova conquista! 🎉' : seen ? `${fresh.length} conquistas novas! 🎉` : `Você já tem ${fresh.length} conquistas! 🎉`;
-  const sub = fresh.length === 1 ? `Você desbloqueou <b>${esc(s.name)}</b>!${fresh[0].auto ? `<br><span class="small">${esc(fresh[0].auto.replace(/^p(elo|ela|elos|elas|or) /, m => m))}</span>` : ''}`
-    : `<b>${esc(s.name)}</b>${more ? ` e mais ${fresh.length - 1}: ${more}${fresh.length > 4 ? ' …' : ''}` : ''}<br><span class="small">${seen ? 'O app reconhece sozinho o que você faz: check-in, PR, scores e competições.' : 'O app olhou seus check-ins, PRs e competições e já liberou estas.'}</span>`;
-  celebrate(s.emoji, title, sub, 'Ver minhas conquistas', () => { S.tab = 'evo'; S.evoMode = 'skills'; S.view = null; render(); scrollTo(0, 0); });
-  achSeen(fresh.map(a => a.skill));
+  const xs = achFresh(), k = xs.map(a => a.skill).join(','); if (!xs.length || !S.me.ach_seen || achNotify.last === k) return;
+  achNotify.last = k; toast(`🏅 Nova conquista: ${skillOf(xs[0].skill).name}!`);
+}
+/** Próximas conquistas em que a pessoa está perto (para motivar a tentar a próxima). */
+function achNext(mid) {
+  const has = new Set(achOf(mid).map(a => a.skill)), t = todayStr();
+  const ck = [...new Set(S.checkins.filter(c => c.member_id === mid && c.date <= t).map(c => c.date))], cks = S.checkins.filter(c => c.member_id === mid && c.date <= t);
+  const prs = S.pr_results.filter(r => r.member_id === mid), sc = S.wod_results.filter(r => r.member_id === mid).length, comps = S.competitions.filter(c => c.member_id === mid && c.date <= t).length;
+  const wk = d => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+  const month = ck.filter(d => d.slice(0, 7) === t.slice(0, 7)).length, week = ck.filter(d => wk(d) === wk(t)).length;
+  const movs = new Set(prs.map(resMov).filter(Boolean)).size;
+  const goals = [['ck10', ck.length, 10, 'treino|treinos'], ['ck50', ck.length, 50, 'treino|treinos'], ['ck100', ck.length, 100, 'treino|treinos'], ['ck250', ck.length, 250, 'treino|treinos'], ['ck500', ck.length, 500, 'treino|treinos'],
+    ['week3', week, 3, 'treino nesta semana|treinos nesta semana'], ['week5', week, 5, 'treino nesta semana|treinos nesta semana'], ['month12', month, 12, 'treino neste mês|treinos neste mês'], ['month20', month, 20, 'treino neste mês|treinos neste mês'],
+    ['sat10', ck.filter(d => weekdayOf(d) === 6).length, 10, 'sábado|sábados'], ['early10', cks.filter(c => c.time && c.time <= '07:00').length, 10, 'treino até 7h|treinos até 7h'], ['night10', cks.filter(c => c.time && c.time >= '19:00').length, 10, 'treino depois das 19h|treinos depois das 19h'],
+    ['first_pr', prs.length, 1, 'PR|PRs'], ['pr10', prs.length, 10, 'PR|PRs'], ['pr50', prs.length, 50, 'PR|PRs'], ['mov10', movs, 10, 'movimento com PR|movimentos com PR'], ['first_score', sc, 1, 'score|scores'], ['score50', sc, 50, 'score de treino|scores de treino'], ['comp5', comps, 5, 'competição|competições']];
+  const seen = new Set();
+  return goals.filter(([k, cur, need]) => !has.has(k) && cur < need && !seen.has(k.replace(/\d+$/, '')) && seen.add(k.replace(/\d+$/, '')))
+    .map(([k, cur, need, u]) => ({ k, cur, need, u, pct: cur / need })).sort((a, b) => b.pct - a.pct).slice(0, 3);
+}
+function achNextHTML(mid) {
+  const xs = achNext(mid); if (!xs.length) return '';
+  return `<div class="ach-next"><div class="ach-next-h">🎯 Você está perto de…</div>${xs.map(x => { const s = skillOf(x.k);
+    return `<div class="ach-next-i"><span class="ach-next-emo">${s.emoji}</span><div class="ach-next-b"><div class="row"><b>${esc(s.name)}</b><span class="spacer"></span><span class="small">${x.cur}/${x.need}</span></div>
+      <div class="ach-next-bar"><i style="width:${Math.max(4, x.pct * 100)}%"></i></div><div class="small muted">Falta${x.need - x.cur > 1 ? 'm' : ''} ${x.need - x.cur} ${esc(x.u.split('|')[x.need - x.cur > 1 ? 1 : 0])}</div></div></div>`; }).join('')}</div>`;
 }
 /** Depois de salvar um PR: se liberou conquista nova, comemora. */
 function achCheckNew(mid, before) {
@@ -993,11 +1016,13 @@ function achPanel(mid) {
   const recent = [...mine].sort((a, b) => b.date.localeCompare(a.date))[0];
   let h = `<div class="ach-head"><div class="ach-big">🏅 ${n + customs.length}</div><div><b>${own ? 'Suas conquistas' : 'Conquistas de ' + esc(fName(memById(mid)?.name))}</b><div class="small">${n} de ${tot} do painel${customs.length ? ` + ${customs.length} extra${customs.length > 1 ? 's' : ''}` : ''}${recent ? ` · última: ${esc(skillOf(recent.skill).name)} (${fmtShort(recent.date).slice(0, 5)})` : ''}</div>
     <div class="year-bar"><i style="width:${Math.round(n / tot * 100)}%"></i></div></div></div>`;
-  h += `<p class="sub">${own ? 'Conseguiu algo pela primeira vez? Toque na conquista e desbloqueie! 🔓 As com ⚡ vieram sozinhas do que você já lançou no app (PRs, competições, treinos).' : 'Toque numa conquista para lançar para este aluno. ⚡ = veio sozinha do que já está no app.'}</p>`;
+  h += `<p class="sub">${own ? 'Conseguiu algo novo? Toque na conquista e desbloqueie 🔓 · ⚡ = o app deu sozinho' : 'Toque numa conquista para lançar para este aluno. ⚡ = veio sozinha do que já está no app.'}</p>`;
   const medal = s => { const a = has.get(s.key);
-    return a ? `<button class="medal on" data-act="ach-open" data-id="${esc(a.id)}" data-m="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">${a.auto ? '⚡' : '✓'} ${fmtShort(a.date)}</span></button>`
+    return a ? `<button class="medal on${hi.has(s.key) ? ' new' : ''}" data-act="ach-open" data-id="${esc(a.id)}" data-m="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">${a.auto ? '⚡' : '✓'} ${fmtShort(a.date)}</span></button>`
       : `<button class="medal" data-act="ach-new" data-k="${esc(s.key)}" data-id="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">🔒 bloqueada</span></button>`; };
-  const unl = [...mine].sort((x, y) => y.date.localeCompare(x.date));
+  const hi = own ? new Set(S.achHi || []) : new Set();
+  const unl = [...mine].sort((x, y) => hi.has(y.skill) - hi.has(x.skill) || y.date.localeCompare(x.date));
+  if (own) h += achNextHTML(mid);
   if (unl.length) h += `<div class="group">✨ Desbloqueadas (${unl.length})</div><div class="medals">${unl.map(a => medal(skillOf(a.skill))).join('')}</div>`;
   h += `<div class="group">🔓 Para desbloquear</div><div class="ach-cats">`;
   SKILLS.forEach(([cat, xs]) => { const got = xs.filter(([k]) => has.has(k)).length, open = S.achCat === cat;
@@ -1215,7 +1240,7 @@ function sheetChValidate() {
       return `<div class="conf"><span class="conf-emo">${esc(c?.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${esc(m?.name || '')}</div>
         <div class="card-s">fez <b>${nf(e.amount)} ${c ? chU(c) : ''}</b> de ${esc((c?.title || '').toLowerCase())} · ${e.date === todayStr() ? 'hoje' : fmtShort(e.date).slice(0, 5)}</div></div>
         <button class="btn sm conf-ok" data-act="ch-ok" data-id="${esc(e.id)}">✓ Confirmar</button><button class="conf-no" data-act="ch-no" data-id="${esc(e.id)}" aria-label="Não confirmar">✕</button></div>`; }).join('')}</div>
-    ${xs.length > 1 ? `<button class="btn ghost wide" style="margin-top:12px" data-act="ch-okall">✓ Confirmar todos (${xs.length})</button>` : ''}`);
+    ${xs.length > 1 ? `<button class="btn ghost wide" style="margin-top:12px" data-act="ch-okall">✓ Confirmar todos (${xs.length})</button>` : ''}`, { val: true });
 }
 /** Próximo ciclo: começa no dia seguinte ao fim do atual (ou hoje) e dura 30 dias. */
 function nextCycle() {
@@ -2891,7 +2916,7 @@ async function refresh() { await loadAll(); if (S.me) { const seen = S.me.ach_se
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {
-  tab: el => { S.tab = el.dataset.k; S.view = null; render(); scrollTo(0, 0); },
+  tab: el => { S.tab = el.dataset.k; S.view = null; S.achHi = null; render(); scrollTo(0, 0); },
   set: el => { S[el.dataset.k] = el.dataset.v; render(); },
   back: () => { if (NAV.length && window.history.state?.mc) window.history.back(); else navBack(); },
   home: () => { S.tab = 'wod'; S.view = null; render(); scrollTo(0, 0); },
@@ -2978,6 +3003,7 @@ const ACT = {
   'fq-det': el => fqDetail(el.dataset.k),
   'pay-det': el => payDetail(el.dataset.k),
   'ach-alerts': () => sheetAchAlerts(),
+  'ach-see': () => { const xs = achFresh(), first = !S.me.ach_seen; achSeen(xs.map(a => a.skill)); S.achHi = first ? [] : xs.map(a => a.skill); S.tab = 'evo'; S.evoMode = 'skills'; S.evoMember = S.me.id; S.view = null; render(); scrollTo(0, 0); },
   'ach-ack': el => guard(async () => { const fromAch = !!S.ctx?.ach; await DB.update('achievements', el.dataset.id, { coach_ack_at: new Date().toISOString() }); await refresh();
     if (fromAch) { const a = S.achievements.find(x => x.id === el.dataset.id); if (a) sheetAch(a); } else sheetAchAlerts(); if (el.tagName !== 'A') toast('Anotado ✓'); }),
   'ach-new': el => sheetAchNew(el.dataset.k, el.dataset.id),
@@ -3373,7 +3399,21 @@ async function afterLogin() {
   render();
   payModal();
   pushCheck();
-  setTimeout(achNotify, 600);
+  coachPoll();
+}
+/** Coach com o app aberto: a cada 15 s confere se algum aluno tocou em "Fiz!" e já mostra para confirmar. */
+function coachPoll() {
+  clearInterval(coachPoll.t);
+  coachPoll.t = setInterval(async () => {
+    if (!S.me?.is_admin || !coach() || document.hidden || !S.challenges.length) return;
+    let es; try { es = await DB.all('challenge_entries'); } catch { return; }
+    const old = new Set(S.challenge_entries.map(e => e.id)), fresh = es.filter(e => e.status === 'pending' && !old.has(e.id));
+    if (!fresh.length) return;
+    S.challenge_entries = es;
+    const e = fresh[0], c = S.challenges.find(x => x.id === e.challenge_id);
+    toast(`🙋 ${fName(memById(e.member_id)?.name)} disse que fez ${nf(e.amount)} ${c ? chU(c) + ' de ' + c.title.toLowerCase() : ''}${fresh.length > 1 ? ` (+${fresh.length - 1})` : ''}`);
+    if (S.ctx?.val) sheetChValidate(); else if ($('#sheet').hidden) render();
+  }, 15000);
 }
 
 /** Janela grande ao abrir o app: 3 dias antes do vencimento, no dia e depois de vencido. Só fecha tocando em "Entendi". */
