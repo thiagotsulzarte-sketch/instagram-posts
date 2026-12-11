@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 78;
+const APP_VERSION = 79;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -276,7 +276,8 @@ function demoBackend() {
     if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions', 'achievements', 'challenge_entries'].includes(t)) return D[t].filter(r => r.member_id === meId);
     if (t === 'member_payments') return [];
     if (t === 'wods' && me.paid_until && me.paid_until < dstr(new Date())) return [];
-    if (t === 'wods') return D.wods.filter(w => wodReleased(w.date));
+    if (t === 'wods') { const td = dstr(new Date()), dia = D.challenges.some(c => c.start_date <= td && c.end_date >= td && D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === meId && e.status === 'ok').reduce((x, e) => x + Number(e.amount), 0) >= (c.diamond ?? c.goal * 2));
+      return D.wods.filter(w => dia || wodReleased(w.date)); }
     return D[t];
   };
   const defaults = { challenge_entries: () => ({ status: 'pending' }), members: () => ({ is_admin: false, active: true, user_id: null, invite_code: newCode() }), wod_results: () => ({ rx: true, finished: true }) };
@@ -572,7 +573,7 @@ function withPos(rows, unit) {
 function rankingRows(rows, mv, clickAct) {
   if (!rows.length) return '<div class="empty">Ninguém lançou resultado ainda.</div>';
   return `<div>${rows.map(r => { const me = r.member_id === S.me.id, act = typeof clickAct === 'function' ? clickAct(r) : clickAct;
-    const inner = `<div class="card-t">${esc(r.name || memById(r.member_id)?.name || '—')}${me ? ' <span class="pill blue">Você</span>' : ''}</div><div class="card-s">${r.sub || ''}</div>`;
+    const inner = `<div class="card-t">${esc(r.name || memById(r.member_id)?.name || '—')}${tm(r.member_id)}${me ? ' <span class="pill blue">Você</span>' : ''}</div><div class="card-s">${r.sub || ''}</div>`;
     return `<div class="rank${me ? ' me' : ''}${r.pos <= 3 ? ' top' : ''}"><div class="pos">${r.pos <= 3 ? MEDAL[r.pos - 1] : r.pos + 'º'}</div>
     ${act ? `<button data-act="${act}" data-id="${esc(r.id)}" data-member="${esc(r.member_id)}">${inner}</button>` : `<div class="rk-name">${inner}</div>`}
     <div class="card-v">${scoreHTML(mv, r)}</div></div>`; }).join('')}</div>`;
@@ -810,8 +811,8 @@ function wodsView() {
   const admin = coach(), t = todayStr();
   let h = `${admin ? payCard() + bdayCard() + achAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida. Entre em contato com a administração.</div>`;
-  const wods = admin ? S.wods : S.wods.filter(w => wodReleased(w.date));
-  const tm = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tm);
+  const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
+  const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
   const today = wods.filter(w => w.date === t);
   if (today.length) {
     h += today.map(w => {
@@ -829,7 +830,7 @@ function wodsView() {
   } else {
     h += `<div class="empty" style="margin-bottom:8px">${admin ? 'Você ainda não publicou o treino de hoje. Toque em “+ Novo treino”.' : 'O treino de hoje ainda não foi publicado.'}</div>`;
   }
-  h += early.map(w => `<div class="wod-today"><div class="small">🌙 Treino de amanhã · ${fmtDate(w.date)}</div>
+  h += early.map(w => `<div class="wod-today"><div class="small">🌙 Treino de amanhã · ${fmtDate(w.date)}${!wodReleased(w.date) ? ' · 💎 liberado antes por você ser Diamante' : ''}</div>
     <h2 class="h2" style="margin:6px 0 4px">${esc(w.title)}</h2>
     <div class="small">${esc(wodKind(w))}${w.cap_minutes ? ' · time cap ' + esc(w.cap_minutes) + ' min' : ''}</div>
     ${w.description ? `<div class="wod-desc">${esc(w.description)}</div>` : ''}${wodPhoto(w)}</div>`).join('');
@@ -938,6 +939,12 @@ function celebrate(emoji, title, sub) {
 
 /* ---- Desafios mensais: níveis Diamante / Ouro / Prata / Bronze. Só conta o que o coach validou. ---- */
 const TIERS = [['diamond', '💎', 'Diamante', 2], ['gold', '🥇', 'Ouro', 1], ['silver', '🥈', 'Prata', 0.75], ['bronze', '🥉', 'Bronze', 0.5]];
+const PERKS = `<details class="moves perks"><summary><span>🎁 Vantagens de cada nível</span><small>durante o mês do desafio</small></summary><div class="perk-list">
+  <div>💎 <b>Diamante:</b> vê o treino assim que o coach posta, sem esperar as 23h da véspera. E medalha 💎 no nome.</div>
+  <div>🥇 <b>Ouro:</b> medalha 🥇 ao lado do nome no app inteiro.</div>
+  <div>🥈 <b>Prata:</b> medalha 🥈 ao lado do nome.</div>
+  <div>🥉 <b>Bronze:</b> medalha 🥉 ao lado do nome.</div>
+  <div class="small">A medalha aparece no ranking, nos scores do treino e na lista do check-in. Vale enquanto o desafio estiver rolando.</div></div></details>`;
 const CH_UNITS = { reps: 'reps', metros: 'm', cal: 'cal', min: 'min' };
 const nf = v => Number(v || 0).toLocaleString('pt-BR');
 const chU = c => CH_UNITS[c.unit] || c.unit;
@@ -970,6 +977,16 @@ function challengeCard() {
   if (!admin) h += '<div class="small ch-foot">Toque no desafio para lançar. Só conta depois que o coach validar ✅</div>';
   return h + '</div>';
 }
+/** Melhor nível de cada pessoa nos desafios que estão rolando (vai junto do nome durante o mês). */
+function tierMaps() {
+  if (S._tm && S._tm.src === S.chBoard) return S._tm;
+  const byId = new Map(), byName = new Map(), rank = t => TIERS.indexOf(t);
+  chActive().forEach(c => chBoard(c).forEach(r => { const t = tierOf(c, r.ok); if (!t) return; const cur = byId.get(r.member_id); if (!cur || rank(t) < rank(cur)) { byId.set(r.member_id, t); byName.set(r.name, t); } }));
+  return (S._tm = { src: S.chBoard, byId, byName });
+}
+const tm = (mid, name) => { const t = (mid && tierMaps().byId.get(mid)) || (name && tierMaps().byName.get(name)); return t ? ` <span class="tm" title="${t[2]} no desafio">${t[1]}</span>` : ''; };
+const iAmDiamond = () => !!S.me && tierMaps().byId.get(S.me.id)?.[0] === 'diamond';
+const canSeeWod = date => wodReleased(date) || iAmDiamond();
 function chValidateCard() {
   const n = chPend().length; if (!n) return '';
   return `<button class="alert ch-alert" data-act="ch-validate"><span class="cake">✅</span><span><b>${plural(n, 'lançamento')} de desafio para validar</b><br><span class="small">Toque para conferir e validar</span></span><span class="spacer"></span>›</button>`;
@@ -980,7 +997,7 @@ function sheetChallenge(c) {
   const next = [...TIERS].reverse().find(x => thr(c, x[0]) > ok);
   const total = b.reduce((s, r) => s + r.ok, 0);
   let h = `${sheetHead(`${esc(c.emoji || '🎯')} ${esc(c.title)}`, `Meta: <b>${nf(c.goal)} ${chU(c)}</b> de ${fmtShort(c.start_date).slice(0, 5)} a ${fmtShort(c.end_date).slice(0, 5)} · ${over ? 'encerrado' : left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`}`)}
-    <div class="tiers">${TIERS.map(x => `<div class="tier-i ${x[0]}${t?.[0] === x[0] ? ' on' : ''}"><span>${x[1]}</span><b>${nf(thr(c, x[0]))}</b><small>${x[2]}</small></div>`).join('')}</div>`;
+    ${PERKS}<div class="tiers">${TIERS.map(x => `<div class="tier-i ${x[0]}${t?.[0] === x[0] ? ' on' : ''}"><span>${x[1]}</span><b>${nf(thr(c, x[0]))}</b><small>${x[2]}</small></div>`).join('')}</div>`;
   if (!admin) {
     h += `<div class="kcard ch-me"><div class="row"><b>Você</b><span class="spacer"></span>${tierBadge(t)}</div><div class="ch-num">${nf(ok)} <small>${chU(c)} validados</small></div>${chBar(c, ok, pend)}
       <div class="small">${pend ? `⏳ ${nf(pend)} ${chU(c)} aguardando o coach validar. ` : ''}${next ? `Faltam <b>${nf(thr(c, next[0]) - ok)} ${chU(c)}</b> para ${next[1]} ${next[2]}${pend >= thr(c, next[0]) - ok ? ' (já dá, se o coach validar!)' : ''}` : 'Você chegou no topo! 💎'}</div></div>
@@ -1191,8 +1208,8 @@ function checkinView() {
       : (S.ciNames?.[date]?.[s.time] || (mine ? [S.me.name] : []));
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
       <div class="card-main"><div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
-      ${admin ? `<div class="names">${names.length ? names.map(esc).join(' · ') : '<span class="small">Ninguém fez check-in.</span>'}</div>`
-        : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === t && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${names.map(n => n === S.me.name ? `<b>${esc(n)} (você)</b>` : esc(n)).join(' · ')}</div>`
+      ${admin ? `<div class="names">${names.length ? names.map(n => esc(n) + tm(null, n)).join(' · ') : '<span class="small">Ninguém fez check-in.</span>'}</div>`
+        : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === t && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${names.map(n => n === S.me.name ? `<b>${esc(n)}${tm(null, n)} (você)</b>` : esc(n) + tm(null, n)).join(' · ')}</div>`
         : date === t && !isClosed ? '<div class="names"><span class="small">Ninguém marcou ainda. Seja o primeiro! 💪</span></div>' : ''}</div>`;
   }).join('')}</div>`;
   if (!admin) h += `<h2 class="h2">Sua frequência</h2>${freqHTML(S.me.id, true)}`;
@@ -1226,7 +1243,7 @@ function fqDetail(k) {
   const c = P.came(d), dayTxt = off === 0 ? 'hoje' : off === -1 ? 'ontem' : fmtShort(d).slice(0, 5);
   const byName = xs => xs.slice().sort((a, b) => nameCmp(a, b));
   const lastTxt = m => { const l = lastCheckin(m.id); return l ? `Último treino: ${l === todayStr() ? 'hoje' : fmtShort(l).slice(0, 5)}${l < todayStr() ? ` · há ${plural(dDiff(l, todayStr()), 'dia')}` : ''}` : 'Ainda não fez check-in no app'; };
-  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="freq-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub(m)}</div></div>${right ? `<div class="card-v">${right(m)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
+  const list = (xs, sub, right) => xs.length ? `<div class="list">${xs.map((m, i) => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="freq-member" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}${tm(m.id)}</button><div class="card-s">${sub(m)}</div></div>${right ? `<div class="card-v">${right(m)}</div>` : ''}</div>`).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
   const S2 = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
   const ciOf = m => S.checkins.filter(x => x.member_id === m.id && x.date === d).map(x => x.time).sort().join(', ');
   const miss = m => `Oi, ${firstName(m.name)}! Sentimos sua falta no ${GYM} 💪 Bora treinar essa semana?`;
@@ -1331,14 +1348,14 @@ function sheetSlots() {
 }
 
 function wodView(id) {
-  const w = wodById(id); if (!w || (!coach() && !wodReleased(w.date))) { S.view = null; return wodsView(); }
+  const w = wodById(id); if (!w || (!coach() && !canSeeWod(w.date))) { S.view = null; return wodsView(); }
   const rs = S.wod_results.filter(r => r.wod_id === id && sexOk(r.member_id)).sort(wodSort(w));
   return `${back()}<h1 class="h1">${esc(w.title)}</h1><p class="sub">${fmtDate(w.date)} · ${esc(wodKind(w))}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</p>
     ${w.description ? `<div class="invite" style="white-space:pre-wrap">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
     <div class="row" style="margin-bottom:16px"><button class="btn sm" data-act="admin-wod-result" data-id="${esc(id)}">+ Lançar para aluno</button>
     <button class="btn sm ghost" data-act="edit-wod" data-id="${esc(id)}">Editar</button></div>${sexChips()}
     ${rs.length ? rs.map((r, i) => { const sc = wodScore(w, r); return `<div class="rank"><div class="pos">${i + 1}</div>
-      <button data-act="edit-wod-result" data-id="${esc(r.id)}"><div class="card-t">${esc(memById(r.member_id)?.name || '—')}</div>
+      <button data-act="edit-wod-result" data-id="${esc(r.id)}"><div class="card-t">${esc(memById(r.member_id)?.name || '—')}${tm(r.member_id)}</div>
       <div class="row" style="gap:6px;margin-top:3px">${pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}${askFin(w) ? pill(r.finished ? 'up' : 'down', r.finished ? (w.score_type === 'tempo' ? 'Fechou no cap' : 'Fechou') : 'Não fechou') : ''}${r.partners ? `<span class="small">👥 com ${esc(r.partners)}</span>` : ''}</div></button>
       <div class="num">${esc(sc.v)} <span class="small">${esc(sc.u)}</span></div></div>`; }).join('') : '<div class="empty">Ninguém lançou score ainda.</div>'}
     ${(() => { const sk = S.wod_skips.filter(x => x.wod_id === id && sexOk(x.member_id)); return sk.length ? `<div class="group">🙅 Não fizeram este treino (${sk.length})</div><div class="list">${sk.map(x => `<div class="card"><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(x.member_id)}" style="padding:0;text-align:left">${esc(memById(x.member_id)?.name || '—')}</button><div class="card-s">${esc(skipTxt(x.reason))}${x.note ? ' · “' + esc(x.note) + '”' : ''}</div></div></div>`).join('')}</div>` : ''; })()}`;
@@ -1746,7 +1763,7 @@ function alunosView() {
     ${F !== 'all' ? `<div class="row" style="margin:-4px 0 10px"><span class="small">Mostrando: <b>${groups[F][0]}</b> (${shown.length})</span><span class="spacer"></span><button class="btn sm ghost" data-act="set" data-k="alFilter" data-v="all">Mostrar todos</button></div>` : ''}
     <p class="sub">Só você cadastra alunos. Cada aluno cria a senha no primeiro acesso usando o código de convite.</p>
     ${shown.length ? '' : '<div class="empty">Ninguém aqui.</div>'}<div class="list">${shown.map((m, i) => `<button class="card" data-act="open-member" data-id="${esc(m.id)}"><span class="idx">${i + 1}</span>
-      <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s ell">${esc(m.phone || m.email)}</div>${m.active && m.user_id ? `<div class="card-s ell">📱 ${seenTxt(m)}</div>` : ''}
+      <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${tm(m.id)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s ell">${esc(m.phone || m.email)}</div>${m.active && m.user_id ? `<div class="card-s ell">📱 ${seenTxt(m)}</div>` : ''}
       <div class="tags">${st(m)}${m.active && ['late', 'soon'].includes(payInfo(m).st) ? payPill(m) : ''}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
 }
 
@@ -2604,7 +2621,7 @@ function sheetMember(m) {
   const feels = S.wod_results.filter(r => r.member_id === m.id && r.feel).map(r => ({ r, d: wodById(r.wod_id)?.date || '' })).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5);
   const tile = (act, icon, v, label, sub, extra = '') => `<button class="stat stat-btn hub" data-act="${act}" data-id="${esc(m.id)}"${extra}><div class="small">${icon} ${label}</div><div class="num">${v}</div><div class="small">${sub}</div><div class="small tap">ver ›</div></button>`;
   const pills = [m.active ? '' : pill('down', 'Inativo'), m.is_admin ? pill('blue', 'Admin') : '', pending ? pill('gold', 'Convite pendente') : pill('up', 'Usa o app'), m.checkin_blocked ? pill('down', '🔒 Check-in bloqueado') : '', !m.is_admin ? payPill(m) : ''].filter(Boolean).join(' ');
-  openSheet(`${sheetHead(esc(m.name), `${esc(m.email)}<br>🏅 No ${esc(GYM)} há <b>${esc(tenureTxt(joinedOf(m)))}</b>${m.joined_at ? '' : ' (pela data do cadastro)'}${m.birth_date ? ` · 🎂 ${fmtShort(m.birth_date).slice(0, 5)}` : ''}`)}
+  openSheet(`${sheetHead(esc(m.name) + tm(m.id), `${esc(m.email)}<br>🏅 No ${esc(GYM)} há <b>${esc(tenureTxt(joinedOf(m)))}</b>${m.joined_at ? '' : ' (pela data do cadastro)'}${m.birth_date ? ` · 🎂 ${fmtShort(m.birth_date).slice(0, 5)}` : ''}`)}
     <div class="row hub-pills">${pills}</div>
     ${wa ? `<a class="btn wa wide" style="margin-bottom:14px" href="${esc(wa)}" target="_blank" rel="noopener">Conversar no WhatsApp</a>` : ''}
     <div class="stats hub-tiles">
