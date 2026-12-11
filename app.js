@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 92;
+const APP_VERSION = 93;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -268,7 +268,7 @@ function buildDemo() {
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
     ent('ch1', 'm1', 30, 'ok', 4), ent('ch1', 'm1', 15, 'pending', 1), ent('ch3', 'm1', 400, 'ok', 3), ent('ch2', 'm6', 20, 'pending', 0), ent('ch3', 'm6', 1200, 'pending', 1)];
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries };
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [] };
 }
 
 function demoBackend() {
@@ -279,7 +279,7 @@ function demoBackend() {
     if (!me) return [];
     if (me.is_admin) return D[t];
     if (t === 'members') return D.members.filter(m => m.id === meId);
-    if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions', 'achievements', 'challenge_entries'].includes(t)) return D[t].filter(r => r.member_id === meId);
+    if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions', 'achievements', 'challenge_entries', 'challenge_results'].includes(t)) return D[t].filter(r => r.member_id === meId);
     if (t === 'member_payments') return [];
     if (t === 'wods' && me.paid_until && me.paid_until < dstr(new Date())) return [];
     if (t === 'wods') { const td = dstr(new Date()), dia = D.challenges.some(c => c.start_date <= td && c.end_date >= td && D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === meId && e.status === 'ok').reduce((x, e) => x + Number(e.amount), 0) >= (c.diamond ?? c.goal * 2));
@@ -352,10 +352,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries'];
-const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -1084,6 +1084,8 @@ function achRanking() {
   Object.values(cycles).forEach(cc => { const done = {}; cc.forEach(c => { const by = {}; S.challenge_entries.filter(e => e.challenge_id === c.id && e.status === 'ok').forEach(e => { (by[e.member_id] ||= []).push(e); });
     Object.entries(by).forEach(([mid, es]) => { if (chAgg(c, es) >= c.goal) { get(mid).ch++; done[mid] = (done[mid] || 0) + 1; } }); });
     Object.entries(done).forEach(([mid, d]) => { const lv = levelOf(d, cc.length); if (lv && (!get(mid).best || TIERS.indexOf(lv) < TIERS.indexOf(get(mid).best))) get(mid).best = lv; if (lv?.[0] === 'diamond') get(mid).dia++; }); });
+  if (yr) S.challenge_results.filter(r => r.start_date.slice(0, 4) === y || r.end_date.slice(0, 4) === y).forEach(r => { const p = get(r.member_id), lv = levelOf(r.done, r.total); p.ch += r.done;
+    if (lv && (!p.best || TIERS.indexOf(lv) < TIERS.indexOf(p.best))) p.best = lv; if (lv?.[0] === 'diamond') p.dia++; });
   const xs = [...P.values()].filter(p => memById(p.id)?.active && p.id !== S.me.id).map(p => ({ ...p, score: p.skills + p.ch })).sort((a, b) => b.score - a.score || b.skills - a.skills || nameCmp(memById(a.id), memById(b.id))).slice(0, 10);
   let h = `<div class="group">📊 Quem mais conquistou</div>${seg('achRk', [['', 'Este mês'], ['ano', 'No ano']])}`;
   if (!xs.length) return h + '<div class="empty">Ninguém conquistou nada ainda neste período.</div>';
@@ -1219,7 +1221,7 @@ const chStatusPill = e => e.status === 'ok' ? pill('up', '✓ Confirmado') : e.s
 function chEntryRow(e, withName) {
   const c = S.challenges.find(x => x.id === e.challenge_id), m = memById(e.member_id);
   const btns = e.status === 'pending' ? `<button class="btn sm conf-ok" data-act="ch-ok" data-id="${esc(e.id)}">✓ Confirmar</button><button class="conf-no" data-act="ch-no" data-id="${esc(e.id)}" aria-label="Recusar">✕</button>`
-    : `<button class="btn sm ghost undo" data-act="ch-undo" data-id="${esc(e.id)}">Desfazer</button>`;
+    : `<button class="btn sm ghost undo" data-act="ch-undo" data-id="${esc(e.id)}">Desfazer</button><button class="conf-no" data-act="ch-del" data-id="${esc(e.id)}" aria-label="Apagar">🗑</button>`;
   return `<div class="conf"><span class="conf-emo">${esc(c?.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${withName ? esc(m?.name || '') : `${nf(e.amount)} ${c ? chU(c) : ''}`}</div>
     <div class="card-s">${withName ? `<b>${nf(e.amount)} ${c ? chU(c) : ''}</b> de ` : ''}${esc((c?.title || '').toLowerCase())} · ${fmtShort(e.date).slice(0, 5)}</div>${withName ? '' : `<div class="conf-st">${chStatusPill(e)}</div>`}</div>${btns}</div>`;
 }
@@ -1243,7 +1245,9 @@ function chAdminView() {
     h += pe.length ? `<h3 class="ch-sec">⏳ Esperando você <span>${pe.length}</span></h3>${rows(pe)}` : '<p class="small muted ch-sec-ok">✓ Nada esperando confirmação</p>';
     if (ok.length) h += `<h3 class="ch-sec">✓ Confirmados <span>${ok.length}</span></h3><p class="small muted">Confirmou sem querer? Toque em Desfazer.</p>${rows(ok)}`;
     if (no.length) h += `<details class="ch-more"><summary>✕ Recusados <span>${no.length}</span></summary>${rows(no)}</details>`;
-    return h;
+    const end = cs.reduce((m, c) => c.end_date > m ? c.end_date : m, '');
+    return h + `<div class="ch-foot"><p class="small muted">🗓️ Os lançamentos ficam salvos só até o fim do desafio${end ? ` (${fmtShort(end).slice(0, 5)})` : ''}. Depois o app apaga sozinho e guarda só o resultado de cada um.</p>
+      <button class="btn sm ghost" data-act="ch-clear">🗑 Apagar lançamentos</button></div>`;
   }
   const ps = [...b.by.values()].sort((x, y) => y.done - x.done || nameCmp(x, y));
   h += `<p class="small muted">${n} desafios · ${scaleTxt(n)} completos</p>`;
@@ -3132,7 +3136,15 @@ const ACT = {
   'ch-ok': el => guard(async () => { const ctx = S.ctx; await chJudge(el.dataset.id, 'ok'); await refresh(); if (ctx) chReopen(ctx); toast('✓ Confirmado'); }),
   'ch-no': el => guard(async () => { if (!confirm('Não confirmar? Esse lançamento não vai contar.')) return; const ctx = S.ctx; await chJudge(el.dataset.id, 'rejected'); await refresh(); if (ctx) chReopen(ctx); }),
   'ch-okall': () => guard(async () => { const xs = chPend(); if (!confirm(`Confirmar ${plural(xs.length, 'lançamento')}?`)) return; for (const e of xs) await chJudge(e.id, 'ok'); await refresh(); closeSheet(); toast(`${plural(xs.length, 'lançamento')} confirmado${xs.length > 1 ? 's' : ''} ✅`); }),
-  'ch-del': el => guard(async () => { if (!confirm('Apagar este lançamento?')) return; const pe = S.challenge_entries.find(x => x.id === el.dataset.id); if (pe?.proof_path) await DB.proofDel(pe.proof_path).catch(() => {}); await DB.remove('challenge_entries', el.dataset.id); await refresh(); const c = S.ctx?.ch && S.challenges.find(x => x.id === S.ctx.ch.id); if (c) sheetChallenge(c); }),
+  'ch-clear': () => { const ids = new Set(chActive().map(c => c.id)), es = S.challenge_entries.filter(e => ids.has(e.challenge_id)), no = es.filter(e => e.status === 'rejected');
+    openSheet(`<h2 class="h2">🗑 Apagar lançamentos</h2><p class="sub">Apagado não volta. Para tirar só um, use o 🗑 do lado dele.</p>
+      <div class="list">${no.length ? `<button class="card" data-act="ch-clear-go" data-k="rejected"><div class="card-main"><div class="card-t">Só os recusados</div><div class="card-s">${plural(no.length, 'lançamento')}</div></div><span class="chev">›</span></button>` : ''}
+      <button class="card" data-act="ch-clear-go" data-k="all"><div class="card-main"><div class="card-t">Todos deste mês</div><div class="card-s">${plural(es.length, 'lançamento')} · zera o desafio de todo mundo</div></div><span class="chev">›</span></button></div>`); },
+  'ch-clear-go': el => guard(async () => { const ids = new Set(chActive().map(c => c.id)), all = el.dataset.k === 'all', xs = S.challenge_entries.filter(e => ids.has(e.challenge_id) && (all || e.status === 'rejected'));
+    if (!xs.length) return toast('Nada para apagar');
+    if (!confirm(all ? `Apagar TODOS os ${xs.length} lançamentos deste mês? Todo mundo volta para zero.` : `Apagar ${plural(xs.length, 'lançamento recusado', 'lançamentos recusados')}?`)) return;
+    for (const e of xs) await DB.remove('challenge_entries', e.id); closeSheet(); await refresh(); toast(`🗑 ${plural(xs.length, 'lançamento apagado', 'lançamentos apagados')}`); }),
+  'ch-del': el => guard(async () => { if (!confirm('Apagar este lançamento? Apagado não volta.')) return; const ctx0 = S.ctx; const pe = S.challenge_entries.find(x => x.id === el.dataset.id); if (pe?.proof_path) await DB.proofDel(pe.proof_path).catch(() => {}); await DB.remove('challenge_entries', el.dataset.id); await refresh(); toast('🗑 Apagado'); if (ctx0?.chPerson || ctx0?.val) return chReopen(ctx0); const c = ctx0?.ch && S.challenges.find(x => x.id === ctx0.ch.id); if (c) sheetChallenge(c); }),
   'ch-remove': el => guard(async () => { if (!confirm('Apagar o desafio e todos os lançamentos dele?')) return; await DB.remove('challenges', el.dataset.id); closeSheet(); await refresh(); toast('Desafio apagado'); }),
   'comp-new': () => sheetComp(null),
   'comp-next': () => sheetComp(null, true),
