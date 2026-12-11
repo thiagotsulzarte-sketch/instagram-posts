@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 85;
+const APP_VERSION = 86;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -154,7 +154,11 @@ function supaBackend() {
       chk(await st.upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }));
       return st.getPublicUrl(path).data.publicUrl;
     },
-    async removeFile(url) { const i = url.indexOf('/wod-photos/'); if (i > 0) await sb.storage.from('wod-photos').remove([decodeURIComponent(url.slice(i + 12))]); }
+    async removeFile(url) { const i = url.indexOf('/wod-photos/'); if (i > 0) await sb.storage.from('wod-photos').remove([decodeURIComponent(url.slice(i + 12))]); },
+    /* provas dos desafios: pasta privada, abre com link temporário */
+    async proofUp(path, blob, type) { chk(await sb.storage.from('challenge-proofs').upload(path, blob, { contentType: type })); return path; },
+    async proofUrl(path) { const r = await sb.storage.from('challenge-proofs').createSignedUrl(path, 600); if (r.error) throw r.error; return r.data.signedUrl; },
+    async proofDel(path) { await sb.storage.from('challenge-proofs').remove([path]); }
   };
 }
 
@@ -300,6 +304,10 @@ function demoBackend() {
       if (t === 'members') { D.pr_results = D.pr_results.filter(r => r.member_id !== id); D.wod_results = D.wod_results.filter(r => r.member_id !== id); }
     },
     async upload(path, blob) { return URL.createObjectURL(blob); },
+    _proofs: {},
+    async proofUp(path, blob) { this._proofs[path] = URL.createObjectURL(blob); return path; },
+    async proofUrl(path) { return this._proofs[path] || ''; },
+    async proofDel(path) { delete this._proofs[path]; },
     async checkPw() {}, async updatePw() {},
     async removeFile() {},
     async upsert(t, row, on) {
@@ -1124,7 +1132,7 @@ function sheetChallenge(c) {
       <div class="ch-mb big"><i style="width:${Math.min(100, ok / c.goal * 100)}%"></i><i class="pend" style="width:${Math.min(100 - Math.min(100, ok / c.goal * 100), pend / c.goal * 100)}%"></i></div>
       <div class="small">${pend ? `⏳ ${nf(pend)} ${chU(c)} aguardando o coach validar. ` : ''}${done ? 'Desafio completo! Conta para o seu nível do mês 🏅' : `Faltam <b>${nf(c.goal - ok)} ${chU(c)}</b>${pend >= c.goal - ok ? ' (já dá, se o coach validar!)' : ''}`}</div></div>
       ${over ? '' : `<button class="btn wide" data-act="ch-entry" data-id="${esc(c.id)}">+ Lançar ${esc(c.title.toLowerCase())}</button>`}
-      ${es.length ? `<div class="group">Seus lançamentos</div><div class="list">${[...es].sort((x, y) => y.date.localeCompare(x.date)).map(e => `<div class="away"><div class="card-main"><div class="card-t">${nf(e.amount)} ${chU(c)}</div><div class="card-s">${fmtShort(e.date)}${e.note ? ' · ' + esc(e.note) : ''}</div></div>
+      ${es.length ? `<div class="group">Seus lançamentos</div><div class="list">${[...es].sort((x, y) => y.date.localeCompare(x.date)).map(e => `<div class="away"><div class="card-main"><div class="card-t">${nf(e.amount)} ${chU(c)}</div><div class="card-s">${fmtShort(e.date)}${e.proof_path ? ' · 📎 prova enviada' : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></div>
         ${e.status === 'ok' ? pill('up', '✓ Validado') : e.status === 'rejected' ? pill('down', '✗ Não validado') : `${pill('gold', '⏳ Aguardando')}<button class="btn sm ghost" data-act="ch-del" data-id="${esc(e.id)}">Apagar</button>`}</div>`).join('')}</div>` : ''}`;
   } else {
     const pe = S.challenge_entries.filter(e => e.challenge_id === c.id && e.status === 'pending');
@@ -1148,9 +1156,16 @@ function sheetChEntry(c) {
       ${admin ? `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
       <div class="two"><label class="f">Quanto fez? (${chU(c)})<input name="amount" inputmode="decimal" placeholder="Ex.: ${c.unit === 'metros' ? '400' : c.unit === 'min' ? '2' : '20'}" required></label>
       <label class="f">Dia<input type="date" name="date" value="${max}" min="${c.start_date}" max="${max}" required></label></div>
-      <label class="f">Observação (opcional)<input name="note" placeholder="Ex.: depois da aula das 19h"></label>
+      <label class="f">Observação (opcional)<input name="note" placeholder="Ex.: fiz na aula das 19h com o coach"></label>
+      ${admin ? '' : `<label class="f">📸 Prova: foto ou vídeo (opcional se o coach viu)<input type="file" name="proof" accept="image/*,video/*"><span class="small muted">Vídeo curto, até 50 MB. Só você e os coaches veem, e o arquivo é apagado depois da validação.</span></label>`}
       <button class="btn wide">${admin ? 'Lançar validado' : 'Enviar para o coach validar'}</button>
     </form>`, { ch: c });
+}
+/** Coach decide; a prova é apagada depois (economiza espaço). */
+async function chJudge(id, status) {
+  const e = S.challenge_entries.find(x => x.id === id);
+  if (e?.proof_path) await DB.proofDel(e.proof_path).catch(() => {});
+  await DB.update('challenge_entries', id, { status, proof_path: null });
 }
 function sheetChValidate() {
   const xs = chPend().sort((a, b) => a.date.localeCompare(b.date));
@@ -1158,7 +1173,7 @@ function sheetChValidate() {
   openSheet(`${sheetHead('✅ Validar desafios', 'Confira se a pessoa fez mesmo. Só o que você validar conta.')}
     <button class="btn wide" style="margin-bottom:12px" data-act="ch-okall">✓ Validar todos (${xs.length})</button>
     <div class="list">${xs.map(e => { const c = S.challenges.find(x => x.id === e.challenge_id), m = memById(e.member_id);
-      return `<div class="away"><span class="ach-ic">${esc(c?.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${esc(m?.name || '')}</div><div class="card-s"><b>${nf(e.amount)} ${c ? chU(c) : ''}</b> ${esc(c?.title || '')} · ${fmtShort(e.date)}${e.note ? ' · ' + esc(e.note) : ''}</div></div>
+      return `<div class="away"><span class="ach-ic">${esc(c?.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${esc(m?.name || '')}</div><div class="card-s"><b>${nf(e.amount)} ${c ? chU(c) : ''}</b> ${esc(c?.title || '')} · ${fmtShort(e.date)}${e.note ? ' · ' + esc(e.note) : ''}</div>${e.proof_path ? `<button class="btn sm ghost" style="margin-top:6px" data-act="ch-proof" data-id="${esc(e.id)}">▶ Ver prova</button>` : '<div class="card-s">Sem foto/vídeo: valide se você viu no box</div>'}</div>
         <div class="row" style="gap:6px;justify-content:flex-end"><button class="btn sm" data-act="ch-ok" data-id="${esc(e.id)}">✓</button><button class="btn sm ghost" data-act="ch-no" data-id="${esc(e.id)}">✗</button></div></div>`; }).join('')}</div>`);
 }
 /** Próximo ciclo: começa no dia seguinte ao fim do atual (ou hoje) e dura 30 dias. */
@@ -1177,15 +1192,39 @@ function sheetChList() {
     <div class="list">${cs.map(c => `<button class="card" data-act="ch-open" data-id="${esc(c.id)}"><span class="ach-ic">${esc(c.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${esc(c.title)} · ${nf(c.goal)} ${chU(c)}</div><div class="card-s">${fmtShort(c.start_date)} a ${fmtShort(c.end_date)}</div></div><div class="card-v">${c.end_date < t ? pill('eq', 'Encerrado') : c.start_date > t ? pill('blue', 'Em breve') : pill('up', 'Rolando')}</div></button>`).join('') || '<div class="empty">Nenhum desafio ainda.</div>'}</div>`);
 }
 /** Sorteia 10 do banco, sem repetir os do último ciclo. */
-async function genChallenges() {
+/** Sorteia 10 do banco (8 normais + 2 de dia fixo), sem repetir os do último ciclo, e abre para o coach revisar. */
+function genChallenges() {
   const nc = nextCycle(), prev = new Set(S.challenges.filter(c => c.end_date === nc.last).map(c => normTxt(c.title)));
   let pool = CH_POOL.filter(p => !prev.has(normTxt(p[0]))); if (pool.length < 10) pool = CH_POOL.slice();
-  const mix = xs => xs.map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   const days = mix(CH_POOL_DAY.filter(p => !prev.has(normTxt(p[0])))).filter((p, i, xs) => xs.findIndex(q => q[4] === p[4]) === i).slice(0, 2);
-  pool = mix(pool).slice(0, 10 - days.length).concat(days);
-  if (!confirm(`Criar estes 10 desafios de ${fmtShort(nc.start).slice(0, 5)} a ${fmtShort(nc.end).slice(0, 5)}?\n\n${pool.map(p => `${p[1]} ${p[0]}: ${nf(p[3])} ${CH_UNITS[p[2]]}${p[4] != null ? ' (de uma vez)' : ''}`).join('\n')}\n\nDepois dá para editar ou apagar qualquer um.`)) return;
-  for (const [title, emoji, unit, goal, weekday] of pool) await DB.insert('challenges', { title, emoji, unit, goal, weekday: weekday ?? null, start_date: nc.start, end_date: nc.end });
-  await refresh(); sheetChList(); toast('10 desafios criados! 🎯');
+  const list = mix(pool).slice(0, 10 - days.length).concat(days).map(([title, emoji, unit, goal, weekday]) => ({ title, emoji, unit, goal, weekday: weekday ?? null }));
+  sheetChGen(list, nc);
+}
+const mix = xs => xs.map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+/** Lê o que o coach já mexeu nos campos antes de trocar/remover/adicionar. */
+function genSync() {
+  const g = S.ctx?.gen, f = document.querySelector('form[data-form=chgen]'); if (!g || !f) return g;
+  g.list.forEach((c, i) => { const v = k => f.querySelector(`[name=${k}${i}]`)?.value ?? '';
+    Object.assign(c, { title: v('t').trim(), emoji: v('e').trim() || '🎯', goal: Number(String(v('g')).replace(',', '.')) || 0, unit: v('u') || 'reps', weekday: v('w') === '' ? null : Number(v('w')) }); });
+  g.start = f.querySelector('[name=start]')?.value || g.start; g.end = f.querySelector('[name=end]')?.value || g.end;
+  return g;
+}
+function sheetChGen(list, nc) {
+  const g = S.ctx?.gen && !list ? S.ctx.gen : { list, start: nc.start, end: nc.end };
+  const unitOpt = c => Object.keys(CH_UNITS).filter(k => k !== 'cal' || c.unit === 'cal').map(k => `<option value="${k}"${c.unit === k ? ' selected' : ''}>${CH_UNITS[k]}</option>`).join('');
+  const dayOpt = c => `<option value="">Todo dia</option>` + [1, 2, 3, 4, 5, 6, 0].map(k => `<option value="${k}"${c.weekday === k ? ' selected' : ''}>Só ${WD_PL[k]}</option>`).join('');
+  openSheet(`${sheetHead('🎲 Revise os desafios', 'Mude o que quiser antes de criar. Nada aparece para os alunos até você tocar em “Criar”.')}
+    <form data-form="chgen" novalidate>
+      <div class="two"><label class="f">Começa<input type="date" name="start" value="${esc(g.start)}"></label><label class="f">Termina<input type="date" name="end" value="${esc(g.end)}"></label></div>
+      ${g.list.map((c, i) => `<div class="gen-row">
+        <div class="gen-top"><input class="gen-emo" name="e${i}" value="${esc(c.emoji)}" maxlength="4"><input class="gen-title" name="t${i}" value="${esc(c.title)}" placeholder="Nome do desafio">
+          <button type="button" class="btn sm ghost" data-act="gen-swap" data-i="${i}" title="Sortear outro">🎲</button><button type="button" class="btn sm ghost" data-act="gen-del" data-i="${i}" title="Tirar">✕</button></div>
+        <div class="gen-bot"><input name="g${i}" inputmode="decimal" value="${esc(c.goal || '')}" placeholder="Meta"><select name="u${i}">${unitOpt(c)}</select><select name="w${i}">${dayOpt(c)}</select></div>
+      </div>`).join('')}
+      <button type="button" class="btn ghost wide" style="margin:4px 0 12px" data-act="gen-add">+ Adicionar desafio</button>
+      <p class="small muted">Níveis com ${g.list.length} desafios: ${scaleTxt(g.list.length)} completos. “Só segunda” = tem que fazer de uma vez naquele dia.</p>
+      <button class="btn wide">✓ Criar ${plural(g.list.length, 'desafio')}</button>
+    </form>`, { gen: g });
 }
 function sheetChEdit(c) {
   const nc = nextCycle(), cur = chActive()[0];
@@ -2907,14 +2946,24 @@ const ACT = {
   'ch-open': el => { const c = S.challenges.find(x => x.id === el.dataset.id); if (c) sheetChallenge(c); },
   'ch-entry': el => sheetChEntry(S.challenges.find(x => x.id === el.dataset.id)),
   'ch-list': () => sheetChList(),
-  'ch-gen': () => guard(genChallenges),
+  'ch-gen': () => genChallenges(),
+  'gen-swap': el => { const g = genSync(), i = +el.dataset.i, cur = g.list[i], used = new Set(g.list.map(c => normTxt(c.title)));
+    const src = cur.weekday != null ? CH_POOL_DAY : CH_POOL, opts = src.filter(p => !used.has(normTxt(p[0]))); if (!opts.length) return toast('Não tem mais opções desse tipo');
+    const [title, emoji, unit, goal, weekday] = mix(opts)[0]; g.list[i] = { title, emoji, unit, goal, weekday: weekday ?? null }; sheetChGen(); },
+  'gen-del': el => { const g = genSync(); g.list.splice(+el.dataset.i, 1); sheetChGen(); },
+  'gen-add': () => { const g = genSync(); g.list.push({ title: '', emoji: '🎯', unit: 'reps', goal: 0, weekday: null }); sheetChGen(); setTimeout(() => document.querySelector(`[name=t${g.list.length - 1}]`)?.focus(), 50); },
   'ch-board': () => sheetChBoard(),
   'ch-edit': el => sheetChEdit(S.challenges.find(x => x.id === el.dataset.id) || null),
   'ch-validate': () => sheetChValidate(),
-  'ch-ok': el => guard(async () => { await DB.update('challenge_entries', el.dataset.id, { status: 'ok' }); await refresh(); sheetChValidate(); }),
-  'ch-no': el => guard(async () => { if (!confirm('Não validar este lançamento? Ele não vai contar para o nível.')) return; await DB.update('challenge_entries', el.dataset.id, { status: 'rejected' }); await refresh(); sheetChValidate(); }),
-  'ch-okall': () => guard(async () => { const xs = chPend(); if (!confirm(`Validar ${plural(xs.length, 'lançamento')}?`)) return; for (const e of xs) await DB.update('challenge_entries', e.id, { status: 'ok' }); await refresh(); closeSheet(); toast(`${plural(xs.length, 'lançamento')} validado${xs.length > 1 ? 's' : ''} ✅`); }),
-  'ch-del': el => guard(async () => { if (!confirm('Apagar este lançamento?')) return; await DB.remove('challenge_entries', el.dataset.id); await refresh(); const c = S.ctx?.ch && S.challenges.find(x => x.id === S.ctx.ch.id); if (c) sheetChallenge(c); }),
+  'ch-ok': el => guard(async () => { await chJudge(el.dataset.id, 'ok'); await refresh(); sheetChValidate(); }),
+  'ch-proof': el => guard(async () => { const e = S.challenge_entries.find(x => x.id === el.dataset.id); if (!e?.proof_path) return;
+    const url = await DB.proofUrl(e.proof_path), c = S.challenges.find(x => x.id === e.challenge_id), vid = /\.(mp4|mov|webm|quicktime)$/i.test(e.proof_path);
+    openSheet(`${sheetHead(`${esc(c?.emoji || '🎯')} ${esc(memById(e.member_id)?.name || '')}`, `${nf(e.amount)} ${c ? chU(c) : ''} de ${esc(c?.title || '')} · ${fmtShort(e.date)}`)}
+      ${vid ? `<video class="proof" src="${esc(url)}" controls playsinline></video>` : `<img class="proof" src="${esc(url)}" alt="Prova">`}
+      <div class="row" style="gap:8px;margin-top:12px"><button class="btn" data-act="ch-ok" data-id="${esc(e.id)}">✓ Validar</button><button class="btn ghost" data-act="ch-no" data-id="${esc(e.id)}">✗ Não validar</button><span class="spacer"></span><button class="btn sm ghost" data-act="ch-validate">Voltar</button></div>`); }),
+  'ch-no': el => guard(async () => { if (!confirm('Não validar este lançamento? Ele não vai contar para o nível.')) return; await chJudge(el.dataset.id, 'rejected'); await refresh(); sheetChValidate(); }),
+  'ch-okall': () => guard(async () => { const xs = chPend(); if (!confirm(`Validar ${plural(xs.length, 'lançamento')}?`)) return; for (const e of xs) await chJudge(e.id, 'ok'); await refresh(); closeSheet(); toast(`${plural(xs.length, 'lançamento')} validado${xs.length > 1 ? 's' : ''} ✅`); }),
+  'ch-del': el => guard(async () => { if (!confirm('Apagar este lançamento?')) return; const pe = S.challenge_entries.find(x => x.id === el.dataset.id); if (pe?.proof_path) await DB.proofDel(pe.proof_path).catch(() => {}); await DB.remove('challenge_entries', el.dataset.id); await refresh(); const c = S.ctx?.ch && S.challenges.find(x => x.id === S.ctx.ch.id); if (c) sheetChallenge(c); }),
   'ch-remove': el => guard(async () => { if (!confirm('Apagar o desafio e todos os lançamentos dele?')) return; await DB.remove('challenges', el.dataset.id); closeSheet(); await refresh(); toast('Desafio apagado'); }),
   'comp-new': () => sheetComp(null),
   'comp-next': () => sheetComp(null, true),
@@ -3113,10 +3162,24 @@ const FORM = {
     const date = fd.get('date') || todayStr(); if (date < ch.start_date || date > ch.end_date) throw new Error('A data precisa estar dentro do desafio');
     if (ch.weekday != null && weekdayOf(date) !== ch.weekday) throw new Error(`Este desafio só vale às ${WD_PL[ch.weekday]}s`);
     const before = monthBoard().by.get(member_id)?.t || null;
-    await DB.insert('challenge_entries', { challenge_id: ch.id, member_id, amount, date, note: String(fd.get('note') || '').trim() || null, status: admin ? 'ok' : 'pending' });
+    let proof_path = null; const file = fd.get('proof');
+    if (file && file.size) {
+      const vid = /^video\//.test(file.type); if (vid && file.size > 50 * 1024 * 1024) throw new Error('Vídeo muito grande (máx. 50 MB). Grave um vídeo mais curto.');
+      toast(vid ? 'Enviando o vídeo… ⏳' : 'Enviando a foto… ⏳');
+      const blob = vid ? file : await shrinkImage(file), ext = vid ? (file.type.split('/')[1] === 'quicktime' ? 'mov' : file.type.split('/')[1] || 'mp4') : 'jpg';
+      proof_path = await DB.proofUp(`${member_id}/${Date.now().toString(36)}.${ext}`, blob, vid ? file.type : 'image/jpeg');
+    }
+    await DB.insert('challenge_entries', { challenge_id: ch.id, member_id, amount, date, note: String(fd.get('note') || '').trim() || null, status: admin ? 'ok' : 'pending', proof_path });
     await refresh();
     if (admin) { const p = monthBoard().by.get(member_id), t = p?.t; toast(t && t[0] !== before?.[0] ? `${t[1]} ${fName(memById(member_id)?.name)} chegou no ${t[2]}!` : chBoard(ch).find(x => x.member_id === member_id)?.ok >= ch.goal ? `✓ ${fName(memById(member_id)?.name)} completou ${ch.title}!` : 'Lançado e validado ✅'); sheetChallenge(ch); }
     else { sheetChallenge(ch); toast(`Enviado! ⏳ Aguardando o coach validar`); }
+  },
+  async chgen() {
+    const g = genSync(); if (!g.list.length) throw new Error('Coloque pelo menos um desafio');
+    g.list.forEach((c, i) => { if (!c.title) throw new Error(`Dê um nome ao desafio ${i + 1}`); if (!(c.goal > 0)) throw new Error(`Coloque a meta de “${c.title}”`); });
+    if (!g.start || !g.end || g.end < g.start) throw new Error('Confira as datas');
+    for (const c of g.list) await DB.insert('challenges', { ...c, start_date: g.start, end_date: g.end });
+    closeSheet(); await refresh(); toast(`${plural(g.list.length, 'desafio criado', 'desafios criados')}! 🎯 ${g.start <= todayStr() ? 'Já aparecem' : 'Aparecem no dia ' + fmtShort(g.start).slice(0, 5)} para os alunos`);
   },
   async challenge(fd) {
     const { chEdit } = S.ctx, num = k => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };

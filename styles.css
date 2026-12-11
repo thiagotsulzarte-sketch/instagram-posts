@@ -439,3 +439,12 @@ details.perks{margin:8px 0 4px}
 .ach-cat span:first-child{flex:1}
 .ach-cat.on{border-color:var(--gold)}
 .ach-cats .medals{margin:2px 0 8px}
+.proof{display:block;width:100%;max-height:60vh;object-fit:contain;border-radius:14px;background:#000;margin-top:6px}
+.gen-row{border:1px solid var(--line);border-radius:12px;padding:8px;margin-bottom:8px;background:var(--surface)}
+.gen-top,.gen-bot{display:flex;gap:6px;align-items:center}
+.gen-bot{margin-top:6px}
+.gen-row input,.gen-row select{font-size:16px;padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}
+.gen-emo{width:48px;text-align:center;flex:none}
+.gen-title{flex:1;font-weight:700}
+.gen-bot input{width:80px;flex:none}.gen-bot select{flex:1}
+.gen-top .btn{flex:none;padding:8px 10px}
