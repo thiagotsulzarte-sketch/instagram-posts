@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 115;
+const APP_VERSION = 116;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -270,7 +270,10 @@ function buildDemo() {
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
     ent('ch1', 'm1', 30, 'ok', 4), ent('ch1', 'm1', 15, 'pending', 1), ent('ch3', 'm1', 400, 'ok', 3), ent('ch2', 'm6', 20, 'pending', 0), ent('ch3', 'm6', 1200, 'pending', 1)];
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }] };
+  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
+    { id: 'n1', emoji: '🔥', title: 'Dia da Murph', body: 'Treino especial em homenagem. Venha com colete se tiver! Escalas para todos os níveis.', event_date: addDays(8), created_at: dAgo(2) },
+    { id: 'n2', emoji: '🚌', title: 'Viagem para o campeonato', body: 'Inscrições abertas até sexta. Fale com o coach.', event_date: addDays(20), created_at: dAgo(1) },
+    { id: 'n3', emoji: '🌎', title: 'Open 2027 vem aí!', body: null, event_date: null, created_at: dAgo(0) }] };
 }
 
 function demoBackend() {
@@ -358,10 +361,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings'];
-const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -912,7 +915,7 @@ function wodScoreHTML(w, r) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + newsCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() + newsCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida${fee() ? ` (${feeTxt()})` : ''}. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
   const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
@@ -1372,6 +1375,38 @@ const PERKS = n => `<details class="moves perks"><summary><span>🎁 Níveis e v
 const chMini = (c, ok, pend) => { const done = ok >= c.goal, p = Math.min(100, ok / c.goal * 100), pp = Math.min(100 - p, pend / c.goal * 100);
   return `<button class="ch-mini${done ? ' done' : ''}" data-act="ch-open" data-id="${esc(c.id)}"><span class="ch-mi">${esc(c.emoji || '🎯')}</span><span class="ch-mt">${esc(c.title)}</span>
     <span class="ch-mv">${done ? '✓ completo' : c.unit === 'vez' ? (pend ? '⏳ esperando o coach' : '⚡ relâmpago') : `${nf(ok)}/${nf(c.goal)} ${chU(c)}`}${c.weekday != null && !done ? ` · ${WD_PL[c.weekday].slice(0, 3)}` : ''}</span><span class="ch-mb"><i style="width:${p}%"></i><i class="pend" style="width:${pp}%"></i></span></button>`; };
+/* ---- notícias do box ---- */
+/** Com data: aparece até o dia do evento. Sem data: fica 30 dias. */
+const newsLive = () => { const t = todayStr(), lim = addDays(-30);
+  return S.news.filter(n => n.event_date ? n.event_date >= t : String(n.created_at).slice(0, 10) >= lim)
+    .sort((a, b) => (a.event_date ? 0 : 1) - (b.event_date ? 0 : 1) || String(a.event_date || '').localeCompare(String(b.event_date || '')) || String(b.created_at).localeCompare(String(a.created_at))); };
+const newsWhen = d => { if (!d) return ''; const t = todayStr(); return d === t ? 'hoje' : d === addDays(1) ? 'amanhã' : `${WEEKDAYS[weekdayOf(d)].slice(0, 3).toLowerCase()} ${fmtShort(d).slice(0, 5)}`; };
+const newsRow = n => `<button class="news-row" data-act="news-open" data-id="${esc(n.id)}"><span class="news-emo">${esc(n.emoji || '📣')}</span><span class="news-t">${esc(n.title)}</span>${n.event_date ? `<span class="news-d${n.event_date <= addDays(1) ? ' soon' : ''}">${newsWhen(n.event_date)}</span>` : ''}<span class="muted">›</span></button>`;
+function newsCard() {
+  const xs = newsLive(), admin = coach();
+  if (!xs.length) return admin ? `<button class="news-empty" data-act="news-edit">📣 Nenhuma notícia para os alunos · <b>+ criar</b></button>` : '';
+  return `<div class="news-card"><div class="news-h"><b>📣 Notícias do box</b><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="news-edit">+ Nova</button>' : ''}</div>
+    ${xs.slice(0, 3).map(newsRow).join('')}${xs.length > 3 ? `<button class="news-more" data-act="news-all">Ver todas (${xs.length}) ›</button>` : ''}</div>`;
+}
+function sheetNewsAll() {
+  const xs = newsLive();
+  openSheet(`${sheetHead('📣 Notícias do box', plural(xs.length, 'aviso'))}<div class="news-card flat">${xs.map(newsRow).join('')}</div>${coach() ? '<button class="btn wide" style="margin-top:12px" data-act="news-edit">+ Nova notícia</button>' : ''}`);
+}
+function sheetNews(n) {
+  openSheet(`<div class="center" style="font-size:44px">${esc(n.emoji || '📣')}</div>${sheetHead(esc(n.title), n.event_date ? `📅 ${WEEKDAYS[weekdayOf(n.event_date)]}, ${fmtShort(n.event_date).slice(0, 5)}${newsWhen(n.event_date).length < 8 ? ` · ${newsWhen(n.event_date)}` : ''}` : '')}
+    ${n.body ? `<p class="news-body">${esc(n.body).replace(/\n/g, '<br>')}</p>` : ''}
+    ${coach() ? `<div class="two" style="margin-top:14px"><button class="btn ghost" data-act="news-edit" data-id="${esc(n.id)}">✏️ Editar</button><button class="btn danger" data-act="news-del" data-id="${esc(n.id)}">🗑 Apagar</button></div>` : ''}`, { news: n });
+}
+function sheetNewsEdit(n) {
+  openSheet(`${sheetHead(n ? 'Editar notícia' : '📣 Nova notícia', 'Aparece para todos embaixo dos desafios. Com data, some sozinha depois do dia; sem data, fica 30 dias.')}
+    <form data-form="news" novalidate>
+      <div class="two" style="grid-template-columns:72px 1fr"><label class="f">Emoji<input name="emoji" value="${esc(n?.emoji || '📣')}" maxlength="4"></label>
+      <label class="f">Título<input name="title" value="${esc(n?.title || '')}" maxlength="120" placeholder="Ex.: Dia da Murph" required></label></div>
+      <label class="f">Data do evento <small class="muted">(opcional)</small><input type="date" name="event_date" value="${esc(n?.event_date || '')}"></label>
+      <label class="f">Detalhes <small class="muted">(opcional)</small><textarea name="body" rows="4" maxlength="1000" placeholder="Horário, o que levar, como se inscrever…">${esc(n?.body || '')}</textarea></label>
+      <button class="btn wide">${n ? 'Salvar' : 'Publicar notícia'}</button>
+    </form>`, { newsEdit: n || null });
+}
 function challengeCard() {
   const cs = chActive(), admin = coach();
   if (!cs.length) return admin ? `<button class="ch-empty" data-act="ch-gen">🎯 Nenhum desafio rolando agora · <b>gerar os 10 desafios do mês ›</b></button>` : '';
@@ -3569,6 +3604,10 @@ const ACT = {
       ${wa ? `<a class="btn wide" style="margin-top:12px" href="${esc(wa)}" target="_blank" rel="noopener">💬 Mandar no WhatsApp</a>` : ''}
       <button class="btn ghost wide" style="margin-top:8px" data-act="temp-pw-copy">📋 Copiar mensagem</button>`, { member: m, tempMsg: msg });
   }),
+  'news-open': el => { const n = S.news.find(x => x.id === el.dataset.id); if (n) sheetNews(n); },
+  'news-all': () => sheetNewsAll(),
+  'news-edit': el => sheetNewsEdit(S.news.find(x => x.id === el.dataset.id)),
+  'news-del': el => guard(async () => { if (!confirm('Apagar esta notícia?')) return; await DB.remove('news', el.dataset.id); closeSheet(); await refresh(); toast('Notícia apagada'); }),
   'temp-pw-copy': () => guard(async () => { await navigator.clipboard.writeText(S.ctx.tempMsg); toast('Mensagem copiada'); }),
   'reset-access': () => guard(async () => {
     const m = S.ctx.member;
@@ -3784,6 +3823,12 @@ const FORM = {
     if (!g.start || !g.end || g.end < g.start) throw new Error('Confira as datas');
     for (const c of g.list) await DB.insert('challenges', { ...c, start_date: g.start, end_date: g.end });
     closeSheet(); await refresh(); toast(`${plural(g.list.length, 'desafio criado', 'desafios criados')}! 🎯 ${g.start <= todayStr() ? 'Já aparecem' : 'Aparecem no dia ' + fmtShort(g.start).slice(0, 5)} para os alunos`);
+  },
+  async news(fd) {
+    const { newsEdit } = S.ctx, row = { title: String(fd.get('title') || '').trim(), emoji: String(fd.get('emoji') || '').trim() || '📣', body: String(fd.get('body') || '').trim() || null, event_date: fd.get('event_date') || null };
+    if (!row.title) throw new Error('Dê um título para a notícia');
+    if (newsEdit) await DB.update('news', newsEdit.id, row); else await DB.insert('news', row);
+    closeSheet(); await refresh(); toast(newsEdit ? 'Notícia salva' : '📣 Notícia publicada! Todos já veem');
   },
   async challenge(fd) {
     const { chEdit } = S.ctx, num = k => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };
