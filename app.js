@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 102;
+const APP_VERSION = 103;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -374,6 +374,7 @@ async function loadAll() {
   S.loadedKey = releaseKey();
   S.ciCounts = {}; S.ciNames = {};
   S.members.sort((a, b) => (b.id === S.me?.id) - (a.id === S.me?.id) || nameCmp(a, b)); // você primeiro, depois em ordem alfabética
+  try { S.pushMembers = Object.fromEntries(((await DB.rpc('push_on')) || []).map(r => [r.member_id, r.since])); } catch { S.pushMembers = {}; }
   try { S.chBoard = S.challenges.length ? (await DB.rpc('challenge_board')) || [] : []; } catch { S.chBoard = []; }
   if (S.me && !S.me.is_admin) {
     try { S.bdays = (await DB.rpc('birthdays_today')) || []; } catch { S.bdays = []; }
@@ -995,7 +996,8 @@ const SKILLS = [
     ['rec1', '🆙', 'Bateu o próprio recorde'], ['rec3', '📶', '3 recordes batidos'], ['rec10', '🔥', '10 recordes batidos'], ['rec25', '🌠', '25 recordes batidos'],
     ['mov5', '🧩', 'PR em 5 movimentos'], ['mov10', '🧠', 'PR em 10 movimentos diferentes'], ['mov20', '🗺️', 'PR em 20 movimentos'], ['mov30', '🌍', 'PR em 30 movimentos'],
     ['allcat', '🦸', 'Atleta completo: PR em força, ginástica, cardio e benchmark'], ['girls5', '👯', '5 Girls diferentes'], ['heroes3', '🎖️', '3 Heroes diferentes']]],
-  ['📝 Treinos e scores', [['first_score', '📝', 'Primeiro score de treino'], ['score10', '✏️', '10 scores de treino'], ['score25', '🖊️', '25 scores de treino'], ['score50', '🗒️', '50 scores de treino'], ['score100', '📒', '100 scores de treino'], ['score200', '📚', '200 scores de treino'],
+  ['📱 App', [['push_on', '🔔', 'Notificações ligadas']]],
+  ['📝 Treinos e scores', [['first_score', '📝', 'Primeiro score de treino'], ['score10', '✏️', '10 scores de treino'], ['score25', '🖊️', '25 scores de treino'], ['score50', '🗒️', '50 scores de treino'], ['score100', '📒', '100 scores de treino'], ['score200', '📚', '200 scores de treino'], ['sc_streak10', '🔗', 'Score lançado em 10 treinos seguidos'], ['sc_streak20', '⛓️', 'Score lançado em 20 treinos seguidos'], ['sc_streak30', '🏅', 'Score lançado em 30 treinos seguidos'], ['rx10', '💯', '10 treinos no RX'], ['rx20', '🎖️', '20 treinos no RX'], ['rx30', '🥉', '30 treinos no RX'], ['rx40', '🥈', '40 treinos no RX'], ['rx50', '🥇', '50 treinos no RX'],
     ['feel10', '😊', 'Contou como se sentiu 10 vezes'], ['feel50', '🧘', 'Contou como se sentiu 50 vezes'], ['first_rx', '🔥', 'Primeiro treino RX'], ['ch_diamond', '💎', 'Diamante nos desafios do mês']]],
   ['🤫 Secretas', [['xmas', '🎄', 'Treinou na semana do Natal'], ['newyear', '🎆', 'Treinou na virada do ano'], ['bday_train', '🎂', 'Treinou no próprio aniversário'], ['allweek', '🗓️', 'Treinou de segunda a sábado na mesma semana'],
     ['monday10', '😤', 'Segunda sem desculpa: 10 segundas'], ['friday10', '🍻', 'Sextou no box: 10 sextas'], ['rec_day2', '⚡', '2 recordes no mesmo dia'], ['rec_jump', '🦘', 'Salto de 10% num recorde'],
@@ -1003,7 +1005,7 @@ const SKILLS = [
 ];
 const SKILL_LIST = SKILLS.flatMap(([cat, xs, secret]) => xs.map(([key, emoji, name]) => ({ key, emoji, name, cat, secret: !!secret })));
 /** Conquistas que só o app libera (contagem de treinos, PRs, scores…): o aluno não marca na mão. */
-const AUTO_CATS = ['📅 Frequência', '🔥 Constância', '📈 PRs', '📝 Treinos e scores', '🤫 Secretas', '🏆 Competições'];
+const AUTO_CATS = ['📱 App', '📅 Frequência', '🔥 Constância', '📈 PRs', '📝 Treinos e scores', '🤫 Secretas', '🏆 Competições'];
 const isAutoOnly = s => (AUTO_CATS.includes(s.cat) && !['month_full', 'first_rx', 'open', 'open_rx'].includes(s.key)) || s.key === 'ch_diamond';
 const skillOf = key => SKILL_LIST.find(s => s.key === key) || { key, emoji: '⭐', name: String(key || '').replace(/^custom:/, ''), cat: '⭐ Outras' };
 const fName = n => firstName(nameKey(n));
@@ -1074,6 +1076,12 @@ function achAuto(mid) {
   for (let i = 1; i < recs.length; i++) if (recs[i] === recs[i - 1]) { add('rec_day2', recs[i], 'por bater 2 recordes no mesmo dia'); break; }
   const wr = S.wod_results.filter(r => r.member_id === mid).map(r => ({ r, d: wodById(r.wod_id)?.date })).filter(x => x.d).sort((a, b) => a.d.localeCompare(b.d)), sc = wr.map(x => x.d);
   add('first_score', sc[0], 'pelo seu primeiro score de treino'); [10, 25, 50, 100, 200].forEach(n => add('score' + n, sc[n - 1], `pelos seus ${n} scores de treino`));
+  const rx = wr.filter(x => x.r.rx); [10, 20, 30, 40, 50].forEach(n => add('rx' + n, rx[n - 1]?.d, `pelos seus ${n} treinos no RX`));
+  { const filled = new Set(sc), wodDays = new Set(S.wods.map(w => w.date)); let run = 0;
+    [...new Set(S.checkins.filter(c => c.member_id === mid && c.date < todayStr()).map(c => c.date))].sort().filter(d => wodDays.has(d)).forEach(d => {
+      run = filled.has(d) ? run + 1 : 0; [10, 20, 30].forEach(n => { if (run === n) add('sc_streak' + n, d, `por lançar o score em ${n} treinos seguidos`); }); }); }
+  { const on = (mid === S.me?.id && pushState() === 'on') || S.pushMembers?.[mid];
+    if (on) add('push_on', String(S.pushMembers?.[mid] || todayStr()).slice(0, 10), 'por ligar as notificações (se desligar, perde)'); }
   const fe = wr.filter(x => x.r.feel); add('feel10', fe[9]?.d, 'por contar como se sentiu 10 vezes'); add('feel50', fe[49]?.d, 'por contar como se sentiu 50 vezes');
   const ot = wr.filter(x => x.r.created_at && String(x.r.created_at).slice(0, 10) === x.d); add('ontime20', ot[19]?.d, 'por lançar 20 scores no dia do treino');
   const cyc = {}; S.challenges.filter(c => c.start_date <= todayStr()).forEach(c => { (cyc[c.start_date] ||= []).push(c); });
@@ -2209,7 +2217,7 @@ const lateList = () => coach() ? payMembers().filter(m => payInfo(m).st === 'lat
 /** Caixinha "já paguei": abre o WhatsApp do coach para o aluno mandar o comprovante. */
 const needsHelp = () => !!S.me && !S.me.is_admin && (meLate() || !!S.me.checkin_blocked);
 async function loadCoachPhone() {
-  if (S.coachPhone !== undefined || !S.me || S.me.is_admin) return;
+  if (S.coachPhone || !S.me) return;
   try { const c = await DB.rpc('coach_contact'); S.coachPhone = c?.phone || ''; S.coachName = c?.name || ''; }
   catch { try { S.coachPhone = (await DB.rpc('coach_whatsapp')) || ''; } catch { S.coachPhone = ''; } }
 }
@@ -2711,7 +2719,7 @@ async function pushEnable() {
 async function pushDisable() {
   if (DB.demo) { S.pushDemo = 'off'; render(); return toast('Notificações desligadas'); }
   const sub = await pushSub(); if (sub) { await DB.rpc('remove_push', { p_endpoint: sub.endpoint }).catch(() => {}); await sub.unsubscribe(); }
-  S.pushOn = false; render(); toast('Notificações desligadas neste celular');
+  S.pushOn = false; if (S.pushMembers && S.me) delete S.pushMembers[S.me.id]; render(); toast('Notificações desligadas neste celular · a conquista 🔔 sai até você ligar de novo');
 }
 const installHelp = () => `<h2 class="h2">Ativar notificações no iPhone</h2>
   <div class="invite">No iPhone, as notificações só funcionam com o app instalado na Tela de Início:<br><br>
@@ -3351,8 +3359,10 @@ const ACT = {
   'eval-reqs': () => sheetEvalReqs(),
   'eval-fail': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); toast('Pedido fechado. O aluno pode pedir de novo'); sheetEvalReqs(); }),
   'personal-wa': (el, ev) => { const mv = (el.closest('.pers-card')?.querySelector('.pers-in')?.value || '').trim();
-    const l = waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Quero agendar uma aula personal${mv ? ` para destravar ${mv}` : ''}. Qual o valor? 💪`);
-    if (!l) { ev?.preventDefault?.(); toast('Fale com o coach no box para saber o valor da aula personal'); return; } el.href = l; },
+    const msg = x => `Oi! Aqui é ${S.me.name}. Quero agendar uma aula personal${x ? ` para destravar ${x}` : ''}. Qual o valor? 💪`, l = waLink({ phone: S.coachPhone }, msg(mv));
+    if (l) { el.href = l; return; }
+    ev?.preventDefault?.(); S.coachPhone = undefined;
+    loadCoachPhone().then(() => { const l2 = waLink({ phone: S.coachPhone }, msg(mv)); if (l2) location.href = l2; else toast('Não achei o WhatsApp do coach. Fale com ele no box 💪'); }); },
   'eval-done': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); sheetEvalReqs(); }),
   'body-new': el => sheetBody(null, el.dataset.m || evoTarget()),
   'body-edit': el => { const e = S.body_evals.find(x => x.id === el.dataset.id); if (e) sheetBody(e, e.member_id); },
