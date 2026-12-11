@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 75;
+const APP_VERSION = 76;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -647,7 +647,7 @@ function evoView() {
   if (S.evoMode == null) S.evoMode = '';
   h += seg('evoMode', [['', '📈 PRs'], ['comp', '🏆 Competições']]);
   if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
-  if (admin) h += `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>`;
+  if (admin) h += `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>${mid !== S.me.id ? `<div class="row" style="gap:8px;margin:-6px 0 12px"><button class="btn sm ghost" data-act="ficha" data-id="${esc(mid)}">👤 Ver ficha</button><button class="btn sm ghost" data-act="freq-member" data-id="${esc(mid)}">📅 Frequência</button></div>` : ''}`;
   else h += '<p class="sub">Seus recordes e como você está evoluindo. Já tem PRs de antes? Toque em “+ Adicionar PR” e coloque a data em que fez. Sua melhor marca entra no ranking; o histórico completo só você vê.</p>';
   const mine = S.pr_results.filter(r => r.member_id === mid);
   const movIds = [...new Set(mine.map(resMov).filter(Boolean))].filter(movById);
@@ -1106,7 +1106,7 @@ function freqRanking() {
 function sheetFreq(m) {
   S.freqMonth = 0;
   const last = lastCheckin(m.id), wa = waLink(m, missMsg({ m, last, days: last ? daysSince(last) : 0 }));
-  openSheet(`${sheetHead(esc(m.name), 'Frequência (cada check-in conta como um treino)')}${wa ? `<a class="btn wa wide" style="margin-bottom:14px" href="${esc(wa)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : ''}<div id="freqbox">${freqHTML(m.id, false)}</div>`, { member: m, freq: true });
+  openSheet(`${sheetHead(esc(m.name), 'Frequência (cada check-in conta como um treino)')}<div class="row" style="gap:8px;margin-bottom:14px">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : ''}<button class="btn sm ghost" data-act="ficha" data-id="${esc(m.id)}">👤 Ver ficha</button></div><div id="freqbox">${freqHTML(m.id, false)}</div>`, { member: m, freq: true });
 }
 
 function sheetSlots() {
@@ -2303,7 +2303,7 @@ function movesSum(d) {
 }
 function sheetCompAna(mid) {
   const m = memById(mid), cs = compsOf(mid);
-  openSheet(`${sheetHead('🏆 ' + esc(m?.name || ''), cs.length === 1 ? '1 competição' : cs.length + ' competições')}${compHero(mid, firstName(m?.name || ''))}${compAnalysis(cs, firstName(m?.name || ''))}<div class="group">Competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`, { member: mid });
+  openSheet(`${sheetHead('🏆 ' + esc(m?.name || ''), cs.length === 1 ? '1 competição' : cs.length + ' competições')}<button class="btn sm ghost" style="margin-bottom:12px" data-act="ficha" data-id="${esc(mid)}">👤 Ver ficha</button>${compHero(mid, firstName(m?.name || ''))}${compAnalysis(cs, firstName(m?.name || ''))}<div class="group">Competições</div><div class="list">${cs.map(c => compCard(c, false)).join('')}</div>`, { member: mid });
 }
 const compCatSelect = cur => { const other = cur && !COMP_CATS.includes(cur);
   return `<select name="category" data-change="compcat"><option value="">Escolha…</option>${COMP_CATS.map(k => `<option${k === cur ? ' selected' : ''}>${k}</option>`).join('')}<option value="__outra"${other ? ' selected' : ''}>✏️ Outra…</option></select>`; };
@@ -2379,34 +2379,52 @@ function sheetMember(m) {
       </form>`, {});
     return;
   }
-  const pending = !m.user_id;
+  const pending = !m.user_id, me = m.id === S.me.id, t = todayStr();
   const wa = waLink(m, `Oi, ${firstName(m.name)}! Tudo bem?`);
-  openSheet(`${sheetHead(esc(m.name), `${esc(m.email)}<br>🏅 No ${esc(GYM)} há <b>${esc(tenureTxt(joinedOf(m)))}</b>${m.joined_at ? '' : ' (pela data do cadastro)'} · cadastro no app em ${fmtShort(String(m.created_at || todayStr()).slice(0, 10))}`)}${m.checkin_blocked ? `<div class="alert" style="cursor:default"><span class="cake">🔒</span><span><b>Check-in bloqueado</b><br><span class="small">Toque em “Desbloquear check-in” lá embaixo para liberar.</span></span></div>` : ''}
+  const p = payInfo(m), f = freqStats(m.id), since = f.last ? dDiff(f.last, t) : null;
+  const prs = S.pr_results.filter(r => r.member_id === m.id), prDates = prs.map(r => (evById(r.event_id)?.date) || r.date || '').filter(Boolean).sort();
+  const cs = S.competitions.filter(c => c.member_id === m.id), pods = cs.filter(c => c.place && c.place <= 3).length, nxt = cs.filter(c => c.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const seen = seenDays(m), seenTxt = pending ? 'Ainda não entrou' : seen === Infinity ? 'Sem registro' : seen === 0 ? 'Abriu hoje' : seen === 1 ? 'Abriu ontem' : `Há ${seen} dias`;
+  const feels = S.wod_results.filter(r => r.member_id === m.id && r.feel).map(r => ({ r, d: wodById(r.wod_id)?.date || '' })).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5);
+  const tile = (act, icon, v, label, sub, extra = '') => `<button class="stat stat-btn hub" data-act="${act}" data-id="${esc(m.id)}"${extra}><div class="small">${icon} ${label}</div><div class="num">${v}</div><div class="small">${sub}</div><div class="small tap">ver ›</div></button>`;
+  const pills = [m.active ? '' : pill('down', 'Inativo'), m.is_admin ? pill('blue', 'Admin') : '', pending ? pill('gold', 'Convite pendente') : pill('up', 'Usa o app'), m.checkin_blocked ? pill('down', '🔒 Check-in bloqueado') : '', !m.is_admin ? payPill(m) : ''].filter(Boolean).join(' ');
+  openSheet(`${sheetHead(esc(m.name), `${esc(m.email)}<br>🏅 No ${esc(GYM)} há <b>${esc(tenureTxt(joinedOf(m)))}</b>${m.joined_at ? '' : ' (pela data do cadastro)'}${m.birth_date ? ` · 🎂 ${fmtShort(m.birth_date).slice(0, 5)}` : ''}`)}
+    <div class="row hub-pills">${pills}</div>
     ${wa ? `<a class="btn wa wide" style="margin-bottom:14px" href="${esc(wa)}" target="_blank" rel="noopener">Conversar no WhatsApp</a>` : ''}
+    <div class="stats hub-tiles">
+      ${!m.is_admin ? tile('pay', '💰', p.st === 'late' ? `<span style="color:var(--accent-text)">${p.days}d</span>` : m.paid_until ? fmtShort(m.paid_until).slice(0, 5) : '—', 'Mensalidade', p.st === 'late' ? 'atrasada · toque para registrar' : m.paid_until ? `pago até ${fmtShort(m.paid_until)}` : 'sem vencimento') : ''}
+      ${tile('freq-member', '📅', f.month, 'Treinos no mês', since == null ? 'ainda sem check-in' : since === 0 ? 'treinou hoje' : `último há ${plural(since, 'dia')}`)}
+      ${tile('evo-of', '📈', prs.length, 'PRs lançados', prDates.length ? `último em ${fmtShort(prDates[prDates.length - 1])}` : 'nenhum ainda')}
+      ${tile('comp-ana', '🏆', cs.filter(c => c.date <= t).length, 'Competições', nxt ? `próxima: ${esc(nxt.name)} (${fmtShort(nxt.date).slice(0, 5)})` : pods ? plural(pods, 'pódio') : 'nenhuma ainda')}
+    </div>
+    <div class="kcard hub-info">
+      <div class="row"><span>📱 App</span><b>${seenTxt}</b></div>
+      <div class="row"><span>🏋️ Treinos no ano</span><b>${f.days.filter(d => d.startsWith(t.slice(0, 4))).length}</b></div>
+      ${feels.length ? `<div class="row"><span>😊 Como tem se sentido</span><b>${feels.map(x => FEEL[x.r.feel][0]).join(' ')}</b></div>` : ''}
+      ${m.phone ? `<div class="row"><span>📞 WhatsApp</span><b>${esc(m.phone)}</b></div>` : ''}
+    </div>
     ${!m.is_admin ? payBox(m) : ''}
-    ${m.id !== S.me.id ? `<div class="invite"><div class="small">${pending ? 'Código de convite' : 'Já fez o primeiro acesso. Código usado'}</div><div class="code">${esc(m.invite_code)}</div>
+    ${!me ? `<div class="invite"><div class="small">${pending ? 'Código de convite' : 'Já fez o primeiro acesso. Código usado'}</div><div class="code">${esc(m.invite_code)}</div>
       ${pending ? `<div class="row" style="margin-top:12px"><a class="btn sm wa" href="${esc(waLink(m, inviteText(m)) || 'https://wa.me/?text=' + encodeURIComponent(inviteText(m)))}" target="_blank" rel="noopener">Enviar convite no WhatsApp</a>
       <button class="btn sm ghost" data-act="copy-invite">Copiar mensagem</button></div>` : ''}</div>` : ''}
+    <details class="moves hub-edit"><summary><span>✏️ Editar dados</span><small>Nome, WhatsApp, sexo, nascimento, entrada e vencimento</small></summary>
     <form data-form="member">
       <label class="f">Nome<input name="name" value="${esc(m.name)}" required></label>
       <label class="f">WhatsApp (com DDD)<input name="phone" type="tel" inputmode="tel" value="${esc(m.phone || '')}" placeholder="(11) 91234-5678"></label>
       <label class="f">Sexo (para o ranking)<select name="sex"><option value="">Não informar</option><option value="F"${m.sex === 'F' ? ' selected' : ''}>Feminino</option><option value="M"${m.sex === 'M' ? ' selected' : ''}>Masculino</option></select></label>
-      <div class="flabel" style="margin-top:6px">Datas</div>
       <label class="f">Data de nascimento<input type="date" name="birth_date" value="${esc(m.birth_date || '')}"></label>
-      <label class="f">Entrou no ${esc(GYM)} em<input type="date" name="joined_at" max="${todayStr()}" value="${esc(m.joined_at || '')}"></label>
+      <label class="f">Entrou no ${esc(GYM)} em<input type="date" name="joined_at" max="${t}" value="${esc(m.joined_at || '')}"></label>
       <label class="f">Vencimento da mensalidade (pago até)<input type="date" name="paid_until" value="${esc(m.paid_until || '')}"></label>
       <p class="small" style="margin-top:-6px">Depois dessa data, o aluno fica sem treino e sem check-in até você registrar o pagamento. Deixe em branco para quem não paga.</p>
       <button class="btn wide">Salvar</button>
-    </form>
-    <div class="list" style="margin-top:12px">
-      <button class="btn ghost wide" data-act="member-evo">Ver evolução</button>
-      <button class="btn ghost wide" data-act="member-freq">Ver frequência</button>
-      ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in' : '🔒 Bloquear check-in'}</button>` : ''}
-      ${m.id !== S.me.id ? `<button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? 'Tirar de administrador' : 'Tornar administrador(a)'}</button>` : ''}
-      ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>
-      <button class="btn danger wide" data-act="toggle-member">${m.active ? 'Desativar aluno' : 'Reativar aluno'}</button>
-      <button class="btn danger wide" data-act="del-member" style="margin-top:4px">🗑️ Excluir aluno de vez</button>` : ''}
-    </div>`, { member: m });
+    </form></details>
+    ${!me ? `<div class="group">⚙️ Ações</div><div class="list hub-acts">
+      <button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in e treino' : '🔒 Bloquear check-in e treino'}</button>
+      ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">🔑 ${pending ? 'Gerar novo código' : 'Resetar acesso (esqueceu a senha / trocou de e-mail)'}</button>` : ''}
+      <button class="btn ghost wide" data-act="toggle-admin">${m.is_admin ? '👤 Tirar de administrador' : '⭐ Tornar administrador(a)'}</button>
+      ${!m.is_admin ? `<button class="btn danger wide" data-act="toggle-member">${m.active ? '⏸️ Desativar aluno (cancelou)' : '▶️ Reativar aluno'}</button>
+      <button class="btn danger wide" data-act="del-member">🗑️ Excluir aluno de vez</button>` : ''}
+    </div>` : ''}`, { member: m });
 }
 
 /* ================= ações ================= */
@@ -2521,6 +2539,7 @@ const ACT = {
   'edit-wod-result': el => { const r = S.wod_results.find(x => x.id === el.dataset.id); sheetWodResult(wodById(r.wod_id), r.member_id, r); },
   'new-member': () => sheetMember(null),
   'open-member': el => sheetMember(memById(el.dataset.id)),
+  ficha: el => { const m = memById(el.dataset.id); if (m) sheetMember(m); },
   'evo-of': el => { if (!memById(el.dataset.id)) return; closeSheet(); S.tab = 'evo'; S.evoMember = el.dataset.id; S.evoMode = ''; S.view = null; render(); window.scrollTo(0, 0); },
   'member-evo': () => { const m = S.ctx.member; closeSheet(); S.tab = 'evo'; S.evoMember = m.id; S.view = null; render(); },
   'copy-invite': () => guard(async () => { await navigator.clipboard.writeText(inviteText(S.ctx.member)); toast('Mensagem copiada'); }),

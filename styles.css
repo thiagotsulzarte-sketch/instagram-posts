@@ -343,3 +343,14 @@ details.moves > input{margin-bottom:12px}
 .cal-leg{text-align:center;margin-top:10px}
 .mbar.best i{background:var(--gold)}
 .month-cmp{display:flex;flex-direction:column;gap:6px;font-size:14px;margin-top:8px}
+.hub-pills{gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.stats.hub-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat-btn.hub .num{font-size:26px;margin:4px 0 2px}
+.stat-btn.hub .small{overflow:hidden;text-overflow:ellipsis}
+.hub-info{padding:6px 14px;margin-bottom:14px}
+.hub-info .row{justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hub-info .row:last-child{border-bottom:0}
+.hub-info .row span{color:var(--muted)}
+.hub-edit{margin-bottom:14px}
+.hub-edit form{padding-bottom:12px}
+.hub-acts{gap:8px}
