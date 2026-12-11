@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 107;
+const APP_VERSION = 108;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2593,6 +2593,39 @@ function classView() {
     <div class="kcard klist">${c.days.map(x => `<div class="krow"><span class="kt">${WEEKDAYS[x.wd].slice(0, 3)}</span>${meter(x.avg, maxD, C_IN)}<span class="kn">${num1(x.avg)}</span></div>`).join('')}</div>
     <p class="small">Número = média de pessoas por aula. Use para decidir abrir turma nova nos horários cheios ou fazer promoção/mudar os vazios.</p>`;
 }
+/** Quanto cada aula rende em dinheiro: receita do mês ÷ check-ins do mês = valor de cada check-in; cada aula fica com a parte dela. */
+function slotMoney(k, upto) {
+  const d = empData(), t = todayStr(), last = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(), day = Math.min(last, upto || (k === t.slice(0, 7) ? +t.slice(8, 10) : last));
+  const from = k + '-01', to = `${k}-${pad2(day)}`, end = `${k}-${pad2(last)}`;
+  const cis = S.checkins.filter(c => c.date >= from && c.date <= to && c.time);
+  const act = S.members.filter(m => !m.is_admin && (joinedOf(m) || '') <= end && (m.left_at ? m.left_at >= from : m.active));
+  const rev = act.reduce((a, m) => a + (d.monthly(m) ?? (fee() || d.ticket)), 0) * day / last, per = cis.length ? rev / cis.length : 0;
+  const by = {}; cis.forEach(c => { by[c.time] = (by[c.time] || 0) + 1; });
+  return { k, rev, n: cis.length, per, by, day, part: day < last };
+}
+function slotMoneyView() {
+  const t = todayStr(), mk = t.slice(0, 7), months = [...new Set(S.checkins.map(c => c.date.slice(0, 7)))].sort();
+  if (!months.length) return '<div class="empty">Ainda não tem check-ins para calcular.</div>';
+  const pk = (() => { const d = new Date(mk + '-01T12:00'); d.setMonth(d.getMonth() - 1); return dstr(d).slice(0, 7); })();
+  const cur = slotMoney(mk), prev = slotMoney(pk), same = slotMoney(pk, cur.day), all = months.map(slotMoney);
+  const years = [...new Set(months.map(k => k.slice(0, 4)))].sort().reverse();
+  const yAvg = y => { const ys = all.filter(m => m.k.startsWith(y)), full = ys.filter(m => !m.part), xs = full.length ? full : ys; const o = {}; xs.forEach(m => Object.keys(m.by).forEach(h => { o[h] = (o[h] || 0) + m.by[h] * m.per / xs.length; })); return o; };
+  const ya = Object.fromEntries(years.map(y => [y, yAvg(y)]));
+  const times = [...new Set([...S.class_slots.map(x => x.time), ...all.flatMap(m => Object.keys(m.by))])].filter(Boolean).sort();
+  const money = (m, h) => (m.by[h] || 0) * m.per, cols = [cur, prev];
+  const rows = times.map(h => ({ h, v: [money(cur, h), money(prev, h)], s: money(same, h), y: years.map(y => ya[y][h] || 0) })).filter(r => r.v.some(Boolean) || r.y.some(Boolean));
+  const top = Math.max(1, ...rows.map(r => r.v[0])), r0 = v => v ? brl(Math.round(v)).replace(',00', '') : '–';
+  const diff = (a, b) => !b ? '' : `<small class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round((a - b) / b * 100))}%</small>`;
+  const best = rows.slice().sort((a, b) => b.v[0] - a.v[0])[0];
+  return `<p class="sub">Quanto cada horário rende, pela quantidade de check-ins. ${monthName(mk)} conta até hoje.</p>
+    <div class="stats"><div class="stat"><div class="num money">${brl(cur.per)}</div><div class="small">Cada check-in vale em ${MESES_LONGOS[+mk.slice(5, 7) - 1]}${prev.per ? `<br>${diff(cur.per, prev.per)} vs. ${brl(prev.per)} em ${MESES_LONGOS[+pk.slice(5, 7) - 1]}` : ''}</div></div>
+      ${best ? `<div class="stat"><div class="num">${esc(best.h)}</div><div class="small">Aula que mais rende · ${r0(best.v[0])} no mês</div></div>` : ''}</div>
+    <div class="group">💰 Quanto cada aula rende</div>
+    <table class="kt-table rs-table"><thead><tr><th>Aula</th><th class="now">${MES_CURTO[+mk.slice(5, 7) - 1]}*</th><th>${MES_CURTO[+pk.slice(5, 7) - 1]}</th>${years.map(y => `<th>Média ${y}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r => `<tr><td class="kt-time">${esc(r.h)}</td><td><span class="heat${r.v[0] === top && r.v[0] ? ' top' : ''}" style="--a:${Math.round(r.v[0] / top * 60)}%">${r0(r.v[0])}</span>${cur.part ? diff(r.v[0], r.s) : diff(r.v[0], r.v[1])}</td><td>${r0(r.v[1])}</td>${r.y.map(v => `<td>${r0(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total</td>${[cur, prev].map(m => `<td><b>${r0(m.rev && m.n ? m.rev : 0)}</b></td>`).join('')}${years.map(y => `<td><b>${r0(Object.values(ya[y]).reduce((a, b) => a + b, 0))}</b></td>`).join('')}</tr></tfoot></table>
+    <p class="small muted">* ${MESES_LONGOS[+mk.slice(5, 7) - 1]} até hoje (dia ${cur.day}); ▲▼ compara com o mesmo período de ${MESES_LONGOS[+pk.slice(5, 7) - 1]}. Conta: receita até hoje (${brl(cur.rev)}, valor mensal de cada aluno ativo, proporcional aos dias) ÷ ${plural(cur.n, 'check-in')} = ${brl(cur.per)} por check-in. Cada aula fica com os check-ins dela × esse valor. “Média do ano” = média por mês dos meses com check-in.</p>`;
+}
 function oppData() {
   const d = empData(), k = kpiData(), t = todayStr(), cs = classStats();
   const st = S.members.filter(m => !m.is_admin && m.active);
@@ -2642,9 +2675,10 @@ function empView() {
   if (!coach() || !S.me.is_owner) { S.tab = 'wod'; return wodsView(); }
   const mode = S.empMode || 'opp';
   const head = `<div class="row"><h1 class="h1">Empresa</h1></div>
-    <div class="seg">${[['opp', 'Oportunidades'], ['fin', 'Faturamento'], ['aulas', 'Aulas']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="empMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+    <div class="seg stack">${[['opp', '<i>💡</i>Oportunidades'], ['fin', '<i>💵</i>Faturamento'], ['aulas', '<i>⏰</i>Aulas'], ['rs', '<i>💰</i>R$ por aula']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="empMode" data-v="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'opp') return head + oppView();
   if (mode === 'aulas') return head + classView();
+  if (mode === 'rs') return head + slotMoneyView();
   return head + finView();
 }
 
