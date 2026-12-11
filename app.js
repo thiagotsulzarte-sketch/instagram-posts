@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 121;
+const APP_VERSION = 122;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -276,6 +276,7 @@ function buildDemo() {
     { id: 'n3', emoji: '🌎', title: 'Open 2027 vem aí!', body: null, event_date: null, created_at: dAgo(0) }],
     wod_likes: wods.filter(w => w.date <= dAgo(0)).flatMap((w, i) => ['m2', 'm3', 'm4', 'm5'].slice(0, 2 + (i % 3)).map(m => ({ id: `lk${w.id}${m}`, wod_id: w.id, member_id: m, created_at: w.date + 'T12:00:00' }))),
     checkin_cancels: [{ id: 'cc1', member_id: 'm3', date: dAgo(0), time: '19:10', checked_at: dAgo(0) + 'T09:12:00', by_coach: false, created_at: dAgo(0) + 'T17:40:00' },
+      { id: 'cc3', member_id: 'm1', date: dAgo(0), time: '17:00', checked_at: dAgo(0) + 'T08:02:00', by_coach: false, created_at: dAgo(0) + 'T15:31:00' },
       { id: 'cc2', member_id: 'm4', date: dAgo(0), time: '07:00', checked_at: dAgo(1) + 'T21:05:00', by_coach: false, created_at: dAgo(0) + 'T06:20:00' }] };
 }
 
@@ -1969,10 +1970,11 @@ function cancelBlock(d) {
   const hm = ts => ts ? new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
   const rows = xs.map(x => { const m = memById(x.member_id); if (!m) return '';
     const now = S.checkins.find(c => c.member_id === x.member_id && c.date === d && c.time !== x.time);
-    const tag = x.by_coach ? pill('eq', 'coach cancelou') : now ? pill('blue', `trocou p/ ${now.time}`) : pill('down', 'desistiu');
-    return `<button class="card" data-act="ficha" data-id="${esc(m.id)}"><div class="card-main"><div class="card-t">${esc(m.name)}</div><div class="card-s">Aula ${esc(x.time || '')} · marcou ${hm(x.checked_at)} · desfez ${hm(x.created_at)}</div></div>${tag}</button>`; }).join('');
+    const tag = x.by_coach ? pill('eq', 'coach tirou') : now ? pill('blue', '🔄 mudou') : pill('down', '✕ desistiu');
+    const what = x.by_coach ? `Coach tirou da aula das <b>${esc(x.time || '')}</b>` : now ? `Fez check-in às <b>${esc(x.time || '')}</b> → mudou para <b>${esc(now.time)}</b>` : `Desfez o check-in das <b>${esc(x.time || '')}</b> e não marcou outra aula`;
+    return `<button class="card" data-act="ficha" data-id="${esc(m.id)}"><div class="card-main"><div class="card-t">${esc(m.name)}</div><div class="card-s">${what}</div><div class="card-s small muted">marcou às ${hm(x.checked_at)} · ${now && !x.by_coach ? 'mudou' : 'desfez'} às ${hm(x.created_at)}</div></div>${tag}</button>`; }).join('');
   const quit = xs.filter(x => !x.by_coach && !S.checkins.some(c => c.member_id === x.member_id && c.date === d && c.time !== x.time)).length;
-  return `<details class="cancel-box"${quit ? ' open' : ''}><summary>↩️ Desfizeram o check-in <b>${xs.length}</b>${quit ? ` · ${plural(quit, 'desistência', 'desistências')}` : ''}</summary><div class="list" style="margin-top:8px">${rows}</div></details>`;
+  return `<details class="cancel-box"${quit ? ' open' : ''}><summary>↩️ Desfizeram o check-in <b>${xs.length}</b>${quit ? ` · ${plural(quit, 'desistiu', 'desistiram')}` : ''}${xs.length - quit ? ` · ${xs.length - quit} ${xs.length - quit === 1 ? 'mudou' : 'mudaram'}` : ''}</summary><div class="list" style="margin-top:8px">${rows}</div></details>`;
 }
 /** Presença: dias com aula no box (pelos horários + dias especiais) x dias que a pessoa veio. Conta a partir do 1º check-in dela. */
 function presence(mid, from, to) {
