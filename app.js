@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 83;
+const APP_VERSION = 84;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -873,6 +873,31 @@ const fName = n => firstName(nameKey(n));
 const achMsg = (m, a) => `Parabéns, ${fName(m.name)}! 🎉 ${skillOf(a.skill).emoji} ${skillOf(a.skill).name}! Que orgulho ver sua evolução no ${GYM}. Bora pra próxima! 💪`;
 const achNew = () => coach() ? S.achievements.filter(a => !a.coach_ack_at && a.member_id !== S.me.id && daysSince(a.date) <= 30).sort((a, b) => b.date.localeCompare(a.date)) : [];
 
+/** Conquistas automáticas: quem já tem PR do movimento já sabe fazer.
+   Chave = nome do movimento sem o "(máx. reps)"; cada item = [conquista, valor mínimo opcional]. */
+const PR_SKILL = { 'pull-up': [['pullup']], 'strict pull-up': [['strict_pullup'], ['pullup']], 'chest to bar': [['c2b'], ['pullup']], 'toes to bar': [['t2b']],
+  'bar muscle-up': [['bmu']], 'ring muscle-up': [['rmu']], 'handstand push-up': [['hspu']], 'strict hspu': [['strict_hspu'], ['hspu']], 'handstand walk': [['hs_walk']],
+  'wall walk': [['wall_walk']], 'rope climb': [['rope']], 'pistol': [['pistol']], 'flexao': [['pushup']], 'double under': [['du'], ['du10', 10], ['du50', 50]],
+  'corrida 1 km': [['run1k']], 'corrida 5 km': [['run1k'], ['run5k']], 'remo 2000 m': [['row2k']], 'murph': [['murph']], 'deadlift': [['dl100', 100]],
+  'squat snatch': [['squat_snatch']], 'clean and jerk': [['clean_jerk']] };
+const prKey = n => String(n || '').replace(/\s*\(.*\)\s*$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+function achAuto(mid) {
+  const got = {}, add = (skill, date, why) => { if (date && (!got[skill] || date < got[skill].date)) got[skill] = { id: `auto:${mid}:${skill}`, member_id: mid, skill, date, auto: why }; };
+  S.pr_results.filter(r => r.member_id === mid).forEach(r => { const mv = movById(resMov(r)), rules = mv && PR_SKILL[prKey(mv.name)]; if (!rules) return;
+    rules.forEach(([k, min]) => { if (!min || Number(r.value) >= min) add(k, resDate(r), `pelo seu PR de ${mv.name.replace(/\s*\(.*\)\s*$/, '')}`); }); });
+  const comp = S.competitions.filter(c => c.member_id === mid && c.date <= todayStr()).map(c => c.date).sort()[0]; add('first_comp', comp, 'pela sua primeira competição registrada');
+  return Object.values(got);
+}
+/** Todas as conquistas da pessoa: as lançadas + as automáticas (sem repetir). */
+const achOf = mid => { const real = S.achievements.filter(a => a.member_id === mid), has = new Set(real.map(a => a.skill)); return real.concat(achAuto(mid).filter(a => !has.has(a.skill))); };
+/** Depois de salvar um PR: se liberou conquista nova, comemora. */
+function achCheckNew(mid, before) {
+  const xs = achOf(mid).filter(a => !before.has(a.skill)); if (!xs.length) return false;
+  const s = skillOf(xs[0].skill);
+  if (mid === S.me.id) celebrate(s.emoji, 'Conquista desbloqueada! 🎉', `Seu PR liberou <b>${esc(s.name)}</b>${xs.length > 1 ? ` e mais ${xs.length - 1}` : ''}!<br>Confira em Evolução › Conquistas.`);
+  else toast(`${s.emoji} ${fName(memById(mid)?.name)} desbloqueou ${s.name}!`);
+  return true;
+}
 function achAlertCard() {
   const xs = achNew(); if (!xs.length) return '';
   const who = [...new Set(xs.map(a => fName(memById(a.member_id)?.name)))];
@@ -889,15 +914,15 @@ function sheetAchAlerts() {
 }
 
 function achPanel(mid) {
-  const own = mid === S.me.id, mine = S.achievements.filter(a => a.member_id === mid), has = new Map(mine.map(a => [a.skill, a]));
+  const own = mid === S.me.id, mine = achOf(mid), has = new Map(mine.map(a => [a.skill, a]));
   const n = SKILL_LIST.filter(s => has.has(s.key)).length, tot = SKILL_LIST.length;
   const customs = mine.filter(a => !SKILL_LIST.some(s => s.key === a.skill));
   const recent = [...mine].sort((a, b) => b.date.localeCompare(a.date))[0];
   let h = `<div class="ach-head"><div class="ach-big">🏅 ${n + customs.length}</div><div><b>${own ? 'Suas conquistas' : 'Conquistas de ' + esc(fName(memById(mid)?.name))}</b><div class="small">${n} de ${tot} do painel${customs.length ? ` + ${customs.length} extra${customs.length > 1 ? 's' : ''}` : ''}${recent ? ` · última: ${esc(skillOf(recent.skill).name)} (${fmtShort(recent.date).slice(0, 5)})` : ''}</div>
     <div class="year-bar"><i style="width:${Math.round(n / tot * 100)}%"></i></div></div></div>`;
-  h += `<p class="sub">${own ? 'Conseguiu algo pela primeira vez? Toque na conquista e desbloqueie! 🔓' : 'Toque numa conquista para lançar para este aluno.'}</p>`;
+  h += `<p class="sub">${own ? 'Conseguiu algo pela primeira vez? Toque na conquista e desbloqueie! 🔓 As marcadas com ⚡ vieram sozinhas dos seus PRs.' : 'Toque numa conquista para lançar para este aluno. ⚡ = veio sozinha dos PRs.'}</p>`;
   const medal = s => { const a = has.get(s.key);
-    return a ? `<button class="medal on" data-act="ach-open" data-id="${esc(a.id)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">✓ ${fmtShort(a.date)}</span></button>`
+    return a ? `<button class="medal on" data-act="ach-open" data-id="${esc(a.id)}" data-m="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">${a.auto ? '⚡' : '✓'} ${fmtShort(a.date)}</span></button>`
       : `<button class="medal" data-act="ach-new" data-k="${esc(s.key)}" data-id="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">🔒 bloqueada</span></button>`; };
   SKILLS.forEach(([cat, xs]) => { const got = xs.filter(([k]) => has.has(k)).length;
     h += `<div class="group">${cat} <small>${got}/${xs.length}</small></div><div class="medals">${xs.map(([key]) => medal(skillOf(key))).join('')}</div>`; });
@@ -910,7 +935,7 @@ function achRanking() {
   const inP = d => d && (yr ? d.slice(0, 4) === y : d.slice(0, 7) === m);
   const cs = yr ? S.challenges.filter(c => c.start_date.slice(0, 4) === y || c.end_date.slice(0, 4) === y) : chActive();
   const P = new Map(), get = id => { if (!P.has(id)) P.set(id, { id, skills: 0, ch: 0, dia: 0 }); return P.get(id); };
-  S.achievements.filter(a => inP(a.date)).forEach(a => { get(a.member_id).skills++; });
+  S.members.filter(m => m.active).forEach(m => achOf(m.id).filter(a => inP(a.date)).forEach(() => { get(m.id).skills++; }));
   const cycles = {}; cs.forEach(c => { (cycles[c.start_date] ||= []).push(c); });
   Object.values(cycles).forEach(cc => { const done = {}; cc.forEach(c => { const by = {}; S.challenge_entries.filter(e => e.challenge_id === c.id && e.status === 'ok').forEach(e => { (by[e.member_id] ||= []).push(e); });
     Object.entries(by).forEach(([mid, es]) => { if (chAgg(c, es) >= c.goal) { get(mid).ch++; done[mid] = (done[mid] || 0) + 1; } }); });
@@ -941,6 +966,7 @@ function sheetAchNew(key, mid) {
 function sheetAch(a) {
   const s = skillOf(a.skill), m = memById(a.member_id), own = a.member_id === S.me.id, admin = coach();
   const wa = admin && !own && m && waLink(m, achMsg(m, a));
+  if (a.auto) { openSheet(`<div class="ach-show"><div class="ach-emo">${s.emoji}</div>${sheetHead(esc(s.name), `${own ? 'Desbloqueada' : esc(m?.name || '') + ' desbloqueou'} em ${fmtDate(a.date)}`)}<p class="small">⚡ Veio sozinha ${esc(own ? a.auto : a.auto.replace('seu ', '').replace('sua ', ''))}. Quem já tem PR do movimento já sabe fazer!</p></div>`); return; }
   openSheet(`<div class="ach-show"><div class="ach-emo">${s.emoji}</div>${sheetHead(esc(s.name), `${own ? 'Desbloqueada' : esc(m?.name || '') + ' desbloqueou'} em ${fmtDate(a.date)}`)}</div>
     ${a.notes ? `<div class="kcard">“${esc(a.notes)}”</div>` : ''}
     ${admin && !own ? `<div class="row" style="gap:8px;margin:12px 0">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener" data-act="ach-ack" data-id="${esc(a.id)}">${a.coach_ack_at ? 'Mandar de novo' : 'Parabenizar no WhatsApp'}</a>` : ''}${a.coach_ack_at ? pill('up', '✓ Você já parabenizou') : `<button class="btn sm ghost" data-act="ach-ack" data-id="${esc(a.id)}">✓ Já falei</button>`}<button class="btn sm ghost" data-act="ficha" data-id="${esc(a.member_id)}">👤 Ver ficha</button></div>` : ''}
@@ -2845,7 +2871,7 @@ const ACT = {
   'ach-ack': el => guard(async () => { const fromAch = !!S.ctx?.ach; await DB.update('achievements', el.dataset.id, { coach_ack_at: new Date().toISOString() }); await refresh();
     if (fromAch) { const a = S.achievements.find(x => x.id === el.dataset.id); if (a) sheetAch(a); } else sheetAchAlerts(); if (el.tagName !== 'A') toast('Anotado ✓'); }),
   'ach-new': el => sheetAchNew(el.dataset.k, el.dataset.id),
-  'ach-open': el => { const a = S.achievements.find(x => x.id === el.dataset.id); if (a) sheetAch(a); },
+  'ach-open': el => { const a = S.achievements.find(x => x.id === el.dataset.id) || (el.dataset.m && achOf(el.dataset.m).find(x => x.id === el.dataset.id)); if (a) sheetAch(a); },
   'ach-del': el => guard(async () => { if (!confirm('Desfazer esta conquista?')) return; await DB.remove('achievements', el.dataset.id); closeSheet(); await refresh(); }),
   'ach-of': el => { if (!memById(el.dataset.id)) return; closeSheet(); S.tab = 'evo'; S.evoMember = el.dataset.id; S.evoMode = 'skills'; S.view = null; render(); window.scrollTo(0, 0); },
   'ch-open': el => { const c = S.challenges.find(x => x.id === el.dataset.id); if (c) sheetChallenge(c); },
@@ -2980,7 +3006,9 @@ const FORM = {
     const prevBest = bestOf(unit, history(member_id, mv.id, isLoad(mv) ? seriesKey(row) : '').filter(r => r.event_id !== event.id));
     if (existing) { const { event_id, member_id: _m, ...patch } = row; await DB.update('pr_results', existing.id, patch); }
     else await DB.upsert('pr_results', row, 'event_id,member_id');
+    const before = new Set(achOf(member_id).map(a => a.skill));
     closeSheet(); await refresh();
+    if (!existing && achCheckNew(member_id, before)) return;
     toast(prevBest && isBetter(unit, row.value, prevBest.value) ? `Novo recorde! ${deltaTxt(unit, row.value, prevBest.value)}` : 'Resultado salvo');
   },
   async old(fd) {
@@ -2995,7 +3023,9 @@ const FORM = {
     const row = { movement_id: mv.id, date, notes, ...data };
     if (existing) await DB.update('pr_results', existing.id, row);
     else await DB.insert('pr_results', { member_id: member, event_id: null, ...row });
+    const before = new Set(achOf(member).map(a => a.skill));
     closeSheet(); await refresh();
+    if (!existing && achCheckNew(member, before)) return;
     toast(prevBest && isBetter(unit, data.value, prevBest.value) ? `Novo recorde! ${deltaTxt(unit, data.value, prevBest.value)}` : 'PR salvo');
   },
   async pay(fd) {
