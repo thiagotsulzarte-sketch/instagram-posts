@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 106;
+const APP_VERSION = 107;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3100,7 +3100,7 @@ const COMP_FORMATS = ['Individual', 'Dupla', 'Dupla mista', 'Trio', 'Time'];
 const COMP_RATING = { 5: '🤩 Amei', 4: '😀 Gostei muito', 3: '🙂 Foi ok', 2: '😕 Não curti muito', 1: '😣 Não gostei' };
 const COMP_MOVES = ['Muscle-up', 'Bar muscle-up', 'Pull-up', 'Chest to bar', 'Toes to bar', 'Rope climb', 'Handstand push-up', 'Handstand walk', 'Double under',
   'Wall ball', 'Thruster', 'Snatch', 'Clean', 'Clean and jerk', 'Deadlift', 'Front squat', 'Overhead squat', 'Burpee', 'Box jump', 'Pistol',
-  'Dumbbell', 'Kettlebell', 'Corrida', 'Remo', 'Sled', 'Fôlego (cardio)', 'Força / carga pesada', 'Ginástica', 'Estratégia / ritmo', 'Cabeça / nervosismo'];
+  'Dumbbell', 'Kettlebell', 'Corrida', 'Remo', 'Fôlego (cardio)', 'Força / carga pesada', 'Ginástica', 'Estratégia / ritmo', 'Cabeça / nervosismo'];
 /** Formato: o que a pessoa escolheu ou, nos registros antigos, o que dá para ler da categoria. */
 const fmtOf = c => c.format || (/mista/i.test(c.category || '') ? 'Dupla mista' : /dupla/i.test(c.category || '') ? 'Dupla' : /trio/i.test(c.category || '') ? 'Trio' : /\b(time|equipe|team)\b/i.test(c.category || '') ? 'Time' : /individual/i.test(c.category || '') ? 'Individual' : '');
 /** "À frente de X% dos atletas" (precisa do total); null se não dá para calcular. */
