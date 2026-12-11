@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 104;
+const APP_VERSION = 105;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -969,6 +969,21 @@ const LIFTS = {
   thr: { key: 'thr', emoji: '🌀', name: 'Thruster', mv: ['thruster'], kg: [30, 40, 50, 60, 70, 80, 90, 100] },
   bench: { key: 'bench', emoji: '🛏️', name: 'Bench Press', mv: ['bench press'], kg: [40, 60, 80, 100, 120, 140] },
 };
+/** Cardio: tempo máximo (segundos) ou distância mínima (metros). O app libera pelo PR; melhor marca libera as mais fáceis também. */
+const mmss = x => `${Math.floor(x / 60)}${x % 60 ? `:${pad2(x % 60)}` : ''}`;
+const CARDIO = [
+  { key: 'r200', emoji: '⚡', mv: 'corrida 200 m', t: [60, 50, 45, 40], name: x => `200 m em menos de ${x} s` },
+  { key: 'r400', emoji: '💨', mv: 'corrida 400 m', t: [120, 105, 90, 80], name: x => `400 m em menos de ${mmss(x)} min` },
+  { key: 'r1k', emoji: '👟', mv: 'corrida 1 km', t: [420, 360, 300, 270, 240], name: x => `1 km em menos de ${mmss(x)} min (pace ${mmss(x)})` },
+  { key: 'r2k', emoji: '🏃', mv: 'corrida 2 km', t: [840, 720, 600, 540, 480], name: x => `2 km em menos de ${mmss(x)} min` },
+  { key: 'r5k', emoji: '🏃‍♀️', mv: 'corrida 5 km', t: [2100, 1800, 1500, 1320], name: x => `5 km em menos de ${mmss(x)} min` },
+  { key: 'rw500', emoji: '🚣', mv: 'remo 500 m', t: [120, 110, 100, 95], name: x => `Remo 500 m em menos de ${mmss(x)} min` },
+  { key: 'rw1k', emoji: '🚣‍♀️', mv: 'remo 1000 m', t: [270, 240, 220], name: x => `Remo 1.000 m em menos de ${mmss(x)} min` },
+  { key: 'rw2k', emoji: '🛶', mv: 'remo 2000 m', t: [540, 510, 480, 450], name: x => `Remo 2.000 m em menos de ${mmss(x)} min` },
+  { key: 'rw30', emoji: '⏱️', mv: 'remo 30 min', d: [1, 6000, 7000, 8000], name: x => x === 1 ? 'Remar 30 min sem parar' : `Remo 30 min: ${x.toLocaleString('pt-BR')} m` },
+  { key: 'rn30', emoji: '⏳', mv: 'corrida 30 min', d: [1, 5000, 6000], name: x => x === 1 ? 'Correr 30 min sem parar' : `Corrida 30 min: ${x.toLocaleString('pt-BR')} m` },
+];
+const cardioKeys = c => (c.t || c.d).map(x => `${c.key}_${x}`);
 const LIFT_CATS = [['🦍 Cargas · Agachamento', ['squat', 'fsq', 'ohs']], ['🔩 Cargas · Deadlift', ['dl']], ['⚡ Cargas · Olímpicos', ['clean', 'snatch', 'cj', 'jerk']], ['💪 Cargas · Press', ['sp', 'pp', 'thr', 'bench']]];
 const SKILLS = [
   ['🤸 Ginástica', [['pullup', '🙌', 'Primeiro Pull-up'], ['strict_pullup', '💪', 'Strict Pull-up'], ['pullup10', '🔟', '10 Pull-ups seguidos'], ['c2b', '🔝', 'Chest to Bar'], ['t2b', '🦶', 'Toes to Bar (pé na barra)'], ['t2b10', '🦿', '10 Toes to Bar seguidos'],
@@ -984,6 +999,7 @@ const SKILLS = [
   ['🏆 Competições', [['first_comp', '🏆', 'Primeira competição'], ['open', '🌎', 'Fazer o CrossFit Open'], ['open_rx', '🔥', 'Open no RX'], ['comp_team', '🤝', 'Competir em dupla ou time'], ['comp_rx', '💯', 'Competir na categoria RX'],
     ['comp_podium', '🥇', 'Primeiro pódio'], ['comp_win', '👑', 'Campeão(ã) de uma competição'], ['comp5', '🎪', '5 competições']]],
   ['🏃 Corrida e cardio', [['run1k', '👟', '1 km sem parar'], ['run5k', '🏃', 'Primeiros 5 km'], ['run10k', '🏃‍♂️', 'Primeiros 10 km'], ['row2k', '🚣', '2.000 m de remo']]],
+  ['⏱️ Cardio · tempo e pace', CARDIO.flatMap(c => (c.t || c.d).map(x => [`${c.key}_${x}`, c.emoji, c.name(x)]))],
   ['📅 Frequência', [['first_ci', '👋', 'Primeiro check-in'], ['ck10', '🔟', '10 treinos no box'], ['ck25', '🎈', '25 treinos no box'], ['ck50', '5️⃣', '50 treinos no box'], ['ck75', '🎯', '75 treinos no box'], ['ck100', '💯', '100 treinos no box'],
     ['ck150', '🚀', '150 treinos no box'], ['ck200', '🏆', '200 treinos no box'], ['ck250', '🏅', '250 treinos no box'], ['ck300', '🛡️', '300 treinos no box'], ['ck500', '🏟️', '500 treinos no box'], ['ck1000', '👑', '1.000 treinos no box'],
     ['early10', '🌅', 'Madrugador: 10 treinos até 7h'], ['early50', '🐓', 'Madrugador raiz: 50 treinos até 7h'], ['night10', '🌙', 'Noturno: 10 treinos depois das 19h'], ['night50', '🦉', 'Coruja: 50 treinos depois das 19h'],
@@ -1022,6 +1038,11 @@ const PR_SKILL = { 'pull-up': [['pullup'], ['pullup10', 10]], 'strict pull-up': 
   'fran': [['fran'], ['fran5', 0, 300]], 'grace': [['grace']], 'helen': [['helen']], 'cindy': [['cindy'], ['cindy20', 20000]], 'amanda': [['amanda']], 'eva': [['eva']], 'chelsea': [['chelsea']], 'diane': [['diane']], 'isabel': [['isabel']], 'karen': [['karen']], 'annie': [['annie']],
   'jackie': [['jackie']], 'elizabeth': [['elizabeth']], 'nancy': [['nancy']], 'kelly': [['kelly']], 'mary': [['mary']], 'linda': [['linda']],
   'murph': [['murph'], ['murph60', 0, 3600]], 'dt': [['dt']], 'michael': [['michael']], 'jt': [['jt']], 'randy': [['randy']], 'nate': [['nate']], 'badger': [['badger']], 'bull': [['bull']], 'kalsu': [['kalsu']], 'loredo': [['loredo']] };
+CARDIO.forEach(c => { PR_SKILL[c.mv] = [...(PR_SKILL[c.mv] || []), ...(c.t ? c.t.map(x => [`${c.key}_${x}`, 0, x]) : c.d.map(x => [`${c.key}_${x}`, x]))]; });
+/** Escadas: ter um degrau libera os de baixo (ex.: Overhead Squat 80 kg libera 30…70 kg). */
+const LADDERS = [...Object.values(LIFTS).map(l => l.kg.map(k => l.key + k)), ...CARDIO.map(cardioKeys),
+  ['du', 'du10', 'du50', 'du100'], ['pullup', 'pullup10'], ['pullup', 'strict_pullup'], ['pullup', 'c2b'], ['t2b', 't2b10'], ['bmu', 'bmu5'], ['hspu', 'hspu10'], ['hspu', 'strict_hspu'], ['pushup', 'pushup20'], ['run1k', 'run5k', 'run10k']];
+const BELOW = {}; LADDERS.forEach(xs => xs.forEach((k, i) => { BELOW[k] = [...new Set([...(BELOW[k] || []), ...xs.slice(0, i)])]; }));
 Object.values(LIFTS).forEach(l => l.mv.forEach(m => { PR_SKILL[m] = [...(PR_SKILL[m] || []), ...l.kg.map(k => [l.key + k, k])]; }));
 const prKey = n => String(n || '').replace(/\s*\(.*\)\s*$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 function achAuto(mid) {
@@ -1090,7 +1111,10 @@ function achAuto(mid) {
   return Object.values(got);
 }
 /** Todas as conquistas da pessoa: as lançadas + as automáticas (sem repetir). */
-const achOf = mid => { const real = S.achievements.filter(a => a.member_id === mid), has = new Set(real.map(a => a.skill)); return real.concat(achAuto(mid).filter(a => !has.has(a.skill))); };
+const achOf = mid => { const real = S.achievements.filter(a => a.member_id === mid), has = new Set(real.map(a => a.skill)), all = real.concat(achAuto(mid).filter(a => !has.has(a.skill)));
+  const got = new Set(all.map(a => a.skill)), extra = [];
+  const walk = a => (BELOW[a.skill] || []).forEach(k => { if (got.has(k) || !skillOf(k)) return; got.add(k); const x = { id: `auto:${mid}:${k}`, member_id: mid, skill: k, date: a.date, auto: `porque você já tem ${skillOf(a.skill)?.name || ''}` }; extra.push(x); walk(x); });
+  all.forEach(walk); return all.concat(extra); };
 /** Aviso de conquista nova: aparece uma vez (guardado no banco), depois a conquista fica só na aba Conquistas. */
 async function achSeen(keys) { if (!keys.length || !S.me) return; S.me.ach_seen = [...new Set([...(S.me.ach_seen || []), ...keys])]; try { await DB.rpc('mark_ach_seen', { p_keys: keys }); } catch { /* tenta de novo na próxima */ } }
 /** Conquistas novas que o aluno ainda não viu (aparecem como card de parabéns na tela principal). */
