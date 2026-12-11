@@ -653,3 +653,10 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .news-more{width:100%;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:6px 0 4px;cursor:pointer}
 .news-empty{width:100%;border:1px dashed var(--line,#333);background:none;color:var(--muted);font:inherit;font-size:14px;padding:12px;border-radius:14px;margin:0 0 14px;cursor:pointer}
 .news-body{font-size:16px;line-height:1.5;white-space:normal}
+/* notícias: vermelho da marca, mesmo estilo do card de desafios */
+.news-card:not(.flat){border:1px solid color-mix(in srgb,var(--blue) 70%,transparent);background:linear-gradient(160deg,color-mix(in srgb,var(--blue) 18%,var(--surface)),var(--surface) 70%)}
+.news-card:not(.flat) .news-h b{color:#ff6b5e;font-size:16px;letter-spacing:.2px}
+.news-card:not(.flat) .news-row{border-top-color:color-mix(in srgb,var(--blue) 25%,transparent)}
+.news-live{width:8px;height:8px;border-radius:50%;background:#ff6b5e;margin-left:8px;box-shadow:0 0 0 0 rgba(255,107,94,.6);animation:newsPulse 1.8s infinite}
+@keyframes newsPulse{70%{box-shadow:0 0 0 7px rgba(255,107,94,0)}100%{box-shadow:0 0 0 0 rgba(255,107,94,0)}}
+.news-d.soon{background:var(--blue);color:#fff}

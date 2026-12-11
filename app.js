@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 116;
+const APP_VERSION = 117;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1385,7 +1385,7 @@ const newsRow = n => `<button class="news-row" data-act="news-open" data-id="${e
 function newsCard() {
   const xs = newsLive(), admin = coach();
   if (!xs.length) return admin ? `<button class="news-empty" data-act="news-edit">📣 Nenhuma notícia para os alunos · <b>+ criar</b></button>` : '';
-  return `<div class="news-card"><div class="news-h"><b>📣 Notícias do box</b><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="news-edit">+ Nova</button>' : ''}</div>
+  return `<div class="news-card"><div class="news-h"><b>📣 Notícias do box</b>${xs.some(n => n.event_date && n.event_date <= addDays(1)) ? '<span class="news-live" title="Tem evento chegando"></span>' : ''}<span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="news-edit">+ Nova</button>' : ''}</div>
     ${xs.slice(0, 3).map(newsRow).join('')}${xs.length > 3 ? `<button class="news-more" data-act="news-all">Ver todas (${xs.length}) ›</button>` : ''}</div>`;
 }
 function sheetNewsAll() {
