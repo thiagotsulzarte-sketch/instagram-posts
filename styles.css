@@ -412,3 +412,5 @@ details.moves > input{margin-bottom:12px}
 .tm{font-size:.95em;margin-left:2px}
 .perk-list{display:grid;gap:8px;padding:10px 2px 4px;font-size:14px;line-height:1.4}
 details.perks{margin:8px 0 4px}
+.ci-hl{display:inline-block;border-radius:8px;padding:0 7px;font-weight:700;line-height:1.6;margin:1px 0}
+.ci-hl.diamond{background:#7fdcff;color:#06202b}.ci-hl.gold{background:var(--gold);color:#111}.ci-hl.silver{background:#cfd4da;color:#111}

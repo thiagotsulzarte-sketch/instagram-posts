@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 79;
+const APP_VERSION = 80;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -987,6 +987,14 @@ function tierMaps() {
 const tm = (mid, name) => { const t = (mid && tierMaps().byId.get(mid)) || (name && tierMaps().byName.get(name)); return t ? ` <span class="tm" title="${t[2]} no desafio">${t[1]}</span>` : ''; };
 const iAmDiamond = () => !!S.me && tierMaps().byId.get(S.me.id)?.[0] === 'diamond';
 const canSeeWod = date => wodReleased(date) || iAmDiamond();
+/** Lista do check-in: Diamante, Ouro e Prata primeiro e com fundo colorido; o resto continua simples. */
+function ciNames(names, admin) {
+  const top = { diamond: 0, gold: 1, silver: 2 }, tOf = n => tierMaps().byName.get(n), r = n => top[tOf(n)?.[0]] ?? 3;
+  return [...names].map((n, i) => ({ n, i })).sort((a, b) => r(a.n) - r(b.n) || a.i - b.i).map(({ n }) => {
+    const t = tOf(n), you = !admin && n === S.me.name, label = esc(n) + (t ? ' ' + t[1] : '') + (you ? ' (você)' : '');
+    return t && t[0] in top ? `<span class="ci-hl ${t[0]}">${label}</span>` : you ? `<b>${label}</b>` : label;
+  }).join(' · ');
+}
 function chValidateCard() {
   const n = chPend().length; if (!n) return '';
   return `<button class="alert ch-alert" data-act="ch-validate"><span class="cake">✅</span><span><b>${plural(n, 'lançamento')} de desafio para validar</b><br><span class="small">Toque para conferir e validar</span></span><span class="spacer"></span>›</button>`;
@@ -1208,8 +1216,8 @@ function checkinView() {
       : (S.ciNames?.[date]?.[s.time] || (mine ? [S.me.name] : []));
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
       <div class="card-main"><div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
-      ${admin ? `<div class="names">${names.length ? names.map(n => esc(n) + tm(null, n)).join(' · ') : '<span class="small">Ninguém fez check-in.</span>'}</div>`
-        : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === t && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${names.map(n => n === S.me.name ? `<b>${esc(n)}${tm(null, n)} (você)</b>` : esc(n) + tm(null, n)).join(' · ')}</div>`
+      ${admin ? `<div class="names">${names.length ? ciNames(names, true) : '<span class="small">Ninguém fez check-in.</span>'}</div>`
+        : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === t && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${ciNames(names)}</div>`
         : date === t && !isClosed ? '<div class="names"><span class="small">Ninguém marcou ainda. Seja o primeiro! 💪</span></div>' : ''}</div>`;
   }).join('')}</div>`;
   if (!admin) h += `<h2 class="h2">Sua frequência</h2>${freqHTML(S.me.id, true)}`;
