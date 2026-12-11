@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 84;
+const APP_VERSION = 85;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -861,11 +861,21 @@ function wodsView() {
 /* ---- Conquistas de habilidade (primeiro Toes to Bar, primeiros 5 km...) ----
    Cada aluno desbloqueia uma vez cada conquista. O coach recebe aviso para mandar parabéns. */
 const SKILLS = [
-  ['🤸 Ginástica', [['pullup', '🙌', 'Primeiro Pull-up'], ['strict_pullup', '💪', 'Strict Pull-up'], ['c2b', '🔝', 'Chest to Bar'], ['t2b', '🦶', 'Toes to Bar (pé na barra)'], ['bmu', '🦅', 'Bar Muscle-up'], ['rmu', '💍', 'Ring Muscle-up'], ['ring_dip', '⭕', 'Ring Dip'], ['hspu', '🙃', 'Handstand Push-up'], ['strict_hspu', '🧱', 'Strict HSPU'], ['hs_hold', '🤸', 'Parada de mão (30 s)'], ['hs_walk', '🚶', 'Handstand Walk'], ['wall_walk', '🧗‍♀️', 'Wall Walk'], ['rope', '🪢', 'Subida na corda'], ['legless_rope', '🧗', 'Corda sem pernas'], ['pistol', '🦵', 'Pistol'], ['pushup', '💥', 'Flexão completa']]],
-  ['➰ Pular corda', [['du', '➰', 'Primeiro Double Under'], ['du10', '🔁', '10 Double Unders seguidos'], ['du50', '🌀', '50 Double Unders seguidos']]],
-  ['🏃 Corrida e cardio', [['run1k', '👟', '1 km sem parar'], ['run5k', '🏃', 'Primeiros 5 km'], ['run10k', '🏃‍♂️', 'Primeiros 10 km'], ['row2k', '🚣', '2.000 m de remo'], ['murph', '🎖️', 'Primeiro Murph']]],
-  ['🏋️ Força', [['bw_squat', '🏋️', 'Agachar o próprio peso'], ['dl100', '🔩', 'Deadlift 100 kg'], ['squat_snatch', '⚡', 'Snatch agachado'], ['clean_jerk', '🏋️‍♀️', 'Clean & Jerk']]],
-  ['🔥 No box', [['first_rx', '🔥', 'Primeiro treino RX'], ['first_comp', '🏆', 'Primeira competição'], ['month_full', '📅', '1 mês sem faltar']]]
+  ['🤸 Ginástica', [['pullup', '🙌', 'Primeiro Pull-up'], ['strict_pullup', '💪', 'Strict Pull-up'], ['pullup10', '🔟', '10 Pull-ups seguidos'], ['c2b', '🔝', 'Chest to Bar'], ['t2b', '🦶', 'Toes to Bar (pé na barra)'], ['t2b10', '🦿', '10 Toes to Bar seguidos'],
+    ['bmu', '🦅', 'Bar Muscle-up'], ['bmu5', '🪽', '5 Bar Muscle-ups seguidos'], ['rmu', '💍', 'Ring Muscle-up'], ['ring_dip', '⭕', 'Ring Dip'], ['hspu', '🙃', 'Handstand Push-up'], ['hspu10', '🤯', '10 HSPU seguidos'], ['strict_hspu', '🧱', 'Strict HSPU'],
+    ['hs_hold', '🤸', 'Parada de mão (30 s)'], ['hs_walk', '🚶', 'Handstand Walk'], ['wall_walk', '🧗‍♀️', 'Wall Walk'], ['rope', '🪢', 'Subida na corda'], ['legless_rope', '🧗', 'Corda sem pernas'], ['pistol', '🦵', 'Pistol'], ['pushup', '💥', 'Flexão completa'], ['pushup20', '💣', '20 flexões seguidas']]],
+  ['➰ Pular corda', [['du', '➰', 'Primeiro Double Under'], ['du10', '🔁', '10 Double Unders seguidos'], ['du50', '🌀', '50 Double Unders seguidos'], ['du100', '♾️', '100 Double Unders seguidos']]],
+  ['🏋️ Força', [['bw_squat', '🏋️', 'Agachar o próprio peso'], ['squat100', '🦍', 'Back Squat 100 kg'], ['dl100', '🔩', 'Deadlift 100 kg'], ['dl150', '⛓️', 'Deadlift 150 kg'], ['clean60', '🧲', 'Clean 60 kg'],
+    ['squat_snatch', '⚡', 'Snatch agachado'], ['snatch40', '🌩️', 'Snatch 40 kg'], ['clean_jerk', '🏋️‍♀️', 'Clean & Jerk'], ['first_pr', '📈', 'Primeiro PR no app']]],
+  ['📋 Benchmarks (Girls)', [['fran', '💀', 'Fran'], ['fran5', '⏱️', 'Fran abaixo de 5 min'], ['grace', '🦢', 'Grace'], ['helen', '🌪️', 'Helen'], ['cindy', '🔄', 'Cindy'], ['cindy20', '🎯', 'Cindy 20+ rounds'],
+    ['diane', '🩸', 'Diane'], ['isabel', '⚡', 'Isabel'], ['karen', '🏐', 'Karen'], ['annie', '🧸', 'Annie'], ['jackie', '🚣‍♀️', 'Jackie'], ['elizabeth', '👑', 'Elizabeth'], ['nancy', '🏃‍♀️', 'Nancy'], ['kelly', '📦', 'Kelly'], ['mary', '🌸', 'Mary'], ['linda', '🧮', 'Linda'], ['amanda', '🌹', 'Amanda'], ['eva', '🍎', 'Eva'], ['chelsea', '⌚', 'Chelsea']]],
+  ['🎖️ Heroes', [['murph', '🎖️', 'Primeiro Murph'], ['murph60', '🇺🇸', 'Murph abaixo de 1 hora'], ['dt', '🪖', 'DT'], ['michael', '🏃‍♂️', 'Michael'], ['jt', '🦾', 'JT'], ['randy', '⚔️', 'Randy'], ['nate', '🎗️', 'Nate'],
+    ['badger', '🦡', 'Badger'], ['bull', '🐂', 'Bull'], ['kalsu', '😵', 'Kalsu'], ['loredo', '🛡️', 'Loredo']]],
+  ['🏆 Competições', [['first_comp', '🏆', 'Primeira competição'], ['open', '🌎', 'Fazer o CrossFit Open'], ['open_rx', '🔥', 'Open no RX'], ['comp_team', '🤝', 'Competir em dupla ou time'], ['comp_rx', '💯', 'Competir na categoria RX'],
+    ['comp_podium', '🥇', 'Primeiro pódio'], ['comp_win', '👑', 'Campeão(ã) de uma competição'], ['comp5', '🎪', '5 competições']]],
+  ['🏃 Corrida e cardio', [['run1k', '👟', '1 km sem parar'], ['run5k', '🏃', 'Primeiros 5 km'], ['run10k', '🏃‍♂️', 'Primeiros 10 km'], ['row2k', '🚣', '2.000 m de remo']]],
+  ['🔥 No box', [['first_rx', '🔥', 'Primeiro treino RX'], ['month_full', '📅', '1 mês sem faltar'], ['ck50', '5️⃣', '50 treinos no box'], ['ck100', '💯', '100 treinos no box'], ['ck250', '🏅', '250 treinos no box'],
+    ['year1', '🎂', '1 ano de box'], ['year3', '🏛️', '3 anos de box'], ['ch_diamond', '💎', 'Diamante nos desafios do mês']]]
 ];
 const SKILL_LIST = SKILLS.flatMap(([cat, xs]) => xs.map(([key, emoji, name]) => ({ key, emoji, name, cat })));
 const skillOf = key => SKILL_LIST.find(s => s.key === key) || { key, emoji: '⭐', name: String(key || '').replace(/^custom:/, ''), cat: '⭐ Outras' };
@@ -875,17 +885,33 @@ const achNew = () => coach() ? S.achievements.filter(a => !a.coach_ack_at && a.m
 
 /** Conquistas automáticas: quem já tem PR do movimento já sabe fazer.
    Chave = nome do movimento sem o "(máx. reps)"; cada item = [conquista, valor mínimo opcional]. */
-const PR_SKILL = { 'pull-up': [['pullup']], 'strict pull-up': [['strict_pullup'], ['pullup']], 'chest to bar': [['c2b'], ['pullup']], 'toes to bar': [['t2b']],
-  'bar muscle-up': [['bmu']], 'ring muscle-up': [['rmu']], 'handstand push-up': [['hspu']], 'strict hspu': [['strict_hspu'], ['hspu']], 'handstand walk': [['hs_walk']],
-  'wall walk': [['wall_walk']], 'rope climb': [['rope']], 'pistol': [['pistol']], 'flexao': [['pushup']], 'double under': [['du'], ['du10', 10], ['du50', 50]],
-  'corrida 1 km': [['run1k']], 'corrida 5 km': [['run1k'], ['run5k']], 'remo 2000 m': [['row2k']], 'murph': [['murph']], 'deadlift': [['dl100', 100]],
-  'squat snatch': [['squat_snatch']], 'clean and jerk': [['clean_jerk']] };
+const PR_SKILL = { 'pull-up': [['pullup'], ['pullup10', 10]], 'strict pull-up': [['strict_pullup'], ['pullup']], 'chest to bar': [['c2b'], ['pullup']], 'toes to bar': [['t2b'], ['t2b10', 10]],
+  'bar muscle-up': [['bmu'], ['bmu5', 5]], 'ring muscle-up': [['rmu']], 'handstand push-up': [['hspu'], ['hspu10', 10]], 'strict hspu': [['strict_hspu'], ['hspu']], 'handstand walk': [['hs_walk']],
+  'wall walk': [['wall_walk']], 'rope climb': [['rope']], 'pistol': [['pistol']], 'flexao': [['pushup'], ['pushup20', 20]], 'double under': [['du'], ['du10', 10], ['du50', 50], ['du100', 100]],
+  'corrida 1 km': [['run1k']], 'corrida 5 km': [['run1k'], ['run5k']], 'remo 2000 m': [['row2k']], 'deadlift': [['dl100', 100], ['dl150', 150]], 'back squat': [['squat100', 100]],
+  'clean': [['clean60', 60]], 'squat clean': [['clean60', 60]], 'power clean': [['clean60', 60]], 'snatch': [['snatch40', 40]], 'squat snatch': [['squat_snatch'], ['snatch40', 40]], 'power snatch': [['snatch40', 40]], 'clean and jerk': [['clean_jerk']],
+  'fran': [['fran'], ['fran5', 0, 300]], 'grace': [['grace']], 'helen': [['helen']], 'cindy': [['cindy'], ['cindy20', 20000]], 'amanda': [['amanda']], 'eva': [['eva']], 'chelsea': [['chelsea']], 'diane': [['diane']], 'isabel': [['isabel']], 'karen': [['karen']], 'annie': [['annie']],
+  'jackie': [['jackie']], 'elizabeth': [['elizabeth']], 'nancy': [['nancy']], 'kelly': [['kelly']], 'mary': [['mary']], 'linda': [['linda']],
+  'murph': [['murph'], ['murph60', 0, 3600]], 'dt': [['dt']], 'michael': [['michael']], 'jt': [['jt']], 'randy': [['randy']], 'nate': [['nate']], 'badger': [['badger']], 'bull': [['bull']], 'kalsu': [['kalsu']], 'loredo': [['loredo']] };
 const prKey = n => String(n || '').replace(/\s*\(.*\)\s*$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 function achAuto(mid) {
   const got = {}, add = (skill, date, why) => { if (date && (!got[skill] || date < got[skill].date)) got[skill] = { id: `auto:${mid}:${skill}`, member_id: mid, skill, date, auto: why }; };
   S.pr_results.filter(r => r.member_id === mid).forEach(r => { const mv = movById(resMov(r)), rules = mv && PR_SKILL[prKey(mv.name)]; if (!rules) return;
-    rules.forEach(([k, min]) => { if (!min || Number(r.value) >= min) add(k, resDate(r), `pelo seu PR de ${mv.name.replace(/\s*\(.*\)\s*$/, '')}`); }); });
-  const comp = S.competitions.filter(c => c.member_id === mid && c.date <= todayStr()).map(c => c.date).sort()[0]; add('first_comp', comp, 'pela sua primeira competição registrada');
+    const v = Number(r.value), why = `pelo seu PR de ${mv.name.replace(/\s*\(.*\)\s*$/, '')}`;
+    rules.forEach(([k, min, max]) => { if ((!min || v >= min) && (!max || (v > 0 && v <= max))) add(k, resDate(r), why); }); });
+  const prs = S.pr_results.filter(r => r.member_id === mid).map(resDate).filter(Boolean).sort(); add('first_pr', prs[0], 'pelo seu primeiro PR lançado');
+  const cs = S.competitions.filter(c => c.member_id === mid && c.date <= todayStr()).sort((a, b) => a.date.localeCompare(b.date)), first = f => cs.find(f)?.date;
+  add('first_comp', cs[0]?.date, 'pela sua primeira competição registrada');
+  const isOpen = c => /crossfit open|^open( \d{4})?$/i.test(String(c.name).trim()), isRx = c => /\brx\b/i.test(c.category || '');
+  add('open', first(isOpen), 'por ter registrado o Open'); add('open_rx', first(c => isOpen(c) && isRx(c)), 'pelo Open no RX');
+  add('comp_team', first(c => /dupla|trio|time|equipe/i.test(c.format || '')), 'por ter competido em dupla ou time'); add('comp_rx', first(isRx), 'por ter competido no RX');
+  add('comp_podium', first(c => c.place >= 1 && c.place <= 3), 'pelo seu primeiro pódio'); add('comp_win', first(c => c.place === 1), 'pelo seu primeiro título');
+  add('comp5', cs[4]?.date, 'pelas suas 5 competições');
+  const ck = S.checkins.filter(c => c.member_id === mid && c.date <= todayStr()).map(c => c.date).sort();
+  [[50, 'ck50'], [100, 'ck100'], [250, 'ck250']].forEach(([n, k]) => add(k, ck[n - 1], `pelos seus ${n} treinos no box`));
+  const cyc = {}; S.challenges.filter(c => c.start_date <= todayStr()).forEach(c => { (cyc[c.start_date] ||= []).push(c); });
+  Object.values(cyc).forEach(cc => { const d = cc.filter(c => chMine(c, mid).ok >= c.goal).length; if (levelOf(d, cc.length)?.[0] === 'diamond') add('ch_diamond', cc[0].end_date < todayStr() ? cc[0].end_date : todayStr(), 'por chegar no Diamante dos desafios'); });
+  const j = joinedOf(memById(mid)); if (j) [[1, 'year1'], [3, 'year3']].forEach(([n, k]) => { const d = `${Number(j.slice(0, 4)) + n}${j.slice(4, 10)}`; if (d <= todayStr()) add(k, d, `por completar ${plural(n, 'ano')} de ${GYM}`); });
   return Object.values(got);
 }
 /** Todas as conquistas da pessoa: as lançadas + as automáticas (sem repetir). */
@@ -920,13 +946,17 @@ function achPanel(mid) {
   const recent = [...mine].sort((a, b) => b.date.localeCompare(a.date))[0];
   let h = `<div class="ach-head"><div class="ach-big">🏅 ${n + customs.length}</div><div><b>${own ? 'Suas conquistas' : 'Conquistas de ' + esc(fName(memById(mid)?.name))}</b><div class="small">${n} de ${tot} do painel${customs.length ? ` + ${customs.length} extra${customs.length > 1 ? 's' : ''}` : ''}${recent ? ` · última: ${esc(skillOf(recent.skill).name)} (${fmtShort(recent.date).slice(0, 5)})` : ''}</div>
     <div class="year-bar"><i style="width:${Math.round(n / tot * 100)}%"></i></div></div></div>`;
-  h += `<p class="sub">${own ? 'Conseguiu algo pela primeira vez? Toque na conquista e desbloqueie! 🔓 As marcadas com ⚡ vieram sozinhas dos seus PRs.' : 'Toque numa conquista para lançar para este aluno. ⚡ = veio sozinha dos PRs.'}</p>`;
+  h += `<p class="sub">${own ? 'Conseguiu algo pela primeira vez? Toque na conquista e desbloqueie! 🔓 As com ⚡ vieram sozinhas do que você já lançou no app (PRs, competições, treinos).' : 'Toque numa conquista para lançar para este aluno. ⚡ = veio sozinha do que já está no app.'}</p>`;
   const medal = s => { const a = has.get(s.key);
     return a ? `<button class="medal on" data-act="ach-open" data-id="${esc(a.id)}" data-m="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">${a.auto ? '⚡' : '✓'} ${fmtShort(a.date)}</span></button>`
       : `<button class="medal" data-act="ach-new" data-k="${esc(s.key)}" data-id="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">🔒 bloqueada</span></button>`; };
-  SKILLS.forEach(([cat, xs]) => { const got = xs.filter(([k]) => has.has(k)).length;
-    h += `<div class="group">${cat} <small>${got}/${xs.length}</small></div><div class="medals">${xs.map(([key]) => medal(skillOf(key))).join('')}</div>`; });
-  h += `<div class="group">⭐ Outras conquistas</div><div class="medals">${customs.map(a => medal(skillOf(a.skill))).join('')}<button class="medal add" data-act="ach-new" data-k="" data-id="${esc(mid)}"><span class="m-ic">➕</span><span class="m-n">Outra conquista</span><span class="m-d">escrever</span></button></div>`;
+  const unl = [...mine].sort((x, y) => y.date.localeCompare(x.date));
+  if (unl.length) h += `<div class="group">✨ Desbloqueadas (${unl.length})</div><div class="medals">${unl.map(a => medal(skillOf(a.skill))).join('')}</div>`;
+  h += `<div class="group">🔓 Para desbloquear</div><div class="ach-cats">`;
+  SKILLS.forEach(([cat, xs]) => { const got = xs.filter(([k]) => has.has(k)).length, open = S.achCat === cat;
+    h += `<button class="ach-cat${open ? ' on' : ''}" data-act="set" data-k="achCat" data-v="${open ? '' : esc(cat)}"><span>${cat}</span><span class="small">${got}/${xs.length}</span><span class="chev">${open ? '▾' : '›'}</span></button>`;
+    if (open) h += `<div class="medals">${xs.map(([key]) => medal(skillOf(key))).join('')}</div>`; });
+  h += `</div><div class="medals" style="margin-top:10px"><button class="medal add" data-act="ach-new" data-k="" data-id="${esc(mid)}"><span class="m-ic">➕</span><span class="m-n">Outra conquista</span><span class="m-d">escrever</span></button></div>`;
   return h;
 }
 /** Para o coach: quem mais conquistou no mês ou no ano (conquistas de habilidade + desafios completos). */
