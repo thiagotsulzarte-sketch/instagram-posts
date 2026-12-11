@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 108;
+const APP_VERSION = 109;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2595,12 +2595,11 @@ function classView() {
 }
 /** Quanto cada aula rende em dinheiro: receita do mês ÷ check-ins do mês = valor de cada check-in; cada aula fica com a parte dela. */
 function slotMoney(k, upto) {
-  const d = empData(), t = todayStr(), last = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(), day = Math.min(last, upto || (k === t.slice(0, 7) ? +t.slice(8, 10) : last));
-  const from = k + '-01', to = `${k}-${pad2(day)}`, end = `${k}-${pad2(last)}`;
+  const t = todayStr(), last = new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(), day = Math.min(last, upto || (k === t.slice(0, 7) ? +t.slice(8, 10) : last));
+  const from = k + '-01', to = `${k}-${pad2(day)}`;
   const cis = S.checkins.filter(c => c.date >= from && c.date <= to && c.time);
-  const act = S.members.filter(m => !m.is_admin && (joinedOf(m) || '') <= end && (m.left_at ? m.left_at >= from : m.active));
-  const rev = act.reduce((a, m) => a + (d.monthly(m) ?? (fee() || d.ticket)), 0) * day / last, per = cis.length ? rev / cis.length : 0;
-  const by = {}; cis.forEach(c => { by[c.time] = (by[c.time] || 0) + 1; });
+  const rev = S.member_payments.filter(p => Number(p.amount) > 0 && String(p.paid_at).slice(0, 10) >= from && String(p.paid_at).slice(0, 10) <= to).reduce((a, p) => a + Number(p.amount), 0);
+  const per = cis.length ? rev / cis.length : 0, by = {}; cis.forEach(c => { by[c.time] = (by[c.time] || 0) + 1; });
   return { k, rev, n: cis.length, per, by, day, part: day < last };
 }
 function slotMoneyView() {
@@ -2609,7 +2608,7 @@ function slotMoneyView() {
   const pk = (() => { const d = new Date(mk + '-01T12:00'); d.setMonth(d.getMonth() - 1); return dstr(d).slice(0, 7); })();
   const cur = slotMoney(mk), prev = slotMoney(pk), same = slotMoney(pk, cur.day), all = months.map(slotMoney);
   const years = [...new Set(months.map(k => k.slice(0, 4)))].sort().reverse();
-  const yAvg = y => { const ys = all.filter(m => m.k.startsWith(y)), full = ys.filter(m => !m.part), xs = full.length ? full : ys; const o = {}; xs.forEach(m => Object.keys(m.by).forEach(h => { o[h] = (o[h] || 0) + m.by[h] * m.per / xs.length; })); return o; };
+  const yAvg = y => { const ys = all.filter(m => m.k.startsWith(y) && m.rev > 0 && m.n), full = ys.filter(m => !m.part), xs = full.length ? full : ys; const o = {}; xs.forEach(m => Object.keys(m.by).forEach(h => { o[h] = (o[h] || 0) + m.by[h] * m.per / xs.length; })); return o; };
   const ya = Object.fromEntries(years.map(y => [y, yAvg(y)]));
   const times = [...new Set([...S.class_slots.map(x => x.time), ...all.flatMap(m => Object.keys(m.by))])].filter(Boolean).sort();
   const money = (m, h) => (m.by[h] || 0) * m.per, cols = [cur, prev];
@@ -2617,14 +2616,14 @@ function slotMoneyView() {
   const top = Math.max(1, ...rows.map(r => r.v[0])), r0 = v => v ? brl(Math.round(v)).replace(',00', '') : '–';
   const diff = (a, b) => !b ? '' : `<small class="${a >= b ? 'up' : 'down'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round((a - b) / b * 100))}%</small>`;
   const best = rows.slice().sort((a, b) => b.v[0] - a.v[0])[0];
-  return `<p class="sub">Quanto cada horário rende, pela quantidade de check-ins. ${monthName(mk)} conta até hoje.</p>
+  return `<p class="sub">O dinheiro que entrou no mês, dividido entre as aulas pela quantidade de check-ins de cada uma.</p>
     <div class="stats"><div class="stat"><div class="num money">${brl(cur.per)}</div><div class="small">Cada check-in vale em ${MESES_LONGOS[+mk.slice(5, 7) - 1]}${prev.per ? `<br>${diff(cur.per, prev.per)} vs. ${brl(prev.per)} em ${MESES_LONGOS[+pk.slice(5, 7) - 1]}` : ''}</div></div>
       ${best ? `<div class="stat"><div class="num">${esc(best.h)}</div><div class="small">Aula que mais rende · ${r0(best.v[0])} no mês</div></div>` : ''}</div>
     <div class="group">💰 Quanto cada aula rende</div>
     <table class="kt-table rs-table"><thead><tr><th>Aula</th><th class="now">${MES_CURTO[+mk.slice(5, 7) - 1]}*</th><th>${MES_CURTO[+pk.slice(5, 7) - 1]}</th>${years.map(y => `<th>Média ${y}</th>`).join('')}</tr></thead>
     <tbody>${rows.map(r => `<tr><td class="kt-time">${esc(r.h)}</td><td><span class="heat${r.v[0] === top && r.v[0] ? ' top' : ''}" style="--a:${Math.round(r.v[0] / top * 60)}%">${r0(r.v[0])}</span>${cur.part ? diff(r.v[0], r.s) : diff(r.v[0], r.v[1])}</td><td>${r0(r.v[1])}</td>${r.y.map(v => `<td>${r0(v)}</td>`).join('')}</tr>`).join('')}</tbody>
-    <tfoot><tr><td>Total</td>${[cur, prev].map(m => `<td><b>${r0(m.rev && m.n ? m.rev : 0)}</b></td>`).join('')}${years.map(y => `<td><b>${r0(Object.values(ya[y]).reduce((a, b) => a + b, 0))}</b></td>`).join('')}</tr></tfoot></table>
-    <p class="small muted">* ${MESES_LONGOS[+mk.slice(5, 7) - 1]} até hoje (dia ${cur.day}); ▲▼ compara com o mesmo período de ${MESES_LONGOS[+pk.slice(5, 7) - 1]}. Conta: receita até hoje (${brl(cur.rev)}, valor mensal de cada aluno ativo, proporcional aos dias) ÷ ${plural(cur.n, 'check-in')} = ${brl(cur.per)} por check-in. Cada aula fica com os check-ins dela × esse valor. “Média do ano” = média por mês dos meses com check-in.</p>`;
+    <tfoot><tr><td>Total</td>${[cur, prev].map(m => `<td><b>${r0(m.n ? m.rev : 0)}</b></td>`).join('')}${years.map(y => `<td><b>${r0(Object.values(ya[y]).reduce((a, b) => a + b, 0))}</b></td>`).join('')}</tr></tfoot></table>
+    <p class="small muted">* ${MESES_LONGOS[+mk.slice(5, 7) - 1]} até hoje (dia ${cur.day}); ▲▼ compara com o mesmo período de ${MESES_LONGOS[+pk.slice(5, 7) - 1]}. Conta: faturamento recebido (${brl(cur.rev)}) ÷ ${plural(cur.n, 'check-in')} = ${brl(cur.per)} por check-in. Cada aula fica com os check-ins dela × esse valor. Ex.: entrou R$ 10.000 e a aula teve 20% dos check-ins → ela rendeu R$ 2.000. “Média do ano” = média por mês dos meses com check-in.</p>`;
 }
 function oppData() {
   const d = empData(), k = kpiData(), t = todayStr(), cs = classStats();
