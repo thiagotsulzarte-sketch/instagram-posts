@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 89;
+const APP_VERSION = 90;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -883,14 +883,28 @@ const SKILLS = [
   ['🏆 Competições', [['first_comp', '🏆', 'Primeira competição'], ['open', '🌎', 'Fazer o CrossFit Open'], ['open_rx', '🔥', 'Open no RX'], ['comp_team', '🤝', 'Competir em dupla ou time'], ['comp_rx', '💯', 'Competir na categoria RX'],
     ['comp_podium', '🥇', 'Primeiro pódio'], ['comp_win', '👑', 'Campeão(ã) de uma competição'], ['comp5', '🎪', '5 competições']]],
   ['🏃 Corrida e cardio', [['run1k', '👟', '1 km sem parar'], ['run5k', '🏃', 'Primeiros 5 km'], ['run10k', '🏃‍♂️', 'Primeiros 10 km'], ['row2k', '🚣', '2.000 m de remo']]],
-  ['📅 Frequência', [['first_ci', '👋', 'Primeiro check-in'], ['ck10', '🔟', '10 treinos no box'], ['ck50', '5️⃣', '50 treinos no box'], ['ck100', '💯', '100 treinos no box'], ['ck250', '🏅', '250 treinos no box'], ['ck500', '🏟️', '500 treinos no box'],
-    ['week3', '📆', 'Semana com 3 treinos'], ['week5', '🗓️', 'Semana com 5 treinos'], ['streak4', '🔗', '4 semanas seguidas treinando'], ['streak12', '⛓️', '12 semanas seguidas treinando'],
-    ['month12', '📊', 'Mês com 12 treinos'], ['month20', '🚀', 'Mês com 20 treinos'], ['month_full', '📅', '1 mês sem faltar'], ['early10', '🌅', 'Madrugador: 10 treinos até 7h'], ['night10', '🌙', 'Noturno: 10 treinos depois das 19h'],
-    ['sat10', '🎉', '10 sábados no box'], ['comeback', '🔙', 'Voltou! Treinou depois de 30 dias parado'], ['year1', '🎂', '1 ano de box'], ['year3', '🏛️', '3 anos de box']]],
-  ['📈 Evolução no app', [['first_pr', '📈', 'Primeiro PR no app'], ['pr10', '🔟', '10 PRs lançados'], ['pr50', '📚', '50 PRs lançados'], ['rec1', '🆙', 'Bateu o próprio recorde'], ['rec10', '🔥', '10 recordes batidos'],
-    ['mov10', '🧩', 'PR em 10 movimentos diferentes'], ['first_score', '📝', 'Primeiro score de treino'], ['score50', '🗒️', '50 scores de treino'], ['first_rx', '🔥', 'Primeiro treino RX'], ['ch_diamond', '💎', 'Diamante nos desafios do mês']]]
+  ['📅 Frequência', [['first_ci', '👋', 'Primeiro check-in'], ['ck10', '🔟', '10 treinos no box'], ['ck25', '🎈', '25 treinos no box'], ['ck50', '5️⃣', '50 treinos no box'], ['ck75', '🎯', '75 treinos no box'], ['ck100', '💯', '100 treinos no box'],
+    ['ck150', '🚀', '150 treinos no box'], ['ck200', '🏆', '200 treinos no box'], ['ck250', '🏅', '250 treinos no box'], ['ck300', '🛡️', '300 treinos no box'], ['ck500', '🏟️', '500 treinos no box'], ['ck1000', '👑', '1.000 treinos no box'],
+    ['early10', '🌅', 'Madrugador: 10 treinos até 7h'], ['early50', '🐓', 'Madrugador raiz: 50 treinos até 7h'], ['night10', '🌙', 'Noturno: 10 treinos depois das 19h'], ['night50', '🦉', 'Coruja: 50 treinos depois das 19h'],
+    ['sat10', '🎉', '10 sábados no box'], ['sat25', '🥳', '25 sábados no box'], ['comeback', '🔙', 'Voltou! Treinou depois de 30 dias parado'], ['year1', '🎂', '1 ano de box'], ['year2', '🎁', '2 anos de box'], ['year3', '🏛️', '3 anos de box']]],
+  ['🔥 Constância', [['days3', '🔥', '3 dias seguidos treinando'], ['days5', '☄️', '5 dias seguidos treinando'], ['week3', '📆', 'Semana com 3 treinos'], ['week4', '🗒️', 'Semana com 4 treinos'], ['week5', '🗓️', 'Semana com 5 treinos'], ['week6', '🦾', 'Semana com 6 treinos'],
+    ['streak4', '🔗', '4 semanas seguidas treinando'], ['streak8', '⛓️', '8 semanas seguidas treinando'], ['streak12', '🧱', '12 semanas seguidas treinando'], ['streak26', '🏗️', '6 meses sem parar (26 semanas)'], ['streak52', '🗿', '1 ano sem parar (52 semanas)'],
+    ['month12', '📊', 'Mês com 12 treinos'], ['month16', '📈', 'Mês com 16 treinos'], ['month20', '🚀', 'Mês com 20 treinos'], ['month24', '🌋', 'Mês com 24 treinos'], ['months3', '🥉', '3 meses seguidos com 8+ treinos'], ['months6', '🥇', '6 meses seguidos com 8+ treinos'],
+    ['year100', '💯', '100 treinos no mesmo ano'], ['year200', '🌟', '200 treinos no mesmo ano'], ['month_full', '📅', '1 mês sem faltar']]],
+  ['📈 PRs', [['first_pr', '📈', 'Primeiro PR no app'], ['pr10', '🔟', '10 PRs lançados'], ['pr25', '📗', '25 PRs lançados'], ['pr50', '📚', '50 PRs lançados'], ['pr100', '🏛️', '100 PRs lançados'],
+    ['rec1', '🆙', 'Bateu o próprio recorde'], ['rec3', '📶', '3 recordes batidos'], ['rec10', '🔥', '10 recordes batidos'], ['rec25', '🌠', '25 recordes batidos'],
+    ['mov5', '🧩', 'PR em 5 movimentos'], ['mov10', '🧠', 'PR em 10 movimentos diferentes'], ['mov20', '🗺️', 'PR em 20 movimentos'], ['mov30', '🌍', 'PR em 30 movimentos'],
+    ['allcat', '🦸', 'Atleta completo: PR em força, ginástica, cardio e benchmark'], ['girls5', '👯', '5 Girls diferentes'], ['heroes3', '🎖️', '3 Heroes diferentes']]],
+  ['📝 Treinos e scores', [['first_score', '📝', 'Primeiro score de treino'], ['score10', '✏️', '10 scores de treino'], ['score25', '🖊️', '25 scores de treino'], ['score50', '🗒️', '50 scores de treino'], ['score100', '📒', '100 scores de treino'], ['score200', '📚', '200 scores de treino'],
+    ['feel10', '😊', 'Contou como se sentiu 10 vezes'], ['feel50', '🧘', 'Contou como se sentiu 50 vezes'], ['first_rx', '🔥', 'Primeiro treino RX'], ['ch_diamond', '💎', 'Diamante nos desafios do mês']]],
+  ['🤫 Secretas', [['xmas', '🎄', 'Treinou na semana do Natal'], ['newyear', '🎆', 'Treinou na virada do ano'], ['bday_train', '🎂', 'Treinou no próprio aniversário'], ['allweek', '🗓️', 'Treinou de segunda a sábado na mesma semana'],
+    ['monday10', '😤', 'Segunda sem desculpa: 10 segundas'], ['friday10', '🍻', 'Sextou no box: 10 sextas'], ['rec_day2', '⚡', '2 recordes no mesmo dia'], ['rec_jump', '🦘', 'Salto de 10% num recorde'],
+    ['ontime20', '⏰', 'Pontual: 20 scores no dia do treino'], ['first_week', '🐣', 'Começou com tudo: 3 treinos na primeira semana'], ['early_late', '🌗', 'Treinou de manhã e à noite na mesma semana']], true]
 ];
-const SKILL_LIST = SKILLS.flatMap(([cat, xs]) => xs.map(([key, emoji, name]) => ({ key, emoji, name, cat })));
+const SKILL_LIST = SKILLS.flatMap(([cat, xs, secret]) => xs.map(([key, emoji, name]) => ({ key, emoji, name, cat, secret: !!secret })));
+/** Conquistas que só o app libera (contagem de treinos, PRs, scores…): o aluno não marca na mão. */
+const AUTO_CATS = ['📅 Frequência', '🔥 Constância', '📈 PRs', '📝 Treinos e scores', '🤫 Secretas', '🏆 Competições'];
+const isAutoOnly = s => (AUTO_CATS.includes(s.cat) && !['month_full', 'first_rx', 'open', 'open_rx'].includes(s.key)) || s.key === 'ch_diamond';
 const skillOf = key => SKILL_LIST.find(s => s.key === key) || { key, emoji: '⭐', name: String(key || '').replace(/^custom:/, ''), cat: '⭐ Outras' };
 const fName = n => firstName(nameKey(n));
 const achMsg = (m, a) => `Parabéns, ${fName(m.name)}! 🎉 ${skillOf(a.skill).emoji} ${skillOf(a.skill).name}! Que orgulho ver sua evolução no ${GYM}. Bora pra próxima! 💪`;
@@ -922,28 +936,48 @@ function achAuto(mid) {
   add('comp5', cs[4]?.date, 'pelas suas 5 competições');
   const cks = S.checkins.filter(c => c.member_id === mid && c.date <= todayStr()).sort((a, b) => a.date.localeCompare(b.date)), ck = [...new Set(cks.map(c => c.date))];
   add('first_ci', ck[0], 'pelo seu primeiro check-in');
-  [[10, 'ck10'], [50, 'ck50'], [100, 'ck100'], [250, 'ck250'], [500, 'ck500']].forEach(([n, k]) => add(k, ck[n - 1], `pelos seus ${n} treinos no box`));
+  [10, 25, 50, 75, 100, 150, 200, 250, 300, 500, 1000].forEach(n => add('ck' + n, ck[n - 1], `pelos seus ${n} treinos no box`));
   const nth = (xs, n) => xs[n - 1]?.date;
-  add('early10', nth(cks.filter(c => c.time && c.time <= '07:00'), 10), 'por 10 treinos até as 7h'); add('night10', nth(cks.filter(c => c.time && c.time >= '19:00'), 10), 'por 10 treinos depois das 19h');
+  const early = cks.filter(c => c.time && c.time <= '07:00'), night = cks.filter(c => c.time && c.time >= '19:00');
+  add('early10', nth(early, 10), 'por 10 treinos até as 7h'); add('early50', nth(early, 50), 'por 50 treinos até as 7h'); add('night10', nth(night, 10), 'por 10 treinos depois das 19h'); add('night50', nth(night, 50), 'por 50 treinos depois das 19h');
+  add('sat25', ck.filter(d => weekdayOf(d) === 6)[24], 'por 25 sábados no box'); add('monday10', ck.filter(d => weekdayOf(d) === 1)[9], 'por 10 segundas no box'); add('friday10', ck.filter(d => weekdayOf(d) === 5)[9], 'por 10 sextas no box');
+  add('xmas', ck.find(d => d.slice(5) >= '12-22' && d.slice(5) <= '12-26'), 'por treinar na semana do Natal'); add('newyear', ck.find(d => d.slice(5) === '12-31' || d.slice(5) === '01-01' || d.slice(5) === '01-02'), 'por treinar na virada do ano');
+  const bd = memById(mid)?.birth_date; if (bd) add('bday_train', ck.find(d => d.slice(5) === bd.slice(5, 10)), 'por treinar no seu aniversário');
+  let rd = 1; for (let i = 1; i < ck.length; i++) { rd = dDiff(ck[i - 1], ck[i]) === 1 ? rd + 1 : 1; if (rd >= 3) add('days3', ck[i], 'por 3 dias seguidos treinando'); if (rd >= 5) add('days5', ck[i], 'por 5 dias seguidos treinando'); }
+  const jd = joinedOf(memById(mid)); if (jd && ck.filter(d => d >= jd && dDiff(jd, d) < 7).length >= 3) add('first_week', ck.filter(d => d >= jd)[2], 'por 3 treinos na sua primeira semana');
   add('sat10', ck.filter(d => weekdayOf(d) === 6)[9], 'por 10 sábados no box');
   const wk = d => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); }, W = {}, M = {};
   ck.forEach(d => { (W[wk(d)] ||= []).push(d); (M[d.slice(0, 7)] ||= []).push(d); });
-  Object.values(W).forEach(ds => { if (ds.length >= 3) add('week3', ds[2], 'por uma semana com 3 treinos'); if (ds.length >= 5) add('week5', ds[4], 'por uma semana com 5 treinos'); });
-  Object.values(M).forEach(ds => { if (ds.length >= 12) add('month12', ds[11], 'por um mês com 12 treinos'); if (ds.length >= 20) add('month20', ds[19], 'por um mês com 20 treinos'); });
+  Object.values(W).forEach(ds => { [3, 4, 5, 6].forEach(n => { if (ds.length >= n) add('week' + n, ds[n - 1], `por uma semana com ${n} treinos`); });
+    if ([1, 2, 3, 4, 5, 6].every(w => ds.some(d => weekdayOf(d) === w))) add('allweek', ds[ds.length - 1], 'por treinar de segunda a sábado na mesma semana'); });
+  Object.keys(W).forEach(w => { const cw = cks.filter(c => wk(c.date) === w && c.time); if (cw.some(c => c.time <= '09:00') && cw.some(c => c.time >= '17:00')) add('early_late', cw[cw.length - 1].date, 'por treinar de manhã e à noite na mesma semana'); });
+  Object.values(M).forEach(ds => { [12, 16, 20, 24].forEach(n => { if (ds.length >= n) add('month' + n, ds[n - 1], `por um mês com ${n} treinos`); }); });
+  const ms = Object.keys(M).sort(); let mr = 0;
+  ms.forEach((m, i) => { const prevOk = i && (() => { const [y, mo] = ms[i - 1].split('-').map(Number), nx = mo === 12 ? `${y + 1}-01` : `${y}-${pad2(mo + 1)}`; return nx === m; })();
+    mr = M[m].length >= 8 ? (prevOk && mr ? mr + 1 : 1) : 0; const last = M[m][M[m].length - 1]; if (mr >= 3) add('months3', last, 'por 3 meses seguidos com 8+ treinos'); if (mr >= 6) add('months6', last, 'por 6 meses seguidos com 8+ treinos'); });
+  const Y = {}; ck.forEach(d => { (Y[d.slice(0, 4)] ||= []).push(d); }); Object.values(Y).forEach(ds => { if (ds.length >= 100) add('year100', ds[99], 'por 100 treinos no mesmo ano'); if (ds.length >= 200) add('year200', ds[199], 'por 200 treinos no mesmo ano'); });
   const ws = Object.keys(W).sort(); let run = 0;
-  ws.forEach((w, i) => { run = i && dDiff(ws[i - 1], w) === 7 ? run + 1 : 1; const last = W[w][W[w].length - 1]; if (run >= 4) add('streak4', last, 'por 4 semanas seguidas treinando'); if (run >= 12) add('streak12', last, 'por 12 semanas seguidas treinando'); });
+  ws.forEach((w, i) => { run = i && dDiff(ws[i - 1], w) === 7 ? run + 1 : 1; const last = W[w][W[w].length - 1]; [4, 8, 12, 26, 52].forEach(n => { if (run >= n) add('streak' + n, last, `por ${n} semanas seguidas treinando`); }); });
   for (let i = 1; i < ck.length; i++) if (dDiff(ck[i - 1], ck[i]) >= 30) { add('comeback', ck[i], 'por voltar depois de um tempo parado. Bem-vindo(a) de volta!'); break; }
   const myPrs = S.pr_results.filter(r => r.member_id === mid).sort((a, b) => String(resDate(a)).localeCompare(String(resDate(b))));
-  add('pr10', resDate(myPrs[9] || {}), 'pelos seus 10 PRs lançados'); add('pr50', resDate(myPrs[49] || {}), 'pelos seus 50 PRs lançados');
-  const movs = []; myPrs.forEach(r => { const m = resMov(r); if (m && !movs.some(x => x.m === m)) movs.push({ m, d: resDate(r) }); }); add('mov10', movs[9]?.d, 'por ter PR em 10 movimentos diferentes');
+  [10, 25, 50, 100].forEach(n => add('pr' + n, resDate(myPrs[n - 1] || {}), `pelos seus ${n} PRs lançados`));
+  const movs = []; myPrs.forEach(r => { const m = resMov(r); if (m && !movs.some(x => x.m === m)) movs.push({ m, d: resDate(r) }); }); [5, 10, 20, 30].forEach(n => add('mov' + n, movs[n - 1]?.d, `por ter PR em ${n} movimentos diferentes`));
+  const catOf = id => String(movById(id)?.category || ''), catDate = re => movs.find(x => re.test(catOf(x.m)))?.d, cats = [/Levantamento/i, /Ginástica/i, /Cardio/i, /Benchmark|Hero/i].map(catDate);
+  if (cats.every(Boolean)) add('allcat', cats.sort().pop(), 'por ter PR em força, ginástica, cardio e benchmark');
+  const girls = movs.filter(x => /Girls/i.test(catOf(x.m))), heroes = movs.filter(x => /Hero/i.test(catOf(x.m)));
+  add('girls5', girls[4]?.d, 'por fazer 5 Girls diferentes'); add('heroes3', heroes[2]?.d, 'por fazer 3 Heroes diferentes');
   const recs = []; [...new Set(myPrs.map(resMov).filter(Boolean))].forEach(id => { const mv = movById(id); if (!mv) return; memberKeys(mid, mv).forEach(key => { const unit = isLoad(mv) ? seriesUnit(mv, key) : mv.unit; let best = null;
-    history(mid, id, key).forEach(r => { if (best && isBetter(unit, r.value, best.value)) recs.push(resDate(r)); if (!best || isBetter(unit, r.value, best.value)) best = r; }); }); });
-  recs.sort(); add('rec1', recs[0], 'por bater o próprio recorde'); add('rec10', recs[9], 'por 10 recordes batidos');
-  const sc = S.wod_results.filter(r => r.member_id === mid).map(r => wodById(r.wod_id)?.date).filter(Boolean).sort();
-  add('first_score', sc[0], 'pelo seu primeiro score de treino'); add('score50', sc[49], 'pelos seus 50 scores de treino');
+    history(mid, id, key).forEach(r => { if (best && isBetter(unit, r.value, best.value)) { recs.push(resDate(r)); const a = Number(r.value), b = Number(best.value); if (b > 0 && Math.abs(a - b) / b >= 0.1) add('rec_jump', resDate(r), 'por melhorar 10% ou mais num recorde'); }
+      if (!best || isBetter(unit, r.value, best.value)) best = r; }); }); });
+  recs.sort(); [[1, 'rec1'], [3, 'rec3'], [10, 'rec10'], [25, 'rec25']].forEach(([n, k]) => add(k, recs[n - 1], n === 1 ? 'por bater o próprio recorde' : `por ${n} recordes batidos`));
+  for (let i = 1; i < recs.length; i++) if (recs[i] === recs[i - 1]) { add('rec_day2', recs[i], 'por bater 2 recordes no mesmo dia'); break; }
+  const wr = S.wod_results.filter(r => r.member_id === mid).map(r => ({ r, d: wodById(r.wod_id)?.date })).filter(x => x.d).sort((a, b) => a.d.localeCompare(b.d)), sc = wr.map(x => x.d);
+  add('first_score', sc[0], 'pelo seu primeiro score de treino'); [10, 25, 50, 100, 200].forEach(n => add('score' + n, sc[n - 1], `pelos seus ${n} scores de treino`));
+  const fe = wr.filter(x => x.r.feel); add('feel10', fe[9]?.d, 'por contar como se sentiu 10 vezes'); add('feel50', fe[49]?.d, 'por contar como se sentiu 50 vezes');
+  const ot = wr.filter(x => x.r.created_at && String(x.r.created_at).slice(0, 10) === x.d); add('ontime20', ot[19]?.d, 'por lançar 20 scores no dia do treino');
   const cyc = {}; S.challenges.filter(c => c.start_date <= todayStr()).forEach(c => { (cyc[c.start_date] ||= []).push(c); });
   Object.values(cyc).forEach(cc => { const d = cc.filter(c => chMine(c, mid).ok >= c.goal).length; if (levelOf(d, cc.length)?.[0] === 'diamond') add('ch_diamond', cc[0].end_date < todayStr() ? cc[0].end_date : todayStr(), 'por chegar no Diamante dos desafios'); });
-  const j = joinedOf(memById(mid)); if (j) [[1, 'year1'], [3, 'year3']].forEach(([n, k]) => { const d = `${Number(j.slice(0, 4)) + n}${j.slice(4, 10)}`; if (d <= todayStr()) add(k, d, `por completar ${plural(n, 'ano')} de ${GYM}`); });
+  const j = joinedOf(memById(mid)); if (j) [[1, 'year1'], [2, 'year2'], [3, 'year3']].forEach(([n, k]) => { const d = `${Number(j.slice(0, 4)) + n}${j.slice(4, 10)}`; if (d <= todayStr()) add(k, d, `por completar ${plural(n, 'ano')} de ${GYM}`); });
   return Object.values(got);
 }
 /** Todas as conquistas da pessoa: as lançadas + as automáticas (sem repetir). */
@@ -965,20 +999,25 @@ function achNotify() {
   achNotify.last = k; toast(`🏅 Nova conquista: ${skillOf(xs[0].skill).name}!`);
 }
 /** Próximas conquistas em que a pessoa está perto (para motivar a tentar a próxima). */
-function achNext(mid) {
+function achNext(mid, all) {
   const has = new Set(achOf(mid).map(a => a.skill)), t = todayStr();
   const ck = [...new Set(S.checkins.filter(c => c.member_id === mid && c.date <= t).map(c => c.date))], cks = S.checkins.filter(c => c.member_id === mid && c.date <= t);
   const prs = S.pr_results.filter(r => r.member_id === mid), sc = S.wod_results.filter(r => r.member_id === mid).length, comps = S.competitions.filter(c => c.member_id === mid && c.date <= t).length;
   const wk = d => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
   const month = ck.filter(d => d.slice(0, 7) === t.slice(0, 7)).length, week = ck.filter(d => wk(d) === wk(t)).length;
   const movs = new Set(prs.map(resMov).filter(Boolean)).size;
-  const goals = [['ck10', ck.length, 10, 'treino|treinos'], ['ck50', ck.length, 50, 'treino|treinos'], ['ck100', ck.length, 100, 'treino|treinos'], ['ck250', ck.length, 250, 'treino|treinos'], ['ck500', ck.length, 500, 'treino|treinos'],
-    ['week3', week, 3, 'treino nesta semana|treinos nesta semana'], ['week5', week, 5, 'treino nesta semana|treinos nesta semana'], ['month12', month, 12, 'treino neste mês|treinos neste mês'], ['month20', month, 20, 'treino neste mês|treinos neste mês'],
-    ['sat10', ck.filter(d => weekdayOf(d) === 6).length, 10, 'sábado|sábados'], ['early10', cks.filter(c => c.time && c.time <= '07:00').length, 10, 'treino até 7h|treinos até 7h'], ['night10', cks.filter(c => c.time && c.time >= '19:00').length, 10, 'treino depois das 19h|treinos depois das 19h'],
-    ['first_pr', prs.length, 1, 'PR|PRs'], ['pr10', prs.length, 10, 'PR|PRs'], ['pr50', prs.length, 50, 'PR|PRs'], ['mov10', movs, 10, 'movimento com PR|movimentos com PR'], ['first_score', sc, 1, 'score|scores'], ['score50', sc, 50, 'score de treino|scores de treino'], ['comp5', comps, 5, 'competição|competições']];
+  const recs = (() => { let n = 0; [...new Set(prs.map(resMov).filter(Boolean))].forEach(id => { const mv = movById(id); if (!mv) return; memberKeys(mid, mv).forEach(key => { const unit = isLoad(mv) ? seriesUnit(mv, key) : mv.unit; let best = null;
+    history(mid, id, key).forEach(r => { if (best && isBetter(unit, r.value, best.value)) n++; if (!best || isBetter(unit, r.value, best.value)) best = r; }); }); }); return n; })();
+  const feels = S.wod_results.filter(r => r.member_id === mid && r.feel).length, sat = ck.filter(d => weekdayOf(d) === 6).length;
+  const fam = (pre, cur, ns, u) => ns.map(n => [pre + n, cur, n, u]);
+  const goals = [...fam('ck', ck.length, [10, 25, 50, 75, 100, 150, 200, 250, 300, 500, 1000], 'treino|treinos'), ['first_ci', ck.length, 1, 'check-in|check-ins'],
+    ...fam('week', week, [3, 4, 5, 6], 'treino nesta semana|treinos nesta semana'), ...fam('month', month, [12, 16, 20, 24], 'treino neste mês|treinos neste mês'),
+    ...fam('sat', sat, [10, 25], 'sábado|sábados'), ...fam('early', cks.filter(c => c.time && c.time <= '07:00').length, [10, 50], 'treino até 7h|treinos até 7h'), ...fam('night', cks.filter(c => c.time && c.time >= '19:00').length, [10, 50], 'treino depois das 19h|treinos depois das 19h'),
+    ['first_pr', prs.length, 1, 'PR|PRs'], ...fam('pr', prs.length, [10, 25, 50, 100], 'PR|PRs'), ...fam('mov', movs, [5, 10, 20, 30], 'movimento com PR|movimentos com PR'), ...fam('rec', recs, [1, 3, 10, 25], 'recorde|recordes'),
+    ['first_score', sc, 1, 'score|scores'], ...fam('score', sc, [10, 25, 50, 100, 200], 'score de treino|scores de treino'), ...fam('feel', feels, [10, 50], 'vez contando como se sentiu|vezes contando como se sentiu'), ...fam('comp', comps, [5], 'competição|competições')];
   const seen = new Set();
-  return goals.filter(([k, cur, need]) => !has.has(k) && cur < need && !seen.has(k.replace(/\d+$/, '')) && seen.add(k.replace(/\d+$/, '')))
-    .map(([k, cur, need, u]) => ({ k, cur, need, u, pct: cur / need })).sort((a, b) => b.pct - a.pct).slice(0, 3);
+  return goals.filter(([k, cur, need]) => !has.has(k) && cur < need && (all || (!seen.has(k.replace(/\d+$/, '')) && seen.add(k.replace(/\d+$/, '')))))
+    .map(([k, cur, need, u]) => ({ k, cur, need, u, pct: cur / need })).sort((a, b) => b.pct - a.pct).slice(0, all ? 99 : 3);
 }
 function achNextHTML(mid) {
   const xs = achNext(mid); if (!xs.length) return '';
@@ -1019,6 +1058,8 @@ function achPanel(mid) {
   h += `<p class="sub">${own ? 'Conseguiu algo novo? Toque na conquista e desbloqueie 🔓 · ⚡ = o app deu sozinho' : 'Toque numa conquista para lançar para este aluno. ⚡ = veio sozinha do que já está no app.'}</p>`;
   const medal = s => { const a = has.get(s.key);
     return a ? `<button class="medal on${hi.has(s.key) ? ' new' : ''}" data-act="ach-open" data-id="${esc(a.id)}" data-m="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">${a.auto ? '⚡' : '✓'} ${fmtShort(a.date)}</span></button>`
+      : s.secret ? `<div class="medal secret"><span class="m-ic">❓</span><span class="m-n">???</span><span class="m-d">🤫 secreta</span></div>`
+      : isAutoOnly(s) ? `<button class="medal" data-act="ach-auto" data-k="${esc(s.key)}" data-id="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">⚡ automática</span></button>`
       : `<button class="medal" data-act="ach-new" data-k="${esc(s.key)}" data-id="${esc(mid)}"><span class="m-ic">${s.emoji}</span><span class="m-n">${esc(s.name)}</span><span class="m-d">🔒 bloqueada</span></button>`; };
   const hi = own ? new Set(S.achHi || []) : new Set();
   const unl = [...mine].sort((x, y) => hi.has(y.skill) - hi.has(x.skill) || y.date.localeCompare(x.date));
@@ -3007,6 +3048,7 @@ const ACT = {
   'ach-ack': el => guard(async () => { const fromAch = !!S.ctx?.ach; await DB.update('achievements', el.dataset.id, { coach_ack_at: new Date().toISOString() }); await refresh();
     if (fromAch) { const a = S.achievements.find(x => x.id === el.dataset.id); if (a) sheetAch(a); } else sheetAchAlerts(); if (el.tagName !== 'A') toast('Anotado ✓'); }),
   'ach-new': el => sheetAchNew(el.dataset.k, el.dataset.id),
+  'ach-auto': el => { const x = achNext(el.dataset.id, true).find(g => g.k === el.dataset.k); toast(x ? `⚡ ${x.cur}/${x.need}: faltam ${x.need - x.cur}. O app libera sozinho!` : '⚡ Essa o app libera sozinho quando você chegar lá!'); },
   'ach-open': el => { const a = S.achievements.find(x => x.id === el.dataset.id) || (el.dataset.m && achOf(el.dataset.m).find(x => x.id === el.dataset.id)); if (a) sheetAch(a); },
   'ach-del': el => guard(async () => { if (!confirm('Desfazer esta conquista?')) return; await DB.remove('achievements', el.dataset.id); closeSheet(); await refresh(); }),
   'ach-of': el => { if (!memById(el.dataset.id)) return; closeSheet(); S.tab = 'evo'; S.evoMember = el.dataset.id; S.evoMode = 'skills'; S.view = null; render(); window.scrollTo(0, 0); },

@@ -490,3 +490,4 @@ details.perks{margin:8px 0 4px}
 .ach-next-b{flex:1;min-width:0}
 .ach-next-bar{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;margin:4px 0 2px}
 .ach-next-bar i{display:block;height:100%;background:var(--gold)}
+.medal.secret{cursor:default;border-style:dotted}.medal.secret .m-ic{filter:none;opacity:.6}
