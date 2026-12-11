@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 90;
+const APP_VERSION = 91;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -457,6 +457,7 @@ function view() {
   if (v?.name === 'movement') return movementView(v.member, v.mov, v.key);
   if (v?.name === 'wod') return wodView(v.id);
   if (v?.name === 'progress') return progressView();
+  if (v?.name === 'chadmin') return chAdminView();
   return ({ prs: prsView, evo: evoView, wod: wodsView, checkin: checkinView, alunos: alunosView, emp: empView, conta: contaView }[S.tab] || wodsView)();
 }
 
@@ -464,7 +465,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -1197,7 +1198,7 @@ function challengeCard() {
   let h = `<div class="ch-card"><div class="row"><b class="ch-t">🎯 Desafios do mês</b><span class="spacer"></span><span class="small">${left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`}</span></div>`;
   if (admin) {
     const ps = [...b.by.values()], cnt = k => ps.filter(p => p.t?.[0] === k).length;
-    h += `<button class="ch-lv" data-act="ch-board"><div class="card-main"><div class="card-t">${plural(ps.length, 'aluno')} participando</div><div class="card-s">${TIERS.map(t => `${t[1]} ${cnt(t[0])}`).join(' · ')}</div></div><span class="small tap">quadro ›</span></button>`;
+    h += `<button class="ch-lv" data-act="ch-board"><div class="card-main"><div class="card-t">${plural(ps.length, 'aluno')} participando</div><div class="card-s">${TIERS.map(t => `${t[1]} ${cnt(t[0])}`).join(' · ')}</div></div><span class="small tap">ranking ›</span></button>`;
   } else {
     const done = myDone(S.me.id)(cs), t = levelOf(done, n), nx = [...TIERS].reverse().find(x => need(x[0], n) > done);
     h += `<button class="ch-lv" data-act="ch-board"><div class="card-main"><div class="row" style="gap:6px"><span class="card-t">Você completou <b>${done} de ${n}</b></span><span class="spacer"></span>${tierBadge(t)}</div>
@@ -1209,9 +1210,56 @@ function challengeCard() {
   if (open) {
     h += `<div class="ch-scale">Níveis: ${scaleTxt(n)} desafios completos</div>`;
     h += `<div class="ch-grid${admin ? ' coach' : ''}">${cs.map(c => { if (admin) { const r = chBoard(c), d = r.filter(x => x.ok >= c.goal).length; return chMini(c, 0, 0).replace(/<span class="ch-mv">.*?<\/span>/, `<span class="ch-mv">${plural(d, 'completou', 'completaram')}${c.weekday != null ? ` · ${WD_PL[c.weekday].slice(0, 3)}` : ''}</span>`); } const { ok, pend } = chMine(c, S.me.id); return chMini(c, ok, pend); }).join('')}</div>`;
-    h += admin ? '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm ghost" data-act="ch-list">Gerenciar desafios</button></div>' : '<div class="small ch-foot">Faça no box, com o coach vendo, e lance aqui. O coach confirma e conta ✅</div>';
+    h += admin ? '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="ch-admin">📊 Painel dos desafios</button><button class="btn sm ghost" data-act="ch-list">Gerenciar</button></div>' : '<div class="small ch-foot">Faça no box, com o coach vendo, e lance aqui. O coach confirma e conta ✅</div>';
   }
   return h + '</div>';
+}
+/** Painel dos desafios (coach): ranking, cada desafio e histórico com desfazer. */
+const chStatusPill = e => e.status === 'ok' ? pill('up', '✓ Confirmado') : e.status === 'rejected' ? pill('down', '✗ Recusado') : pill('gold', '⏳ Esperando');
+function chEntryRow(e, withName) {
+  const c = S.challenges.find(x => x.id === e.challenge_id), m = memById(e.member_id);
+  const btns = e.status === 'pending' ? `<button class="btn sm conf-ok" data-act="ch-ok" data-id="${esc(e.id)}">✓ Confirmar</button><button class="conf-no" data-act="ch-no" data-id="${esc(e.id)}" aria-label="Recusar">✕</button>`
+    : `<button class="btn sm ghost" data-act="ch-undo" data-id="${esc(e.id)}">↩ Desfazer</button>`;
+  return `<div class="conf"><span class="conf-emo">${esc(c?.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${withName ? esc(m?.name || '') : `${nf(e.amount)} ${c ? chU(c) : ''}`}</div>
+    <div class="card-s">${withName ? `<b>${nf(e.amount)} ${c ? chU(c) : ''}</b> de ` : ''}${esc((c?.title || '').toLowerCase())} · ${fmtShort(e.date).slice(0, 5)}</div><div class="conf-st">${chStatusPill(e)}</div></div>${btns}</div>`;
+}
+function chAdminView() {
+  if (!coach()) { S.view = null; return wodsView(); }
+  const cs = chActive(), n = cs.length, b = monthBoard(), mode = S.chMode || '';
+  let h = `<div class="row"><h1 class="h1">Desafios</h1><span class="spacer"></span><button class="btn sm ghost" data-act="ch-list">Gerenciar</button></div>`;
+  if (!cs.length) return h + '<div class="empty">Nenhum desafio rolando agora.<br><button class="btn" style="margin-top:12px" data-act="ch-gen">🎲 Gerar desafios do mês</button></div>';
+  const pend = chPend().length;
+  h += seg('chMode', [['', '🏅 Ranking'], ['chal', '🎯 Desafios'], ['hist', `📋 Lançados${pend ? ` · ${pend}` : ''}`]]);
+  if (mode === 'chal') {
+    return h + `<div class="list">${cs.map(c => { const r = chBoard(c), d = r.filter(x => x.ok >= c.goal).length, go = r.filter(x => x.ok < c.goal && x.ok + x.pending > 0).length;
+      return `<button class="card" data-act="ch-open" data-id="${esc(c.id)}"><span class="ach-ic">${esc(c.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${esc(c.title)}</div><div class="card-s">${chGoalTxt(c)}</div></div>
+        <div class="card-v" style="text-align:right"><div class="num">${d}</div><div class="small">completaram${go ? `<br>${go} no caminho` : ''}</div></div></button>`; }).join('')}</div>`;
+  }
+  if (mode === 'hist') {
+    const es = S.challenge_entries.filter(e => cs.some(c => c.id === e.challenge_id)).sort((x, y) => (y.status === 'pending') - (x.status === 'pending') || String(y.validated_at || y.created_at).localeCompare(String(x.validated_at || x.created_at)));
+    if (!es.length) return h + '<div class="empty">Ninguém lançou nada ainda.</div>';
+    return h + `<p class="sub">Confirmou sem querer? Toque em <b>↩ Desfazer</b>: volta para "esperando" e você decide de novo.</p><div class="conf-list">${es.slice(0, 80).map(e => chEntryRow(e, true)).join('')}</div>`;
+  }
+  const ps = [...b.by.values()].sort((x, y) => y.done - x.done || nameCmp(x, y));
+  h += `<p class="small muted">${n} desafios · ${scaleTxt(n)} completos</p>`;
+  if (!ps.length) return h + '<div class="empty">Ninguém começou ainda.</div>';
+  const tot = mid => cs.reduce((s, c) => s + Math.min(1, chMine(c, mid).ok / c.goal), 0);
+  ps.sort((x, y) => y.done - x.done || tot(y.member_id) - tot(x.member_id) || nameCmp(x, y));
+  h += `<div class="list">${ps.map((p, i) => { const pe = S.challenge_entries.filter(e => e.member_id === p.member_id && e.status === 'pending').length;
+    return `<button class="card" data-act="ch-person" data-id="${esc(p.member_id)}"><span class="idx">${i < 3 ? MEDAL[i] : i + 1}</span><div class="card-main"><div class="card-t">${esc(p.name)}</div>
+      <div class="card-s">${p.done}/${n} completos${pe ? ` · ⏳ ${pe} esperando` : ''}</div><div class="ch-pbar">${cs.map(c => `<i class="${chMine(c, p.member_id).ok >= c.goal ? 'on' : chMine(c, p.member_id).ok > 0 ? 'half' : ''}"></i>`).join('')}</div></div>
+      <div class="card-v">${tierBadge(p.t)}</div></button>`; }).join('')}</div>`;
+  return h;
+}
+/** Tudo de um aluno nos desafios do mês: progresso e lançamentos (com confirmar / desfazer / apagar). */
+function sheetChPerson(mid) {
+  const m = memById(mid), cs = chActive(), p = monthBoard().by.get(mid), n = cs.length;
+  let h = sheetHead(esc(m?.name || ''), `${p ? p.done : 0} de ${n} desafios completos · ${p?.t ? `${p.t[1]} ${p.t[2]}` : 'sem nível ainda'}`);
+  h += `<div class="list">${cs.map(c => { const { es, ok, pend } = chMine(c, mid), done = ok >= c.goal;
+    return `<div class="kcard ch-pc${done ? ' done' : ''}"><div class="row"><span class="ach-ic">${esc(c.emoji || '🎯')}</span><b>${esc(c.title)}</b><span class="spacer"></span><span class="small">${done ? '✓ completo' : `${nf(ok)}/${nf(c.goal)} ${chU(c)}`}${pend ? ` · ⏳ ${nf(pend)}` : ''}</span></div>
+      ${es.length ? `<div class="conf-list" style="margin-top:8px">${[...es].sort((x, y) => y.date.localeCompare(x.date)).map(e => chEntryRow(e, false).replace('<div class="conf">', '<div class="conf sm">')).join('')}</div>` : ''}</div>`; }).join('')}</div>
+    <div class="row" style="gap:8px;margin-top:12px"><button class="btn sm" data-act="ch-entry-for" data-id="${esc(mid)}">+ Lançar para ${esc(fName(m?.name))}</button><button class="btn sm ghost" data-act="ficha" data-id="${esc(mid)}">👤 Ver ficha</button></div>`;
+  openSheet(h, { chPerson: mid });
 }
 function chValidateCard() {
   const n = chPend().length; if (!n) return '';
@@ -1245,13 +1293,13 @@ function sheetChallenge(c) {
   }
   h += `<div class="group">✅ Já completaram (${finished.length})</div>`;
   if (total) h += `<p class="small">Juntos, o box já fez <b>${nf(total)} ${chU(c)}</b> 💪</p>`;
-  h += finished.length ? `<div class="tier-names">${finished.map(p => `<span${p.member_id === S.me.id ? ' class="me"' : ''}${admin ? ` data-act="ficha" data-id="${esc(p.member_id)}"` : ''}>${esc(p.member_id === S.me.id ? 'Você' : shortName(nameKey(p.name)))}${tm(p.member_id)}</span>`).join('')}</div>` : '<div class="small muted">Ninguém completou ainda. Seja o primeiro!</div>';
+  h += finished.length ? `<div class="tier-names">${finished.map(p => `<span${p.member_id === S.me.id ? ' class="me"' : ''}${admin ? ` data-act="ch-person" data-id="${esc(p.member_id)}"` : ''}>${esc(p.member_id === S.me.id ? 'Você' : shortName(nameKey(p.name)))}${tm(p.member_id)}</span>`).join('')}</div>` : '<div class="small muted">Ninguém completou ainda. Seja o primeiro!</div>';
   const going = b.filter(r => r.ok < c.goal && r.ok + r.pending > 0).length;
   if (going) h += `<p class="small">🚀 ${plural(going, 'pessoa')} ${going === 1 ? 'está' : 'estão'} no caminho.</p>`;
-  if (admin) h += `<div class="group">Andamento</div><div class="list">${b.filter(r => r.ok < c.goal).sort((p, q) => q.ok - p.ok).map(r => `<div class="away"><div class="card-main"><div class="card-t">${esc(r.name)}</div><div class="card-s">${nf(r.ok)}/${nf(c.goal)} ${chU(c)}${r.pending ? ` · ⏳ ${nf(r.pending)}` : ''}</div></div></div>`).join('') || '<div class="small muted">—</div>'}</div>`;
+  if (admin) h += `<div class="group">Andamento</div><div class="list">${b.filter(r => r.ok < c.goal).sort((p, q) => q.ok - p.ok).map(r => `<button class="card" data-act="ch-person" data-id="${esc(r.member_id)}"><div class="card-main"><div class="card-t">${esc(r.name)}</div><div class="card-s">${nf(r.ok)}/${nf(c.goal)} ${chU(c)}${r.pending ? ` · ⏳ ${nf(r.pending)}` : ''}</div></div><span class="chev">›</span></button>`).join('') || '<div class="small muted">—</div>'}</div>`;
   openSheet(h, { ch: c });
 }
-function sheetChEntry(c) {
+function sheetChEntry(c, forMid) {
   const admin = coach(), t = todayStr();
   let max = c.end_date < t ? c.end_date : t;
   if (c.weekday != null) { for (let i = 0; i < 7 && weekdayOf(max) !== c.weekday; i++) { const d = new Date(max + 'T12:00'); d.setDate(d.getDate() - 1); max = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; } }
@@ -1259,13 +1307,18 @@ function sheetChEntry(c) {
   const { ok, pend } = admin ? { ok: 0, pend: 0 } : chMine(c, S.me.id), left = Math.max(0, c.goal - ok - pend), quick = c.weekday != null ? c.goal : left;
   openSheet(`<div class="fiz-head"><div class="fiz-emo">${esc(c.emoji || '🎯')}</div><h2 class="h2">${esc(c.title)}</h2><div class="small">Meta: ${chGoalTxt(c)}</div></div>
     <form data-form="chentry" novalidate>
-      ${admin ? `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
+      ${admin ? forMid ? `<input type="hidden" name="member_id" value="${esc(forMid)}"><p class="center"><b>${esc(memById(forMid)?.name || '')}</b></p>` : `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
       <label class="fiz-num"><span>${admin ? 'Quanto fez?' : 'Quanto você fez?'}</span><input name="amount" inputmode="decimal" placeholder="0" autocomplete="off" required><b>${chU(c)}</b></label>
       ${quick > 0 ? `<button type="button" class="chip fiz-quick" data-act="fiz-fill" data-v="${quick}">${c.weekday != null ? `Fiz a meta: ${nf(quick)} ${chU(c)}` : ok + pend ? `Fiz o que faltava: ${nf(quick)} ${chU(c)}` : `Fiz tudo: ${nf(quick)} ${chU(c)}`}</button>` : ''}
       <details class="fiz-day"><summary>📅 ${c.weekday != null ? `Foi em ${fmtShort(max).slice(0, 5)} (${WD_PL[c.weekday]})` : 'Foi hoje'} · <u>mudar o dia</u></summary><input type="date" name="date" value="${max}" min="${c.start_date}" max="${max}"></details>
       <button class="btn wide fiz-btn">${admin ? '✓ Lançar confirmado' : '🙋 Fiz! Mostrar pro coach'}</button>
       ${admin ? '' : '<p class="small muted fiz-tip">Mostre pro coach no box. Quando ele confirmar, conta no seu desafio.</p>'}
-    </form>`, { ch: c });
+    </form>`, { ch: c, forMid });
+}
+/** Depois de confirmar/desfazer, volta para a tela onde o coach estava. */
+function chReopen(c) { if (c?.chPerson) sheetChPerson(c.chPerson); else if (c?.val) sheetChValidate(); else if (c?.ch) { const ch = S.challenges.find(x => x.id === c.ch.id); if (ch) sheetChallenge(ch); else closeSheet(); } }
+function sheetChPick(mid) {
+  openSheet(`${sheetHead('Qual desafio?', esc(memById(mid)?.name || ''))}<div class="list">${chActive().map(c => `<button class="card" data-act="ch-entry" data-id="${esc(c.id)}" data-m="${esc(mid)}"><span class="ach-ic">${esc(c.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${esc(c.title)}</div><div class="card-s">${chGoalTxt(c)}</div></div></button>`).join('')}</div>`, { chPerson: mid });
 }
 /** Coach decide; a prova é apagada depois (economiza espaço). */
 async function chJudge(id, status) {
@@ -3053,7 +3106,7 @@ const ACT = {
   'ach-del': el => guard(async () => { if (!confirm('Desfazer esta conquista?')) return; await DB.remove('achievements', el.dataset.id); closeSheet(); await refresh(); }),
   'ach-of': el => { if (!memById(el.dataset.id)) return; closeSheet(); S.tab = 'evo'; S.evoMember = el.dataset.id; S.evoMode = 'skills'; S.view = null; render(); window.scrollTo(0, 0); },
   'ch-open': el => { const c = S.challenges.find(x => x.id === el.dataset.id); if (c) sheetChallenge(c); },
-  'ch-entry': el => sheetChEntry(S.challenges.find(x => x.id === el.dataset.id)),
+  'ch-entry': el => sheetChEntry(S.challenges.find(x => x.id === el.dataset.id), el.dataset.m),
   'ch-list': () => sheetChList(),
   'ch-gen': () => genChallenges(),
   'fiz-fill': el => { const i = document.querySelector('form[data-form=chentry] [name=amount]'); if (i) { i.value = el.dataset.v; i.focus(); } },
@@ -3062,11 +3115,17 @@ const ACT = {
     const [title, emoji, unit, goal, weekday] = mix(opts)[0]; g.list[i] = { title, emoji, unit, goal, weekday: weekday ?? null }; sheetChGen(); },
   'gen-del': el => { const g = genSync(); g.list.splice(+el.dataset.i, 1); sheetChGen(); },
   'gen-add': () => { const g = genSync(); g.list.push({ title: '', emoji: '🎯', unit: 'reps', goal: 0, weekday: null }); sheetChGen(); setTimeout(() => document.querySelector(`[name=t${g.list.length - 1}]`)?.focus(), 50); },
-  'ch-board': () => sheetChBoard(),
+  'ch-board': () => coach() ? (closeSheet(), S.view = { name: 'chadmin' }, S.chMode = '', render(), scrollTo(0, 0)) : sheetChBoard(),
+  'ch-admin': el => { closeSheet(); S.view = { name: 'chadmin' }; S.chMode = el.dataset.k || ''; render(); scrollTo(0, 0); },
+  'ch-person': el => sheetChPerson(el.dataset.id),
+  'ch-undo': el => guard(async () => { const e = S.challenge_entries.find(x => x.id === el.dataset.id); if (!e) return;
+    if (!confirm(e.status === 'ok' ? 'Desfazer a confirmação? Volta para “esperando” e deixa de contar.' : 'Desfazer a recusa? Volta para “esperando”.')) return;
+    const ctx = S.ctx; await DB.update('challenge_entries', e.id, { status: 'pending', validated_at: null }); await refresh(); if (ctx) chReopen(ctx); toast('↩ Desfeito. Está esperando de novo'); }),
+  'ch-entry-for': el => { const c = chActive()[0]; if (!c) return; S.chFor = el.dataset.id; sheetChPick(el.dataset.id); },
   'ch-edit': el => sheetChEdit(S.challenges.find(x => x.id === el.dataset.id) || null),
   'ch-validate': () => sheetChValidate(),
-  'ch-ok': el => guard(async () => { await chJudge(el.dataset.id, 'ok'); await refresh(); sheetChValidate(); }),
-  'ch-no': el => guard(async () => { if (!confirm('Não confirmar? Esse lançamento não vai contar.')) return; await chJudge(el.dataset.id, 'rejected'); await refresh(); sheetChValidate(); }),
+  'ch-ok': el => guard(async () => { const ctx = S.ctx; await chJudge(el.dataset.id, 'ok'); await refresh(); if (ctx) chReopen(ctx); toast('✓ Confirmado'); }),
+  'ch-no': el => guard(async () => { if (!confirm('Não confirmar? Esse lançamento não vai contar.')) return; const ctx = S.ctx; await chJudge(el.dataset.id, 'rejected'); await refresh(); if (ctx) chReopen(ctx); }),
   'ch-okall': () => guard(async () => { const xs = chPend(); if (!confirm(`Confirmar ${plural(xs.length, 'lançamento')}?`)) return; for (const e of xs) await chJudge(e.id, 'ok'); await refresh(); closeSheet(); toast(`${plural(xs.length, 'lançamento')} confirmado${xs.length > 1 ? 's' : ''} ✅`); }),
   'ch-del': el => guard(async () => { if (!confirm('Apagar este lançamento?')) return; const pe = S.challenge_entries.find(x => x.id === el.dataset.id); if (pe?.proof_path) await DB.proofDel(pe.proof_path).catch(() => {}); await DB.remove('challenge_entries', el.dataset.id); await refresh(); const c = S.ctx?.ch && S.challenges.find(x => x.id === S.ctx.ch.id); if (c) sheetChallenge(c); }),
   'ch-remove': el => guard(async () => { if (!confirm('Apagar o desafio e todos os lançamentos dele?')) return; await DB.remove('challenges', el.dataset.id); closeSheet(); await refresh(); toast('Desafio apagado'); }),
@@ -3270,6 +3329,7 @@ const FORM = {
     const before = monthBoard().by.get(member_id)?.t || null;
     await DB.insert('challenge_entries', { challenge_id: ch.id, member_id, amount, date, note: String(fd.get('note') || '').trim() || null, status: admin ? 'ok' : 'pending' });
     await refresh();
+    if (admin && S.ctx?.forMid) { sheetChPerson(member_id); toast('Lançado ✅'); return; }
     if (admin) { const p = monthBoard().by.get(member_id), t = p?.t; toast(t && t[0] !== before?.[0] ? `${t[1]} ${fName(memById(member_id)?.name)} chegou no ${t[2]}!` : chBoard(ch).find(x => x.member_id === member_id)?.ok >= ch.goal ? `✓ ${fName(memById(member_id)?.name)} completou ${ch.title}!` : 'Lançado ✅'); sheetChallenge(ch); }
     else { sheetChallenge(ch); toast('🙋 Pronto! Agora é só mostrar pro coach confirmar'); }
   },

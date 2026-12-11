@@ -491,3 +491,13 @@ details.perks{margin:8px 0 4px}
 .ach-next-bar{height:6px;border-radius:9px;background:var(--surface2);overflow:hidden;margin:4px 0 2px}
 .ach-next-bar i{display:block;height:100%;background:var(--gold)}
 .medal.secret{cursor:default;border-style:dotted}.medal.secret .m-ic{filter:none;opacity:.6}
+.ch-pbar{display:flex;gap:3px;margin-top:6px}
+.ch-pbar i{width:14px;height:6px;border-radius:3px;background:var(--surface2)}
+.ch-pbar i.half{background:color-mix(in srgb,var(--gold) 45%,var(--surface2))}
+.ch-pbar i.on{background:var(--gold)}
+.conf.sm{padding:6px 8px;background:var(--bg)}
+.conf.sm .conf-emo{display:none}
+.ch-pc .ach-ic{font-size:20px;width:26px}
+.ch-pc.done{border-color:var(--gold)}
+p.center{text-align:center;margin:0 0 10px}
+.conf-st{margin-top:4px}
