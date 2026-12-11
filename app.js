@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 94;
+const APP_VERSION = 95;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1204,7 +1204,7 @@ function challengeCard() {
   } else {
     const done = myDone(S.me.id)(cs), t = levelOf(done, n), nx = [...TIERS].reverse().find(x => need(x[0], n) > done);
     h += `<button class="ch-lv" data-act="ch-board"><div class="card-main"><div class="row" style="gap:6px"><span class="card-t">Você completou <b>${done} de ${n}</b></span><span class="spacer"></span>${tierBadge(t)}</div>
-      <div class="card-s">${nx ? `Falta${need(nx[0], n) - done > 1 ? 'm' : ''} ${plural(need(nx[0], n) - done, 'desafio')} para ${nx[1]} ${nx[2]}` : 'Você está no topo! 💎'} · <span class="tap">ver quadro ›</span></div></div></button>`;
+      <div class="card-s">${nx ? `Falta${need(nx[0], n) - done > 1 ? 'm' : ''} ${plural(need(nx[0], n) - done, 'desafio')} para ${nx[1]} ${nx[2]}` : 'Você está no topo! 💎'} · <span class="tap">ver quem fez mais ›</span></div></div></button>`;
   }
   const open = S.chOpen === '1';
   const strip = cs.map(c => { const { ok } = admin ? { ok: 0 } : chMine(c, S.me.id); return `<span class="${!admin && ok >= c.goal ? 'on' : !admin && ok > 0 ? 'half' : ''}">${esc(c.emoji || '🎯')}</span>`; }).join('');
@@ -1295,6 +1295,15 @@ function chValidateCard() {
 /** Quadro geral do mês: nomes por nível. */
 function sheetChBoard() {
   const b = monthBoard(), n = b.n, admin = coach(), ps = [...b.by.values()];
+  if (!admin) {
+    const xs = ps.filter(p => p.done > 0).sort((p, q) => q.done - p.done || nameCmp(p, q)), rest = ps.length - xs.length;
+    let h = `${sheetHead('🏅 Quem fez mais desafios', `Este mês · ${n} desafios`)}`;
+    h += xs.length ? `<div class="ch-rank">${xs.map((p, i) => { const me = p.member_id === S.me.id, pos = xs.findIndex(q => q.done === p.done);
+      return `<div class="ch-rk-row${me ? ' me' : ''}"><span class="idx">${pos < 3 ? MEDAL[pos] : pos + 1}</span><span class="ch-rk-n">${esc(me ? 'Você' : shortName(nameKey(p.name)))}</span>${p.t ? `<span class="small">${p.t[1]}</span>` : ''}<b>${p.done}</b></div>`; }).join('')}</div>`
+      : '<div class="empty">Ninguém completou um desafio ainda. Seja o primeiro! 🚀</div>';
+    if (rest) h += `<p class="small muted">🚀 ${plural(rest, 'pessoa')} ${rest === 1 ? 'está' : 'estão'} começando.</p>`;
+    return openSheet(h + PERKS(n));
+  }
   let h = `${sheetHead('🏅 Quadro do mês', `${n} desafios · o nível vem de quantos a pessoa completou`)}${PERKS(n)}`;
   h += TIERS.map(x => { const xs = ps.filter(p => p.t?.[0] === x[0]).sort((p, q) => (q.member_id === S.me.id) - (p.member_id === S.me.id) || q.done - p.done || nameCmp(p, q));
     return `<div class="tier-row ${x[0]}"><div class="tier-h">${x[1]} ${x[2]} <small>${need(x[0], n)}+ desafios · ${xs.length}</small></div>${xs.length ? `<div class="tier-names">${xs.map(p => `<span${p.member_id === S.me.id ? ' class="me"' : ''}${admin ? ` data-act="ficha" data-id="${esc(p.member_id)}"` : ''}>${esc(p.member_id === S.me.id ? 'Você' : shortName(nameKey(p.name)))} <small>${p.done}/${n}</small></span>`).join('')}</div>` : '<div class="small muted">Ninguém ainda. Quem vai ser o primeiro?</div>'}</div>`; }).join('');
@@ -1318,6 +1327,9 @@ function sheetChallenge(c) {
     const pe = S.challenge_entries.filter(e => e.challenge_id === c.id && e.status === 'pending');
     h += `<div class="row" style="gap:8px;margin:10px 0">${over ? '' : `<button class="btn sm" data-act="ch-entry" data-id="${esc(c.id)}">+ Lançar para aluno</button>`}${pe.length ? `<button class="btn sm" data-act="ch-validate">🙋 Confirmar (${pe.length})</button>` : ''}<button class="btn sm ghost" data-act="ch-edit" data-id="${esc(c.id)}">Editar desafio</button></div>`;
   }
+  if (!admin) { const going = b.filter(r => r.ok < c.goal && r.ok + r.pending > 0).length;
+    h += `<p class="small muted ch-pub">✅ ${plural(finished.length, 'pessoa completou', 'pessoas completaram')}${going ? ` · 🚀 ${going} no caminho` : ''}${total ? ` · juntos: ${nf(total)} ${chU(c)} 💪` : ''}</p>`;
+    return openSheet(h, { ch: c }); }
   h += `<div class="group">✅ Já completaram (${finished.length})</div>`;
   if (total) h += `<p class="small">Juntos, o box já fez <b>${nf(total)} ${chU(c)}</b> 💪</p>`;
   h += finished.length ? `<div class="tier-names">${finished.map(p => `<span${p.member_id === S.me.id ? ' class="me"' : ''}${admin ? ` data-act="ch-person" data-id="${esc(p.member_id)}"` : ''}>${esc(p.member_id === S.me.id ? 'Você' : shortName(nameKey(p.name)))}${tm(p.member_id)}</span>`).join('')}</div>` : '<div class="small muted">Ninguém completou ainda. Seja o primeiro!</div>';
