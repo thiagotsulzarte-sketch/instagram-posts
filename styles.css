@@ -635,3 +635,5 @@ label.check input{width:20px;height:20px}
 .rs-table tfoot td{padding-top:8px;border-top:1px solid var(--line, #333);font-size:14px}
 .rs-table tfoot td:first-child{text-align:left;color:var(--muted)}
 .stat .small small.up{color:#3fb950;font-weight:700}.stat .small small.down{color:#f85149;font-weight:700}
+.ach-rk-me{display:flex;align-items:center;gap:14px;padding:14px 16px;margin:4px 0 12px;border-radius:16px;background:linear-gradient(135deg,rgba(245,197,24,.16),rgba(245,197,24,.04));border:1px solid rgba(245,197,24,.35)}
+.ach-rk-me .num{font-size:34px;min-width:56px;text-align:center;color:var(--gold)}

@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 110;
+const APP_VERSION = 111;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -341,6 +341,8 @@ function demoBackend() {
       if (fn === 'comp_names') { const g = {}; D.competitions.forEach(c => { const k = compKey(c.name); (g[k] ||= { name: c.name, uses: 0, d: '' }).uses++; if (c.date > g[k].d) g[k].d = c.date; }); return Object.values(g).sort((a, b) => b.d.localeCompare(a.d)).map(({ name, uses }) => ({ name, uses })); }
       if (fn === 'birthdays_today') { const t = todayStr().slice(5); return D.members.filter(m => m.active && m.birth_date && m.birth_date.slice(5) === t).map(m => ({ id: m.id, name: m.name, sex: m.sex, is_admin: m.is_admin })); }
       if (fn === 'challenge_board') { const o = {}; D.challenge_entries.forEach(e => { const m = D.members.find(x => x.id === e.member_id); if (!m?.active || e.status === 'rejected') return; const r = o[e.challenge_id + e.member_id] ||= { challenge_id: e.challenge_id, member_id: e.member_id, name: m.name, ok: 0, pending: 0 }; const k = e.status === 'ok' ? 'ok' : 'pending', wd = D.challenges.find(c => c.id === e.challenge_id)?.weekday; r[k] = wd != null ? Math.max(r[k], Number(e.amount)) : r[k] + Number(e.amount); }); return Object.values(o); }
+      if (fn === 'set_ach_counts') { const me = D.members.find(x => x.id === meId); Object.entries(a.p).forEach(([id, n]) => { const m = D.members.find(x => x.id === id); if (m && (me?.is_admin || id === meId)) m.ach_count = n; }); return null; }
+      if (fn === 'ach_ranking') return D.members.filter(m => m.active && !m.is_admin && m.ach_count > 0).map(m => ({ member_id: m.id, name: m.name, n: m.ach_count })).sort((x, y) => y.n - x.n);
       if (fn === 'mark_ach_seen') { const m = D.members.find(x => x.id === meId); if (m) m.ach_seen = [...new Set([...(m.ach_seen || []), ...a.p_keys])]; return null; }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
       if (fn === 'coach_contact') { const c = D.members.find(m => m.is_admin && m.phone); return { name: c?.name || 'Coach', phone: c?.phone || '11999990000' }; }
@@ -377,6 +379,8 @@ async function loadAll() {
   S.members.sort((a, b) => (b.id === S.me?.id) - (a.id === S.me?.id) || nameCmp(a, b)); // você primeiro, depois em ordem alfabética
   try { S.pushMembers = Object.fromEntries(((await DB.rpc('push_on')) || []).map(r => [r.member_id, r.since])); } catch { S.pushMembers = {}; }
   try { S.chBoard = S.challenges.length ? (await DB.rpc('challenge_board')) || [] : []; } catch { S.chBoard = []; }
+  try { S.achRank = (await DB.rpc('ach_ranking')) || []; } catch { S.achRank = []; }
+  setTimeout(achSync, 1500);
   if (S.me && !S.me.is_admin) {
     try { S.bdays = (await DB.rpc('birthdays_today')) || []; } catch { S.bdays = []; }
     try { S.boxStats = (await DB.rpc('box_comp_stats')) || null; } catch { S.boxStats = null; }
@@ -469,7 +473,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -758,6 +762,7 @@ function evoView() {
   h += seg('evoMode', [['', '<i>📈</i>PRs'], ['skills', '<i>🏅</i>Conquistas'], ['comp', '<i>🏆</i>Competições'], ['corpo', '<i>⚖️</i>Corpo e movimento']]).replace('class="seg"', 'class="seg stack"');
   if (S.evoMode === 'corpo') return h + bodyView(admin);
   if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
+  if (S.evoMode === 'skills' && !admin) { h += seg('achTab', [['', '🏅 Minhas'], ['rk', '🏆 Ranking']]); if (S.achTab === 'rk') return h + achRankView(); }
   if (S.evoMode === 'skills') return h + (admin ? `${achRanking()}${achBoxRecent()}<div class="group">Painel do aluno</div><label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>` : '') + achPanel(mid);
   if (admin) h += `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>${mid !== S.me.id ? `<div class="row" style="gap:8px;margin:-6px 0 12px"><button class="btn sm ghost" data-act="ficha" data-id="${esc(mid)}">👤 Ver ficha</button><button class="btn sm ghost" data-act="freq-member" data-id="${esc(mid)}">📅 Frequência</button></div>` : ''}`;
   else h += '<p class="sub">Seus recordes e como você está evoluindo. Já tem PRs de antes? Toque em “+ Adicionar PR” e coloque a data em que fez. Sua melhor marca entra no ranking; o histórico completo só você vê.</p>';
@@ -1182,6 +1187,27 @@ function sheetAchAlerts() {
         <button class="btn sm ghost" data-act="ach-ack" data-id="${esc(a.id)}">✓ Já falei</button></div></div>`; }).join('')}</div>`);
 }
 
+/** Grava a contagem de conquistas (as automáticas são calculadas no app) para o ranking que todos veem. */
+async function achSync() {
+  if (!S.me || !S.members.length) return;
+  const xs = S.me.is_admin ? S.members.filter(m => m.active && !m.is_admin) : [S.me], p = {};
+  xs.forEach(m => { const n = achOf(m.id).length; if (n !== (m.ach_count || 0)) { p[m.id] = n; m.ach_count = n; } });
+  if (!Object.keys(p).length) return;
+  try { await DB.rpc('set_ach_counts', { p }); S.achRank = (await DB.rpc('ach_ranking')) || S.achRank; if (S.tab === 'evo' && S.evoMode === 'skills' && S.achTab === 'rk') render(); } catch { /* tenta na próxima */ }
+}
+function achRankView() {
+  const me = S.me.id, mine = achOf(me).length;
+  const xs = (S.achRank || []).map(r => ({ ...r, n: r.member_id === me ? mine : Number(r.n) || 0 }));
+  if (mine && !xs.some(r => r.member_id === me)) xs.push({ member_id: me, name: S.me.name, n: mine });
+  xs.sort((a, b) => b.n - a.n || nameCmp(a, b));
+  if (!xs.length) return '<div class="empty">Ninguém tem conquistas ainda. Seja o primeiro! 🚀</div>';
+  const pos = r => xs.findIndex(q => q.n === r.n), my = xs.find(r => r.member_id === me), above = my && xs.filter(r => r.n > my.n).pop();
+  const head = my ? `<div class="ach-rk-me"><div class="num">${pos(my) + 1}º</div><div><b>Você tem ${plural(my.n, 'conquista')}</b><div class="small">${above ? `Faltam ${above.n - my.n + 1} para passar ${esc(shortName(nameKey(above.name)))} 🔥` : 'Você está no topo! 👑'}</div></div></div>`
+    : `<div class="ach-rk-me"><div class="num">–</div><div><b>Você ainda não tem conquistas</b><div class="small">Ganhe a primeira e entre no ranking! 🚀</div></div></div>`;
+  return head + `<div class="ch-rank">${xs.map(r => { const i = pos(r), you = r.member_id === me;
+    return `<div class="ch-rk-row${you ? ' me' : ''}"><span class="idx">${i < 3 ? MEDAL[i] : i + 1}</span><span class="ch-rk-n">${esc(you ? 'Você' : shortName(nameKey(r.name)))}</span><b>${r.n}</b></div>`; }).join('')}</div>
+    <p class="small muted center">🏅 Quantidade de conquistas de cada um. Faça PRs, treinos e desafios para subir!</p>`;
+}
 function achPanel(mid) {
   const own = mid === S.me.id, mine = achOf(mid), has = new Map(mine.map(a => [a.skill, a]));
   const n = SKILL_LIST.filter(s => has.has(s.key)).length, tot = SKILL_LIST.length;
