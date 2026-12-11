@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 95;
+const APP_VERSION = 96;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1197,14 +1197,14 @@ function challengeCard() {
   const cs = chActive(), admin = coach();
   if (!cs.length) return admin ? `<button class="ch-empty" data-act="ch-gen">🎯 Nenhum desafio rolando agora · <b>gerar os 10 desafios do mês ›</b></button>` : '';
   const end = cs.reduce((m, c) => c.end_date < m ? c.end_date : m, cs[0].end_date), left = daysTo(end), n = cs.length, b = monthBoard();
-  let h = `<div class="ch-card"><div class="row"><b class="ch-t">🎯 Desafios do mês</b><span class="spacer"></span><span class="small">${left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`}</span></div>`;
+  let h = `<div class="ch-card"><div class="row"><div><b class="ch-t">🎯 Desafios do mês</b><div class="small">${left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`}</div></div><span class="spacer"></span><button class="ch-rkbtn" data-act="ch-board">🏅 Ranking ›</button></div>`;
   if (admin) {
     const ps = [...b.by.values()], cnt = k => ps.filter(p => p.t?.[0] === k).length;
     h += `<button class="ch-lv" data-act="ch-board"><div class="card-main"><div class="card-t">${plural(ps.length, 'aluno')} participando</div><div class="card-s">${TIERS.map(t => `${t[1]} ${cnt(t[0])}`).join(' · ')}</div></div><span class="small tap">ranking ›</span></button>`;
   } else {
     const done = myDone(S.me.id)(cs), t = levelOf(done, n), nx = [...TIERS].reverse().find(x => need(x[0], n) > done);
     h += `<button class="ch-lv" data-act="ch-board"><div class="card-main"><div class="row" style="gap:6px"><span class="card-t">Você completou <b>${done} de ${n}</b></span><span class="spacer"></span>${tierBadge(t)}</div>
-      <div class="card-s">${nx ? `Falta${need(nx[0], n) - done > 1 ? 'm' : ''} ${plural(need(nx[0], n) - done, 'desafio')} para ${nx[1]} ${nx[2]}` : 'Você está no topo! 💎'} · <span class="tap">ver quem fez mais ›</span></div></div></button>`;
+      <div class="card-s">${nx ? `Falta${need(nx[0], n) - done > 1 ? 'm' : ''} ${plural(need(nx[0], n) - done, 'desafio')} para ${nx[1]} ${nx[2]}` : 'Você está no topo! 💎'}</div></div></button>`;
   }
   const open = S.chOpen === '1';
   const strip = cs.map(c => { const { ok } = admin ? { ok: 0 } : chMine(c, S.me.id); return `<span class="${!admin && ok >= c.goal ? 'on' : !admin && ok > 0 ? 'half' : ''}">${esc(c.emoji || '🎯')}</span>`; }).join('');
