@@ -758,7 +758,7 @@ function evoView() {
   h += seg('evoMode', [['', '<i>📈</i>PRs'], ['skills', '<i>🏅</i>Conquistas'], ['comp', '<i>🏆</i>Competições'], ['corpo', '<i>⚖️</i>Corpo e movimento']]).replace('class="seg"', 'class="seg stack"');
   if (S.evoMode === 'corpo') return h + bodyView(admin);
   if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
-  if (S.evoMode === 'skills') return h + (admin ? `${achRanking()}${achBoxRecent()}<div class="group" id="ach-panel">Painel do aluno</div><label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>` : '') + achPanel(mid);
+  if (S.evoMode === 'skills') return h + (admin ? `${achRanking()}${achBoxRecent()}<div class="group" id="ach-panel">Painel do aluno</div><label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>` : '') + achPanel(mid) + (admin ? '' : achRankingAluno());
   if (admin) h += `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>${mid !== S.me.id ? `<div class="row" style="gap:8px;margin:-6px 0 12px"><button class="btn sm ghost" data-act="ficha" data-id="${esc(mid)}">👤 Ver ficha</button><button class="btn sm ghost" data-act="freq-member" data-id="${esc(mid)}">📅 Frequência</button></div>` : ''}`;
   else h += '<p class="sub">Seus recordes e como você está evoluindo. Já tem PRs de antes? Toque em “+ Adicionar PR” e coloque a data em que fez. Sua melhor marca entra no ranking; o histórico completo só você vê.</p>';
   const mine = S.pr_results.filter(r => r.member_id === mid);
@@ -1207,8 +1207,8 @@ function achPanel(mid) {
   return h;
 }
 /** Para o coach: quem mais conquistou no mês ou no ano (conquistas de habilidade + desafios completos). */
-function achRanking() {
-  const yr = S.achRk === 'ano', t = todayStr(), y = t.slice(0, 4), m = t.slice(0, 7);
+function achRankCalc(yr) {
+  const t = todayStr(), y = t.slice(0, 4), m = t.slice(0, 7);
   const inP = d => d && (yr ? d.slice(0, 4) === y : d.slice(0, 7) === m);
   const cs = yr ? S.challenges.filter(c => c.start_date.slice(0, 4) === y || c.end_date.slice(0, 4) === y) : chActive();
   const P = new Map(), get = id => { if (!P.has(id)) P.set(id, { id, skills: 0, ch: 0, dia: 0 }); return P.get(id); };
@@ -1220,11 +1220,32 @@ function achRanking() {
   if (yr) S.challenge_results.filter(r => r.start_date.slice(0, 4) === y || r.end_date.slice(0, 4) === y).forEach(r => { const p = get(r.member_id), lv = levelOf(r.done, r.total); p.ch += r.done;
     if (lv && (!p.best || TIERS.indexOf(lv) < TIERS.indexOf(p.best))) p.best = lv; if (lv?.[0] === 'diamond') p.dia++; });
   const xs = [...P.values()].filter(p => memById(p.id)?.active || p.id === S.me.id).map(p => ({ ...p, score: p.skills + p.ch })).sort((a, b) => b.score - a.score || b.skills - a.skills || nameCmp(memById(a.id), memById(b.id))).slice(0, 10);
+  return xs;
+}
+function achRanking() {
+  const yr = S.achRk === 'ano', xs = achRankCalc(yr);
   let h = `<div class="group">📊 Quem mais conquistou</div>${seg('achRk', [['', 'Este mês'], ['ano', 'No ano']])}`;
   if (!xs.length) return h + '<div class="empty">Ninguém conquistou nada ainda neste período.</div>';
   h += `<div class="list">${xs.map((p, i) => `<button class="card" data-act="ach-rk" data-id="${esc(p.id)}"><span class="idx">${i < 3 ? MEDAL[i] : i + 1}</span><div class="card-main"><div class="card-t">${esc(memById(p.id).name)}${p.id === S.me.id ? ' <span class="small muted">(você)</span>' : ''}</div>
     <div class="card-s">${[p.skills ? `🏅 ${plural(p.skills, 'conquista')}` : '', p.ch ? `🎯 ${plural(p.ch, 'desafio', 'desafios')}` : '', p.best ? `${p.best[1]} ${p.best[2]}${yr && p.dia > 1 ? ` (${p.dia}×)` : ''}` : ''].filter(Boolean).join(' · ')}</div></div><div class="card-v"><div class="num">${p.score}</div><div class="small">ver ›</div></div></button>`).join('')}</div>`;
   return h + `<p class="small muted">👆 Toque no nome para ver as conquistas da pessoa.</p><p class="small muted">💡 Ideias para premiar o top 3: post no Instagram do box, brinde, camiseta ou uma aula especial.</p>`;
+}
+/** O aluno só enxerga os próprios dados no banco: o app do coach guarda uma cópia do ranking (só nome e número) para os alunos verem. */
+async function achRankPublish() {
+  if (!S.me?.is_admin || !S.app_settings?.[0] || !('ach_rank' in S.app_settings[0])) return;
+  const t = todayStr(), pack = yr => ({ k: yr ? t.slice(0, 4) : t.slice(0, 7), xs: achRankCalc(yr).map(p => ({ n: memById(p.id)?.name || '', s: p.score })) });
+  const v = { mes: pack(false), ano: pack(true) };
+  if (JSON.stringify(v) === JSON.stringify(S.app_settings[0].ach_rank)) return;
+  try { await DB.update('app_settings', 1, { ach_rank: v }); S.app_settings[0].ach_rank = v; } catch { /* tenta de novo na próxima */ }
+}
+/** Ranking para o aluno: só nomes e números, sem abrir as conquistas de ninguém. */
+function achRankingAluno() {
+  const R = S.app_settings?.[0]?.ach_rank; if (!R) return '';
+  const yr = S.achRk === 'ano', t = todayStr(), r = yr ? R.ano : R.mes;
+  const xs = r && r.k === (yr ? t.slice(0, 4) : t.slice(0, 7)) ? r.xs : [];
+  let h = `<div class="group">📊 Quem mais conquistou</div>${seg('achRk', [['', 'Este mês'], ['ano', 'No ano']])}`;
+  if (!xs.length) return h + '<div class="empty">Ninguém conquistou nada ainda neste período.</div>';
+  return h + `<div class="list">${xs.map((p, i) => `<div class="card"><span class="idx">${i < 3 ? MEDAL[i] : i + 1}</span><div class="card-main"><div class="card-t">${esc(p.n)}</div><div class="card-s">🏅 ${plural(p.s, 'conquista')}</div></div><div class="card-v"><div class="num">${p.s}</div></div></div>`).join('')}</div>`;
 }
 function achBoxRecent() {
   const xs = [...S.achievements].sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at).localeCompare(String(a.created_at))).slice(0, 8);
@@ -3333,7 +3354,7 @@ function sheetMember(m) {
 }
 
 /* ================= ações ================= */
-async function refresh() { await loadAll(); if (S.me) { const seen = S.me.ach_seen; S.me = S.members.find(m => m.id === S.me.id) || S.me; if (seen && (S.me.ach_seen || []).length < seen.length) S.me.ach_seen = seen; } await loadCoachPhone(); S.rk = null; render(); setTimeout(achNotify, 400); }
+async function refresh() { await loadAll(); if (S.me) { const seen = S.me.ach_seen; S.me = S.members.find(m => m.id === S.me.id) || S.me; if (seen && (S.me.ach_seen || []).length < seen.length) S.me.ach_seen = seen; } await loadCoachPhone(); S.rk = null; render(); setTimeout(achNotify, 400); achRankPublish(); }
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {
@@ -3898,7 +3919,7 @@ async function afterLogin() {
   await loadAll();
   S.me = S.members.find(m => m.id === me.id) || me;
   await loadCoachPhone();
-  touchSeen();
+  touchSeen(); achRankPublish();
   if (location.hash === '#checkin') { S.tab = 'checkin'; window.history.replaceState(null, '', location.pathname + location.search); }
   if (location.hash === '#avaliacao') { S.tab = 'evo'; S.evoMode = 'corpo'; window.history.replaceState(null, '', location.pathname + location.search); }
   if (location.hash === '#desafios') { if (coach()) { S.tab = 'wod'; S.view = { name: 'chadmin' }; S.chMode = 'hist'; } window.history.replaceState(null, '', location.pathname + location.search); }
