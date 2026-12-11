@@ -567,3 +567,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke execute on function public.is_diamond() from public, anon;
 grant execute on function public.is_diamond() to authenticated;
+
+
+-- Desafios de 11/12/2026: sem remo e bike, só o que o coach consegue ver no box (feito direto no banco):
+-- Remo -> Wall balls 150 · Bike -> Kettlebell swings 150 · Corrida 1.200 m -> Corrida 2 km na segunda (de uma vez)

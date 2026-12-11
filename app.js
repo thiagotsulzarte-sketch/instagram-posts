@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 82;
+const APP_VERSION = 83;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -259,7 +259,7 @@ function buildDemo() {
     { id: 'a5', member_id: 'm3', skill: 't2b', date: dAgo(0), notes: null, coach_ack_at: null, created_at: dAgo(0) }];
   const ch = (id, title, emoji, unit, goal, weekday = null) => ({ id, title, emoji, unit, goal, weekday, start_date: dAgo(5), end_date: dAgo(-25), created_at: dAgo(5) });
   const challenges = [['Burpees', '🔥', 'reps', 60], ['Flexões', '💪', 'reps', 50], ['Corrida 2 km na segunda', '🏃', 'metros', 2000, 1], ['Agachamentos', '🦵', 'reps', 200], ['Abdominais', '🍫', 'reps', 150],
-    ['Prancha', '🧱', 'min', 10], ['Pular corda', '➰', 'reps', 500], ['Afundos', '🚶', 'reps', 100], ['Remo', '🚣', 'metros', 2000], ['Bike', '🚴', 'cal', 100]].map((x, i) => ch('ch' + (i + 1), ...x));
+    ['Prancha', '🧱', 'min', 10], ['Pular corda', '➰', 'reps', 500], ['Afundos', '🚶', 'reps', 100], ['Wall balls', '🏐', 'reps', 150], ['Kettlebell swings', '🔔', 'reps', 150]].map((x, i) => ch('ch' + (i + 1), ...x));
   let ce = 0; const ent = (c, m, amount, st, d) => ({ id: 'ce' + (ce++), challenge_id: c, member_id: m, amount, date: dAgo(d), note: null, status: st, created_at: dAgo(d) });
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
@@ -962,16 +962,18 @@ function celebrate(emoji, title, sub) {
 const TIERS = [['diamond', '💎', 'Diamante', 0.9], ['gold', '🥇', 'Ouro', 0.7], ['silver', '🥈', 'Prata', 0.5], ['bronze', '🥉', 'Bronze', 0.3]];
 const CH_UNITS = { reps: 'reps', metros: 'm', cal: 'cal', min: 'min' };
 /** Banco de desafios simples para sortear 10 por mês (sem repetir os do mês anterior). */
+/** Banco de desafios para sortear 10 por mês (sem repetir os do mês anterior).
+   Só coisas que dá para fazer no box com o coach vendo, sem remo e sem bike. */
 const CH_POOL = [
-  ['Burpees', '🔥', 'reps', 60], ['Flexões', '💪', 'reps', 50], ['Corrida', '🏃', 'metros', 1200], ['Agachamentos', '🦵', 'reps', 200], ['Abdominais', '🍫', 'reps', 150],
-  ['Prancha', '🧱', 'min', 10], ['Pular corda', '➰', 'reps', 500], ['Afundos', '🚶', 'reps', 100], ['Remo', '🚣', 'metros', 2000], ['Bike', '🚴', 'cal', 100],
-  ['Wall balls', '🏐', 'reps', 150], ['Kettlebell swings', '🔔', 'reps', 150], ['Box jumps', '📦', 'reps', 100], ['Double unders', '🌀', 'reps', 200], ['Pull-ups', '🙌', 'reps', 60],
-  ['Thrusters', '🏋️', 'reps', 100], ['Sit-ups', '🔄', 'reps', 200], ['Mountain climbers', '⛰️', 'reps', 300], ['Jumping jacks', '⭐', 'reps', 300], ['Ski', '⛷️', 'cal', 80],
-  ['Corrida longa', '👟', 'metros', 5000], ['Toes to bar', '🦶', 'reps', 60], ['Dips', '⭕', 'reps', 80], ['Hollow hold', '🍌', 'min', 5], ['Farmer walk', '🧳', 'metros', 400],
-  ['Air squats', '🪑', 'reps', 300], ['Push press', '⬆️', 'reps', 100], ['Lunges com peso', '🎒', 'reps', 80], ['Burpee over the bar', '🚧', 'reps', 50], ['Remo longo', '🛶', 'metros', 5000]];
+  ['Burpees', '🔥', 'reps', 60], ['Flexões', '💪', 'reps', 50], ['Agachamentos', '🦵', 'reps', 200], ['Abdominais', '🍫', 'reps', 150], ['Prancha', '🧱', 'min', 10],
+  ['Pular corda', '➰', 'reps', 500], ['Afundos', '🚶', 'reps', 100], ['Wall balls', '🏐', 'reps', 150], ['Kettlebell swings', '🔔', 'reps', 150], ['Box jumps', '📦', 'reps', 100],
+  ['Double unders', '🌀', 'reps', 200], ['Pull-ups', '🙌', 'reps', 60], ['Thrusters', '🏋️', 'reps', 100], ['Sit-ups', '🔄', 'reps', 200], ['Mountain climbers', '⛰️', 'reps', 300],
+  ['Jumping jacks', '⭐', 'reps', 300], ['Toes to bar', '🦶', 'reps', 60], ['Dips', '⭕', 'reps', 80], ['Hollow hold', '🍌', 'min', 5], ['Farmer walk', '🧳', 'metros', 400],
+  ['Air squats', '🪑', 'reps', 300], ['Push press', '⬆️', 'reps', 100], ['Lunges com peso', '🎒', 'reps', 80], ['Burpee over the bar', '🚧', 'reps', 50], ['Wall walks', '🧗', 'reps', 30],
+  ['Goblet squats', '🏺', 'reps', 100], ['V-ups', '✌️', 'reps', 100], ['Ring rows', '💍', 'reps', 100], ['Devil press', '😈', 'reps', 40], ['Step-ups', '🪜', 'reps', 150]];
 /** Desafios de dia fixo (o 5º item é o dia da semana: 1 = segunda ... 5 = sexta). Entram 2 por mês no sorteio. */
-const CH_POOL_DAY = [['Corrida 2 km na segunda', '🏃', 'metros', 2000, 1], ['Prancha 3 min na terça', '🧱', 'min', 3, 2], ['Remo 1.000 m na quarta', '🚣', 'metros', 1000, 3],
-  ['Burpees 50 na quinta', '🔥', 'reps', 50, 4], ['Wall balls 100 na sexta', '🏐', 'reps', 100, 5], ['Corrida 3 km na sexta', '👟', 'metros', 3000, 5], ['Flexões 30 na segunda', '💪', 'reps', 30, 1], ['Bike 30 cal na quarta', '🚴', 'cal', 30, 3]];
+const CH_POOL_DAY = [['Corrida 2 km na segunda', '🏃', 'metros', 2000, 1], ['Prancha 3 min na terça', '🧱', 'min', 3, 2], ['Wall walks 10 na quarta', '🧗', 'reps', 10, 3],
+  ['Burpees 50 na quinta', '🔥', 'reps', 50, 4], ['Wall balls 100 na sexta', '🏐', 'reps', 100, 5], ['Double unders 50 seguidos na sexta', '🌀', 'reps', 50, 5], ['Flexões 30 na segunda', '💪', 'reps', 30, 1], ['Pull-ups 20 na quarta', '🙌', 'reps', 20, 3]];
 const nf = v => Number(v || 0).toLocaleString('pt-BR');
 const chU = c => CH_UNITS[c.unit] || c.unit;
 const chActive = () => { const t = todayStr(); return S.challenges.filter(c => c.start_date <= t && c.end_date >= t).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')); };
@@ -1015,7 +1017,7 @@ const PERKS = n => `<details class="moves perks"><summary><span>🎁 Níveis e v
   <div>🥇 <b>Ouro · ${need('gold', n)} ou mais:</b> nome em destaque no check-in e medalha 🥇 no nome.</div>
   <div>🥈 <b>Prata · ${need('silver', n)} ou mais:</b> nome em destaque no check-in e medalha 🥈 no nome.</div>
   <div>🥉 <b>Bronze · ${need('bronze', n)} ou mais:</b> medalha 🥉 no nome.</div>
-  <div class="small">Completa o desafio quem bate a meta no mês. Só conta o que o coach validou. Os desafios mudam todo mês.</div></div></details>`;
+  <div class="small">Completa o desafio quem bate a meta no mês. Tudo é feito no box, com o coach vendo, e só conta o que ele validou. Os desafios mudam todo mês.</div></div></details>`;
 const chMini = (c, ok, pend) => { const done = ok >= c.goal, p = Math.min(100, ok / c.goal * 100), pp = Math.min(100 - p, pend / c.goal * 100);
   return `<button class="ch-mini${done ? ' done' : ''}" data-act="ch-open" data-id="${esc(c.id)}"><span class="ch-mi">${esc(c.emoji || '🎯')}</span><span class="ch-mt">${esc(c.title)}</span>
     <span class="ch-mv">${done ? '✓ completo' : `${nf(ok)}/${nf(c.goal)} ${chU(c)}`}${c.weekday != null && !done ? ` · ${WD_PL[c.weekday].slice(0, 3)}` : ''}</span><span class="ch-mb"><i style="width:${p}%"></i><i class="pend" style="width:${pp}%"></i></span></button>`; };
@@ -1038,7 +1040,7 @@ function challengeCard() {
   if (open) {
     h += `<div class="ch-scale">Níveis: ${scaleTxt(n)} desafios completos</div>`;
     h += `<div class="ch-grid${admin ? ' coach' : ''}">${cs.map(c => { if (admin) { const r = chBoard(c), d = r.filter(x => x.ok >= c.goal).length; return chMini(c, 0, 0).replace(/<span class="ch-mv">.*?<\/span>/, `<span class="ch-mv">${plural(d, 'completou', 'completaram')}${c.weekday != null ? ` · ${WD_PL[c.weekday].slice(0, 3)}` : ''}</span>`); } const { ok, pend } = chMine(c, S.me.id); return chMini(c, ok, pend); }).join('')}</div>`;
-    h += admin ? '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm ghost" data-act="ch-list">Gerenciar desafios</button></div>' : '<div class="small ch-foot">Toque no desafio para lançar. Só conta depois que o coach validar ✅</div>';
+    h += admin ? '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm ghost" data-act="ch-list">Gerenciar desafios</button></div>' : '<div class="small ch-foot">Faça no box, com o coach vendo, e lance aqui. Só conta depois que ele validar ✅</div>';
   }
   return h + '</div>';
 }
@@ -1085,7 +1087,7 @@ function sheetChEntry(c) {
   let max = c.end_date < t ? c.end_date : t;
   if (c.weekday != null) { for (let i = 0; i < 7 && weekdayOf(max) !== c.weekday; i++) { const d = new Date(max + 'T12:00'); d.setDate(d.getDate() - 1); max = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; } }
   if (c.weekday != null && max < c.start_date) { toast(`Este desafio só vale às ${WD_PL[c.weekday]}s. A primeira é em ${fmtShort(c.start_date).slice(0, 5)}`); return; }
-  openSheet(`${sheetHead(`${esc(c.emoji || '🎯')} Lançar ${esc(c.title.toLowerCase())}`, (c.weekday != null ? `📅 Só vale às <b>${WD_PL[c.weekday]}s</b> e tem que fazer de uma vez. ` : '') + (admin ? 'Lançamento do coach já entra validado.' : 'O coach vai conferir e validar. Só depois conta.'))}
+  openSheet(`${sheetHead(`${esc(c.emoji || '🎯')} Lançar ${esc(c.title.toLowerCase())}`, (c.weekday != null ? `📅 Só vale às <b>${WD_PL[c.weekday]}s</b> e tem que fazer de uma vez. ` : '') + (admin ? 'Lançamento do coach já entra validado.' : '👀 Faça no box, com o coach vendo. Ele valida e só depois conta.'))}
     <form data-form="chentry" novalidate>
       ${admin ? `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
       <div class="two"><label class="f">Quanto fez? (${chU(c)})<input name="amount" inputmode="decimal" placeholder="Ex.: ${c.unit === 'metros' ? '400' : c.unit === 'min' ? '2' : '20'}" required></label>
@@ -1136,7 +1138,7 @@ function sheetChEdit(c) {
       <div class="two"><label class="f">Nome<input name="title" value="${esc(c?.title || '')}" placeholder="Ex.: Burpees" required></label>
       <label class="f">Emoji<input name="emoji" value="${esc(c?.emoji || '🎯')}" maxlength="4"></label></div>
       <div class="two"><label class="f">Meta<input name="goal" inputmode="decimal" value="${esc(c?.goal ?? '')}" placeholder="Ex.: 60" required></label>
-      <label class="f">Unidade<select name="unit">${Object.keys(CH_UNITS).map(k => `<option value="${k}"${(c?.unit || 'reps') === k ? ' selected' : ''}>${k === 'reps' ? 'Repetições' : k === 'metros' ? 'Metros' : k === 'cal' ? 'Calorias' : 'Minutos'}</option>`).join('')}</select></label></div>
+      <label class="f">Unidade<select name="unit">${Object.keys(CH_UNITS).filter(k => k !== 'cal' || c?.unit === 'cal').map(k => `<option value="${k}"${(c?.unit || 'reps') === k ? ' selected' : ''}>${k === 'reps' ? 'Repetições' : k === 'metros' ? 'Metros' : k === 'cal' ? 'Calorias' : 'Minutos'}</option>`).join('')}</select></label></div>
       <div class="two"><label class="f">Começa<input type="date" name="start_date" value="${esc(c?.start_date || cur?.start_date || nc.start)}" required></label>
       <label class="f">Termina<input type="date" name="end_date" value="${esc(c?.end_date || cur?.end_date || nc.end)}" required></label></div>
       <label class="f">Dia da semana<select name="weekday"><option value="">Qualquer dia (soma tudo no mês)</option>${[1, 2, 3, 4, 5, 6, 0].map(k => `<option value="${k}"${c?.weekday === k ? ' selected' : ''}>Só ${WD_PL[k]} (tem que fazer de uma vez)</option>`).join('')}</select></label>
