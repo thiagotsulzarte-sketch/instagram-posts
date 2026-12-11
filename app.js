@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 114;
+const APP_VERSION = 115;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -342,7 +342,7 @@ function demoBackend() {
       if (fn === 'birthdays_today') { const t = todayStr().slice(5); return D.members.filter(m => m.active && m.birth_date && m.birth_date.slice(5) === t).map(m => ({ id: m.id, name: m.name, sex: m.sex, is_admin: m.is_admin })); }
       if (fn === 'challenge_board') { const o = {}; D.challenge_entries.forEach(e => { const m = D.members.find(x => x.id === e.member_id); if (!m?.active || e.status === 'rejected') return; const r = o[e.challenge_id + e.member_id] ||= { challenge_id: e.challenge_id, member_id: e.member_id, name: m.name, ok: 0, pending: 0 }; const k = e.status === 'ok' ? 'ok' : 'pending', wd = D.challenges.find(c => c.id === e.challenge_id)?.weekday; r[k] = wd != null ? Math.max(r[k], Number(e.amount)) : r[k] + Number(e.amount); }); return Object.values(o); }
       if (fn === 'set_ach_counts') { const me = D.members.find(x => x.id === meId); Object.entries(a.p).forEach(([id, n]) => { const m = D.members.find(x => x.id === id); if (m && (me?.is_admin || id === meId)) m.ach_count = n; }); return null; }
-      if (fn === 'ach_ranking') { const xs = D.members.filter(m => m.active && !m.is_admin && m.ach_count > 0 && (!a.p_sex || m.sex === a.p_sex)).sort((x, y) => y.ach_count - x.ach_count || x.name.localeCompare(y.name));
+      if (fn === 'ach_ranking') { const xs = D.members.filter(m => m.active && m.ach_count > 0 && (!a.p_sex || m.sex === a.p_sex)).sort((x, y) => y.ach_count - x.ach_count || x.name.localeCompare(y.name));
         return xs.map((m, i) => ({ member_id: m.id, name: m.name, n: m.ach_count, pos: xs.findIndex(q => q.ach_count === m.ach_count) + 1, rn: i })).filter(r => r.rn < 10 || r.member_id === meId); }
       if (fn === 'mark_ach_seen') { const m = D.members.find(x => x.id === meId); if (m) m.ach_seen = [...new Set([...(m.ach_seen || []), ...a.p_keys])]; return null; }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
@@ -1191,7 +1191,7 @@ function sheetAchAlerts() {
 /** Grava a contagem de conquistas (as automáticas são calculadas no app) para o ranking que todos veem. */
 async function achSync() {
   if (!S.me || !S.members.length) return;
-  const xs = S.me.is_admin ? S.members.filter(m => m.active && !m.is_admin) : [S.me], p = {};
+  const xs = S.me.is_admin ? S.members.filter(m => m.active) : [S.me], p = {};
   xs.forEach(m => { const n = achOf(m.id).length; if (n !== (m.ach_count || 0)) { p[m.id] = n; m.ach_count = n; } });
   if (!Object.keys(p).length) return;
   try { await DB.rpc('set_ach_counts', { p }); await achRankLoad(); if (S.tab === 'evo' && S.evoMode === 'skills' && S.achTab === 'rk') render(); } catch { /* tenta na próxima */ }
