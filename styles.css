@@ -559,3 +559,21 @@ p.center{text-align:center;margin:0 0 10px}
 .switch.on i{left:21px}
 label.check{display:flex;gap:10px;align-items:center;font-size:15px;margin:6px 0 14px}
 label.check input{width:20px;height:20px}
+.pv{border:1.5px dashed var(--line);border-radius:16px;padding:12px;margin:6px 0 14px}
+.pv-h{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.pv .noclass{margin:0}
+.pv-slots{display:flex;flex-wrap:wrap;gap:6px}
+.pv-n{margin-top:8px;color:var(--muted)}
+.day-list .card{padding:10px 12px}
+.day-list .card.mark{border:1.5px solid var(--gold)}
+.day-list .card.rest{opacity:.6}
+.day-d{display:flex;flex-direction:column;align-items:center;min-width:34px;line-height:1.1}
+.day-d b{font-size:18px}
+.day-d small{font-size:11px;color:var(--muted)}
+.chip.off{opacity:.8;border-style:dashed}
+.chip.extra{border-color:var(--gold)}
+.xcp-f{margin-top:14px}
+.xcp-f.off{border-top:1px solid var(--line);padding-top:6px}
+.notif-mock{display:flex;gap:10px;align-items:flex-start;background:color-mix(in srgb,var(--ink) 8%,var(--surface));border-radius:14px;padding:10px 12px;font-size:14px}
+.notif-mock img{width:32px;height:32px;border-radius:8px;flex:none}
+.notif-mock div div{color:var(--muted);font-size:13px}

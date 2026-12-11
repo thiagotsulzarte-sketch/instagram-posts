@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 99;
+const APP_VERSION = 100;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -694,13 +694,10 @@ function bodyChart(pts, k) {
 const fmtMonY = d => `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(d.slice(5, 7)) - 1]}/${d.slice(2, 4)}`;
 /** "Destrave seu movimento": aula personal, abre o WhatsApp do coach com o movimento escolhido. */
 function personalCard() {
-  const got = new Set(achOf(S.me.id).map(a => a.skill)), cats = ['🤸 Ginástica', '➰ Pular corda', '🏋️ Força', '⚡ Cargas · Olímpicos'];
-  const opts = SKILLS.filter(([c]) => cats.includes(c)).map(([c, xs]) => {
-    const left = xs.filter(([k]) => !got.has(k)); return left.length ? `<optgroup label="${esc(c)}">${left.map(([k, e, n]) => `<option value="${esc(n)}"${S.dream === n ? ' selected' : ''}>${e} ${esc(n)}</option>`).join('')}</optgroup>` : ''; }).join('');
-  return `<div class="pers-card"><div class="pers-h"><span class="pers-ic">🎯</span><div><b>Qual movimento é o seu sonho destravar?</b><div class="small">Marque sua aula personal</div></div></div>
-    <ul class="pers-list"><li>👤 <b>Treino individual</b>, só você e o coach</li><li>🔍 <b>Foco nos seus gaps</b>, no que falta para você</li><li>🚫 <b>Não é treino genérico:</b> é feito para você</li><li>📈 <b>Acompanhamento individual</b> até destravar</li></ul>
-    <label class="f">Movimento que quero destravar<select data-change="dream"><option value="">Escolha (ou deixe em branco)</option>${opts}</select></label>
-    <a class="btn wide wa" href="#" target="_blank" rel="noopener" data-act="personal-wa">💬 Quero saber o valor da aula personal</a></div>`;
+  const who = fName(S.coachName || '') || 'o coach';
+  return `<div class="pers-card"><div class="pers-h"><span class="pers-ic">🎯</span><div><b>Agende sua aula personal</b><div class="small muted">Treino individual, focado no que falta para você. Nada de treino genérico.</div></div></div>
+    <label class="f">Qual movimento você quer destravar?<input class="pers-in" placeholder="ex.: pull-up, snatch, double under" maxlength="60" autocomplete="off"></label>
+    <a class="btn wide wa" href="#" target="_blank" rel="noopener" data-act="personal-wa">💬 Chamar ${esc(who)} no WhatsApp</a></div>`;
 }
 function bodyView(admin) {
   const mid = evoTarget(), es = bodyOf(mid), last = es[es.length - 1];
@@ -739,8 +736,8 @@ function sheetEvalReqs() {
     const wa = m && waLink(m, `Oi, ${fName(m.name)}! Vi que você quer marcar sua avaliação física 📏 Qual dia e horário fica bom pra você?`);
     return `<div class="away"><div class="card-main"><div class="card-t">${esc(m?.name || '')}</div><div class="card-s">pediu em ${fmtShort(String(r.created_at).slice(0, 10))} · ${last ? `última: ${fmtShort(last.date)}` : 'nunca fez'}</div></div>
       <div class="row" style="gap:6px;justify-content:flex-end">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : `<button class="btn sm ghost" data-act="ficha" data-id="${esc(r.member_id)}">+ Telefone</button>`}
-      <button class="btn sm ghost" data-act="eval-done" data-id="${esc(r.id)}">✓ Marcado</button></div></div>`; }).join('')}</div>
-    <p class="small muted">Quando você lançar a avaliação do aluno, o pedido sai daqui sozinho.</p>`, { evalReqs: true });
+      <button class="btn sm ghost" data-act="eval-done" data-id="${esc(r.id)}">✓ Marcado</button><button class="btn sm ghost" data-act="eval-fail" data-id="${esc(r.id)}">✕ Não deu certo</button></div></div>`; }).join('')}</div>
+    <p class="small muted">✓ Marcado: combinou o dia. ✕ Não deu certo: o pedido sai daqui e o aluno pode pedir de novo depois. Quando você lançar a avaliação, o pedido sai sozinho.</p>`, { evalReqs: true });
 }
 function evalAlertCard() {
   const xs = evalReqs(); if (!xs.length) return '';
@@ -1848,33 +1845,59 @@ function sheetFreq(m) {
   openSheet(`${sheetHead(esc(m.name), 'Frequência (cada check-in conta como um treino)')}<div class="row" style="gap:8px;margin-bottom:14px">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener">Chamar no WhatsApp</a>` : ''}<button class="btn sm ghost" data-act="ficha" data-id="${esc(m.id)}">👤 Ver ficha</button></div><div id="freqbox">${freqHTML(m.id, false)}</div>`, { member: m, freq: true });
 }
 
-function sheetXcp() {
-  openSheet(`${sheetHead('📅 Dia especial', 'Vale só para o dia escolhido. Os horários da semana continuam iguais.')}
-    <form data-form="xcp" novalidate>
-      <label class="f">O que vai acontecer?<select name="kind" data-change="xcpkind"><option value="off">😴 Não tem aula o dia todo</option><option value="cut">⏰ Cancelar um horário</option><option value="extra">🆕 Abrir uma aula extra</option></select></label>
-      <div class="two"><label class="f">Dia<input type="date" name="date" value="${addDays(1)}" min="${todayStr()}" required></label>
-      <label class="f xcp-time" hidden>Horário<input type="time" name="time"></label></div>
-      <label class="f">Recado para os alunos (opcional)<input name="note" placeholder="ex.: Feriado de Natal 🎄" maxlength="80"></label>
-      <label class="check"><input type="checkbox" name="notify" checked> 🔔 Avisar os alunos agora no celular</label>
-      <button class="btn wide">Salvar</button>
-    </form>`, {});
+/** Resumo de um dia para o coach: "7 aulas", "Só 09:00", "Sem aula (domingo)", "😴 Sem aula · recado". */
+function dayLine(ds) {
+  const sl = slotsFor(ds), off = dayOff(ds), xs = xcpOf(ds), cut = xs.filter(x => x.kind === 'closed' && x.time), ex = xs.filter(x => x.kind === 'extra');
+  if (off) return { ic: '😴', t: 'Sem aula', s: off.note || 'você fechou este dia', mark: true };
+  if (!sl.length) return { ic: '💤', t: 'Sem aula', s: weekdayOf(ds) === 0 ? 'domingo' : 'sem horário fixo' };
+  const parts = [sl.length <= 3 ? `Só ${sl.map(x => x.time).join(', ')}` : plural(sl.length, 'aula')];
+  if (ex.length) parts.push(`🆕 extra ${ex.map(x => x.time).join(', ')}`); if (cut.length) parts.push(`⏰ sem ${cut.map(x => x.time).join(', ')}`);
+  return { ic: ex.length || cut.length ? '✏️' : '✅', t: parts[0], s: parts.slice(1).join(' · '), mark: !!(ex.length || cut.length) };
+}
+/** O que o aluno vê no app nesse dia (e a notificação). */
+function studentPreview(ds) {
+  const sl = slotsFor(ds), tm = addDays(-1), eve = !!S.app_settings[0]?.notify_eve;
+  const app = sl.length ? `<div class="pv-slots">${sl.map(x => `<span class="chip">${x.extra ? '🆕 ' : ''}${esc(x.time)}</span>`).join('')}</div>` : noClassBox(ds).replace(/(Hoje|Amanhã)( não tem aula)/, `${WD_SHORT[weekdayOf(ds)]}, ${fmtShort(ds).slice(0, 5)}$2`);
+  const off = dayOff(ds), when = off?.notify ? 'Enviada na hora em que você fechou o dia' : eve ? 'Chega no celular no dia anterior, ao meio-dia' : 'Aviso na véspera desligado';
+  const notif = !sl.length && (off?.notify || eve) ? `<div class="pv-h" style="margin-top:12px">🔔 Notificação no celular</div><div class="notif-mock"><img src="icons/icon-192.png" alt=""><div><b>😴 ${off?.notify && ds === todayStr() ? 'Hoje' : off?.notify && ds !== addDays(1) ? `Dia ${fmtShort(ds).slice(0, 5)}` : 'Amanhã'} não tem aula</b><div>${esc(off?.note || 'Descanse e volte com tudo 💪')}</div></div></div><div class="small pv-n">${when}.</div>`
+    : !sl.length ? `<div class="small pv-n">🔔 ${when}.</div>` : '';
+  return `<div class="pv"><div class="pv-h">👀 O que o aluno vê no app</div>${app}${notif}</div>`;
+}
+function sheetDay(ds) {
+  const sl = slotsFor(ds), off = dayOff(ds), xs = xcpOf(ds), base = S.class_slots.filter(x => x.weekday === weekdayOf(ds)).sort((a, b) => a.time.localeCompare(b.time));
+  const cut = new Set(xs.filter(x => x.kind === 'closed' && x.time).map(x => x.time)), soon = ds === todayStr() || (ds === addDays(1) && new Date().getHours() >= 12);
+  let h = `<button class="linkbtn small" data-act="slots" style="margin-bottom:6px">‹ Todos os dias</button>${sheetHead(`${WEEKDAYS[weekdayOf(ds)]}, ${fmtShort(ds).slice(0, 5)}`, ds === todayStr() ? 'hoje' : ds === addDays(1) ? 'amanhã' : '')}${studentPreview(ds)}`;
+  if (off) h += `<button class="btn wide" data-act="xcp-del" data-id="${esc(off.id)}" data-d="${ds}">✅ Vai ter aula normal (desfazer)</button>`;
+  else {
+    if (base.length) h += `<div class="group">Aulas deste dia <span class="small muted">· toque para cancelar só esse horário</span></div><div class="chips">${base.map(x => { const c = xs.find(y => y.kind === 'closed' && y.time === x.time);
+      return c ? `<button class="chip off" data-act="xcp-del" data-id="${esc(c.id)}" data-d="${ds}">⏰ ${esc(x.time)} cancelada · desfazer</button>` : `<button class="chip" data-act="xcp-cut" data-d="${ds}" data-t="${esc(x.time)}">${esc(x.time)} ✕</button>`; }).join('')}</div>`;
+    const ex = xs.filter(x => x.kind === 'extra');
+    if (ex.length) h += `<div class="group">Aula extra</div><div class="chips">${ex.map(x => `<button class="chip extra" data-act="xcp-del" data-id="${esc(x.id)}" data-d="${ds}">🆕 ${esc(x.time)} · tirar</button>`).join('')}</div>`;
+    h += `<form data-form="xcp" class="xcp-f" novalidate><input type="hidden" name="date" value="${ds}"><input type="hidden" name="kind" value="extra">
+      <div class="row" style="gap:8px;align-items:flex-end"><label class="f" style="flex:1;margin:0">🆕 Abrir aula neste dia<input type="time" name="time" required></label><button class="btn">Abrir</button></div></form>`;
+    if (sl.length) h += `<form data-form="xcp" class="xcp-f off" novalidate><input type="hidden" name="date" value="${ds}"><input type="hidden" name="kind" value="off">
+      <div class="group">😴 Não vai ter aula neste dia?</div>
+      <label class="f">Recado para os alunos (opcional)<input name="note" placeholder="ex.: Feriado · Time competindo 🏆" maxlength="90"></label>
+      ${soon ? '<label class="check"><input type="checkbox" name="notify" checked> 🔔 Avisar os alunos agora no celular</label>' : '<p class="small muted">🔔 Os alunos recebem o aviso no dia anterior, ao meio-dia.</p>'}
+      <button class="btn wide danger">😴 Fechar este dia</button></form>`;
+  }
+  openSheet(h, { day: ds });
 }
 function sheetSlots() {
   const byDay = [1, 2, 3, 4, 5, 6, 0].map(wd => ({ wd, slots: S.class_slots.filter(s => s.weekday === wd).sort((a, b) => a.time.localeCompare(b.time)) }));
-  const xs = S.class_exceptions.filter(x => x.date >= todayStr()).sort((a, b) => a.date.localeCompare(b.date) || String(a.time).localeCompare(String(b.time)));
-  const eve = !!S.app_settings[0]?.notify_eve;
-  openSheet(`${sheetHead('Horários das aulas', 'Os alunos fazem check-in nesses horários. Deixe “vagas” vazio para não ter limite.')}
-    <div class="xcp-box"><div class="row"><b>📅 Dias especiais</b><span class="spacer"></span><button class="btn sm" data-act="xcp-new">+ Adicionar</button></div>
-      <p class="small muted">Feriado, aula cancelada ou aula extra. Só vale para aquele dia.</p>
-      ${xs.length ? `<div class="list">${xs.map(x => `<div class="away"><span class="ach-ic">${x.kind === 'extra' ? '🆕' : x.time ? '⏰' : '😴'}</span><div class="card-main"><div class="card-t">${WD_SHORT[weekdayOf(x.date)]}, ${fmtShort(x.date).slice(0, 5)} · ${x.kind === 'extra' ? `aula extra às ${esc(x.time)}` : x.time ? `sem a aula das ${esc(x.time)}` : 'sem aula'}</div>${x.note ? `<div class="card-s">${esc(x.note)}</div>` : ''}</div><button class="conf-no" data-act="xcp-del" data-id="${esc(x.id)}" aria-label="Apagar">🗑</button></div>`).join('')}</div>` : ''}
-      <button class="toggle-row" data-act="eve-toggle"><span><b>🔔 Avisar na véspera</b><br><span class="small muted">Os alunos recebem às 19h: “Amanhã não tem aula” (domingo, feriado) ou “Amanhã só tem aula às 09:00” (sábado).</span></span><span class="switch${eve ? ' on' : ''}"><i></i></span></button></div>
-    ${byDay.map(d => `<div class="group" style="margin-top:12px">${WEEKDAYS[d.wd]}</div><div class="chips">${d.slots.length ? d.slots.map(s => `<span class="chip">${esc(s.time)}${s.capacity ? ` · ${esc(s.capacity)} vagas` : ''} <button class="x" data-act="slot-del" data-id="${esc(s.id)}" aria-label="Remover">×</button></span>`).join('') : '<span class="small">Sem aulas</span>'}</div>`).join('')}
+  const eve = !!S.app_settings[0]?.notify_eve, days = Array.from({ length: 21 }, (_, i) => addDays(i));
+  openSheet(`${sheetHead('📅 Aulas dos próximos dias', 'Toque num dia para fechar, cancelar um horário ou abrir aula (ex.: um domingo). Lá você vê o que o aluno vai ver.')}
+    <div class="list day-list">${days.map(ds => { const l = dayLine(ds); return `<button class="card${l.mark ? ' mark' : ''}${l.ic === '💤' ? ' rest' : ''}" data-act="day-open" data-d="${ds}"><span class="day-d"><b>${+ds.slice(8)}</b><small>${ds === todayStr() ? 'hoje' : WD_SHORT[weekdayOf(ds)]}</small></span>
+      <div class="card-main"><div class="card-t">${l.ic} ${esc(l.t)}</div>${l.s ? `<div class="card-s">${esc(l.s)}</div>` : ''}</div><span class="chev">›</span></button>`; }).join('')}</div>
+    <button class="toggle-row" data-act="eve-toggle"><span><b>🔔 Aviso "amanhã não tem aula"</b><br><span class="small muted">Vai para os alunos ao meio-dia do dia anterior. Também avisa "Amanhã só tem aula às 09:00" (sábado).</span></span><span class="switch${eve ? ' on' : ''}"><i></i></span></button>
+    <details class="moves" style="margin-top:14px"><summary><span>🕒 Horários fixos da semana</span><small>mudam toda semana; para um dia só, use a lista acima</small></summary>
+    ${byDay.map(d => `<div class="group" style="margin-top:12px">${WEEKDAYS[d.wd]}</div><div class="chips">${d.slots.length ? d.slots.map(s => `<span class="chip">${esc(s.time)}${s.capacity ? ` · ${esc(s.capacity)} vagas` : ''} <button class="x" data-act="slot-del" data-id="${esc(s.id)}" aria-label="Remover">✕</button></span>`).join('') : '<span class="small">Sem aula</span>'}</div>`).join('')}
     <form data-form="slot" style="margin-top:18px">
       <div class="two"><label class="f">Dia<select name="weekday">${[1, 2, 3, 4, 5, 6, 0].map(wd => `<option value="${wd}">${WEEKDAYS[wd]}</option>`).join('')}<option value="weekdays">Segunda a sexta</option></select></label>
       <label class="f">Horário<input type="time" name="time" required></label></div>
       <label class="f">Vagas (opcional)<input name="capacity" inputmode="numeric" placeholder="Sem limite"></label>
-      <button class="btn wide">Adicionar horário</button>
-    </form>`, {});
+      <button class="btn wide">Adicionar horário fixo</button>
+    </form></details>`, {});
 }
 
 function wodView(id) {
@@ -3257,8 +3280,10 @@ const ACT = {
     await DB.remove('checkins', el.dataset.id); await refresh(); toast('Check-in cancelado');
   }),
   slots: () => sheetSlots(),
-  'xcp-new': () => sheetXcp(),
-  'xcp-del': el => guard(async () => { if (!confirm('Apagar este dia especial? O dia volta ao horário normal.')) return; await DB.remove('class_exceptions', el.dataset.id); await refresh(); sheetSlots(); }),
+  'day-open': el => sheetDay(el.dataset.d),
+  'xcp-cut': el => guard(async () => { const d = el.dataset.d, t = el.dataset.t; if (!confirm(`Cancelar só a aula das ${t}?`)) return;
+    await DB.insert('class_exceptions', { date: d, time: t, kind: 'closed', note: null, notify: d === todayStr() || d === addDays(1) }); await refresh(); sheetDay(d); toast(`⏰ Aula das ${t} cancelada`); }),
+  'xcp-del': el => guard(async () => { await DB.remove('class_exceptions', el.dataset.id); await refresh(); if (el.dataset.d) sheetDay(el.dataset.d); else sheetSlots(); toast('Desfeito ✅'); }),
   'eve-toggle': () => guard(async () => { const cur = !!S.app_settings[0]?.notify_eve; await DB.update('app_settings', 1, { notify_eve: !cur }); await refresh(); sheetSlots(); toast(!cur ? '🔔 Aviso na véspera ligado' : 'Aviso na véspera desligado'); }),
   'slot-del': el => guard(async () => { await DB.remove('class_slots', el.dataset.id); await loadAll(); render(); sheetSlots(); }),
   'toggle-block': () => guard(async () => {
@@ -3290,7 +3315,9 @@ const ACT = {
   'eval-ask': () => guard(async () => { if (!confirm('Pedir para o coach marcar sua avaliação física? Ele recebe o aviso no celular e te chama.')) return;
     await DB.insert('eval_requests', { member_id: S.me.id }); await refresh(); toast('✅ Pedido enviado! O coach vai te chamar'); }),
   'eval-reqs': () => sheetEvalReqs(),
-  'personal-wa': (el, ev) => { const l = waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Quero saber o valor da aula personal${S.dream ? ` para destravar ${S.dream}` : ''} 💪`);
+  'eval-fail': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); toast('Pedido fechado. O aluno pode pedir de novo'); sheetEvalReqs(); }),
+  'personal-wa': (el, ev) => { const mv = (el.closest('.pers-card')?.querySelector('.pers-in')?.value || '').trim();
+    const l = waLink({ phone: S.coachPhone }, `Oi! Aqui é ${S.me.name}. Quero agendar uma aula personal${mv ? ` para destravar ${mv}` : ''}. Qual o valor? 💪`);
     if (!l) { ev?.preventDefault?.(); toast('Fale com o coach no box para saber o valor da aula personal'); return; } el.href = l; },
   'eval-done': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); sheetEvalReqs(); }),
   'body-new': el => sheetBody(null, el.dataset.m || evoTarget()),
@@ -3406,9 +3433,7 @@ const ACT = {
 };
 
 const CHANGE = {
-  xcpkind: el => { const t = el.form?.querySelector('.xcp-time'); if (t) t.hidden = el.value === 'off'; },
-  dream: el => { S.dream = el.value; },
-  wodfmt: el => { const sc = FMT_SCORE[el.value], sel = el.form?.querySelector('[name=score_type]'); if (sc && sel) sel.value = sc; },
+    wodfmt: el => { const sc = FMT_SCORE[el.value], sel = el.form?.querySelector('[name=score_type]'); if (sc && sel) sel.value = sc; },
   compdate: el => { const fut = el.value > todayStr(); document.querySelectorAll('.comp-res').forEach(x => { x.hidden = fut; }); document.querySelectorAll('.comp-fut').forEach(x => { x.hidden = !fut; });
     const b = $('#comp-save'); if (b && !S.ctx?.comp) b.textContent = fut ? '🔥 Marcar próximo campeonato' : 'Registrar competição'; },
   chk: el => { el.closest('label')?.classList.toggle('on', el.checked); movesSum(el.closest('details')); },
@@ -3440,14 +3465,15 @@ const FORM = {
   async xcp(fd) {
     const k = fd.get('kind'), date = fd.get('date'), time = String(fd.get('time') || '').slice(0, 5), note = String(fd.get('note') || '').trim() || null;
     if (!date || date < todayStr()) throw new Error('Escolha um dia de hoje em diante');
-    if (k !== 'off' && !/^\d{2}:\d{2}$/.test(time)) throw new Error('Escolha o horário');
-    if (k === 'cut' && !S.class_slots.some(s => s.weekday === weekdayOf(date) && s.time === time)) throw new Error(`Não tem aula às ${time} na ${WEEKDAYS[weekdayOf(date)].toLowerCase()}`);
+    if (k === 'extra' && !/^\d{2}:\d{2}$/.test(time)) throw new Error('Escolha o horário da aula');
     if (k === 'extra' && slotsFor(date).some(s => s.time === time)) throw new Error(`Já tem aula às ${time} nesse dia`);
-    const n = S.checkins.filter(c => c.date === date && (k === 'off' || c.time === time)).length;
-    if (k !== 'extra' && n && !confirm(`${plural(n, 'aluno já fez', 'alunos já fizeram')} check-in. Salvar mesmo assim?`)) return;
-    await DB.insert('class_exceptions', { date, time: k === 'off' ? null : time, kind: k === 'extra' ? 'extra' : 'closed', note, notify: !!fd.get('notify') });
-    await refresh(); sheetSlots(); toast(fd.get('notify') ? '✅ Salvo! Os alunos vão receber o aviso' : '✅ Salvo');
+    const n = S.checkins.filter(c => c.date === date).length;
+    if (k === 'off' && n && !confirm(`${plural(n, 'aluno já fez', 'alunos já fizeram')} check-in nesse dia. Fechar mesmo assim?`)) return;
+    const notify = k === 'extra' ? (date === todayStr() || date === addDays(1)) : !!fd.get('notify');
+    await DB.insert('class_exceptions', { date, time: k === 'off' ? null : time, kind: k === 'extra' ? 'extra' : 'closed', note, notify });
+    await refresh(); sheetDay(date); toast(k === 'off' ? (notify ? '😴 Dia fechado. Os alunos vão receber o aviso' : '😴 Dia fechado') : `🆕 Aula das ${time} aberta`);
   },
+
   async body(fd) {
     const { body: e, mid } = S.ctx, row = { date: fd.get('date') || todayStr(), note: String(fd.get('note') || '').trim() || null };
     const lim = { weight: [20, 300], fat_pct: [2, 70], muscle_kg: [5, 150], height_cm: [80, 230] };

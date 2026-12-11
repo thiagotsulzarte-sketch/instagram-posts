@@ -1,4 +1,4 @@
--- Notificações: dias sem aula / aula extra (e o resumo de aula do coach respeita os dias especiais).
+-- Notificações: dias sem aula (véspera ao meio-dia) / aula extra (e o resumo de aula do coach respeita os dias especiais).
 CREATE OR REPLACE FUNCTION public.push_outbox()
  RETURNS TABLE(member_id uuid, title text, body text, url text)
  LANGUAGE plpgsql
@@ -109,8 +109,8 @@ begin
       and m.active and not m.is_admin;
   end if;
 
-  -- Alunos: na véspera, se amanhã não tem aula ou tem poucas aulas (ex.: domingo, sábado só às 9h). Liga/desliga em Horários.
-  if v_h between 19 and 21 and coalesce((select notify_eve from app_settings where id = 1), false)
+  -- Alunos: na véspera (ao meio-dia), se amanhã não tem aula ou tem poucas aulas (ex.: domingo, sábado só às 9h). Liga/desliga em Horários.
+  if v_h between 12 and 14 and coalesce((select notify_eve from app_settings where id = 1), false)
      and not exists (select 1 from class_exceptions x where x.notify and x.date = v_today + 1 and x.created_at > now() - interval '36 hours') then
     insert into _o
     select m.id, 'eve', (v_today + 1)::text,
