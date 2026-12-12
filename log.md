@@ -21,6 +21,9 @@
 | 2026-12-11 | Série Meça pra evoluir 1/8: Você tá melhor do que acha (3 motivos: comparação com recorte, treino ruim gruda na memória, evolução lenta; comparação justa é com você de 6 meses atrás; teste rápido; agenda da série) | Comportamento | Você tá melhor do que acha. | Agendado 12:00 (Metricool 464000111): https://app.metricool.com/planner/calendar?blogId=8626688&openWithPostUuid=-3987985634554789063 |
 | 2026-12-11 | Reels de teste ANIMADO (reel2.js, 1º no formato novo): Você tá melhor do que acha | Comportamento | Se você acha que tá igual, assiste até o fim | TRIAL_REEL 12:15 (Metricool 464000502). Comparar alcance e % que pula com os antigos (44 a 127, 87 a 89%) |
 | 2026-12-11 | MyCross News: Lauren Weeks campeã do DEKA FIT, Echo Bike nas Semifinais 2027, retatrutida no mercado paralelo, corantes naturais e pressão | News | A rainha do HYROX agora também manda no DEKA | Agendado 18:00 (Metricool 464000612) |
+| 2026-12-12 | Série Meça pra evoluir 2/8: Quantos treinos você fez esse ano? (3x52=156, faltar 1 por semana = 104, 200 aulas do box = 78% x 52%, como marcar, constância x semana heroica, meta) | Comportamento | Quantos treinos você fez esse ano? | Sessão reiniciou e atrasou: agendado hoje 14:35 (Metricool 465393932): https://app.metricool.com/planner/calendar?blogId=8626688&openWithPostUuid=-9127180073818111720 |
+| 2026-12-12 | Reels de teste animado: Quantos treinos você fez? | Comportamento | Faz a conta comigo antes de chutar | TRIAL_REEL 14:50 (Metricool 465393983) |
+| 2026-12-12 | MyCross News: relatório Strava (HYROX 5,8x no Brasil, força +74%), exame de sangue CrossFit Medical Society, Anvisa recolhe Tomix, treino e fibrilação atrial | News | O treino que mais disparou no Brasil em 2026 | Agendado 18:00 (Metricool 465394032) |
 
 ## Aprendizados
 - 2026-12-11: Thiago decidiu: jogo agora é SEMPRE Prova de CrossFit (quiz). Só ela viralizou. Sequência no CLAUDE.md.
