@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 127;
+const APP_VERSION = 128;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1236,16 +1236,26 @@ function achCheckNew(mid, before) {
 function achAlertCard() {
   const xs = achNew(); if (!xs.length) return '';
   const who = [...new Set(xs.map(a => fName(memById(a.member_id)?.name)))];
-  return `<button class="alert ach" data-act="ach-alerts"><span class="cake">🏅</span><span><b>${xs.length === 1 ? `${esc(who[0])} desbloqueou ${esc(skillOf(xs[0].skill).name)}!` : `${xs.length} conquistas novas no box`}</b><br><span class="small">Toque para mandar parabéns no WhatsApp</span></span><span class="spacer"></span>›</button>`;
+  return `<button class="alert ach" data-act="ach-alerts"><span class="cake">🏅</span><span><b>${xs.length === 1 ? `${esc(who[0])} desbloqueou ${esc(skillOf(xs[0].skill).name)}!` : who.length === 1 ? `${esc(who[0])} tem ${xs.length} conquistas novas!` : `${who.length} alunos com conquistas novas`}</b><br><span class="small">Toque para mandar parabéns no WhatsApp</span></span><span class="spacer"></span>›</button>`;
 }
+/** Conquistas novas agrupadas por aluno; na escada (Thruster 30, 40 kg…) mostra só o degrau mais alto. */
+function achNewByMember() {
+  const by = new Map();
+  achNew().forEach(a => { if (!by.has(a.member_id)) by.set(a.member_id, []); by.get(a.member_id).push(a); });
+  return [...by].map(([mid, all]) => { const keys = new Set(all.map(a => a.skill));
+    return { mid, all, show: all.filter(a => !all.some(b => b !== a && (BELOW[b.skill] || []).includes(a.skill) && keys.has(a.skill))) }; });
+}
+const achMsgMany = (m, xs) => xs.length === 1 ? achMsg(m, xs[0])
+  : `Parabéns, ${fName(m.name)}! 🎉 Que fase! Novas conquistas no ${GYM}:\n${xs.slice(0, 6).map(a => `${skillOf(a.skill).emoji} ${skillOf(a.skill).name}`).join('\n')}${xs.length > 6 ? `\n…e mais ${xs.length - 6}!` : ''}\nQue orgulho ver sua evolução. Bora pra próxima! 💪`;
 function sheetAchAlerts() {
-  const xs = achNew();
-  if (!xs.length) { closeSheet(); return; }
+  const gs = achNewByMember();
+  if (!gs.length) { closeSheet(); return; }
   openSheet(`${sheetHead('🏅 Conquistas novas', 'Mande um parabéns: aluno que é lembrado volta mais.')}
-    <div class="list">${xs.map(a => { const m = memById(a.member_id), s = skillOf(a.skill), wa = m && waLink(m, achMsg(m, a));
-      return `<div class="away"><span class="ach-ic">${s.emoji}</span><div class="card-main"><div class="card-t">${esc(m?.name || '')}</div><div class="card-s">${esc(s.name)} · ${fmtShort(a.date)}${a.notes ? ` · “${esc(a.notes)}”` : ''}</div></div>
-        <div class="row" style="gap:6px;justify-content:flex-end">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener" data-act="ach-ack" data-id="${esc(a.id)}">Parabenizar</a>` : `<button class="btn sm ghost" data-act="ficha" data-id="${esc(a.member_id)}">+ Telefone</button>`}
-        <button class="btn sm ghost" data-act="ach-ack" data-id="${esc(a.id)}">✓ Já falei</button></div></div>`; }).join('')}</div>`);
+    <div class="list">${gs.map(g => { const m = memById(g.mid), ids = g.all.map(a => a.id).join(','), wa = m && waLink(m, achMsgMany(m, g.show));
+      return `<div class="card ach-new-card"><div class="card-t">${esc(shortName(nameKey(m?.name || '')))} <span class="small muted">· ${plural(g.show.length, 'conquista nova', 'conquistas novas')}</span></div>
+        <div class="ach-new-list">${g.show.map(a => `<span class="chip">${skillOf(a.skill).emoji} ${esc(skillOf(a.skill).name)}</span>`).join('')}</div>
+        <div class="row" style="gap:8px;margin-top:10px">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener" data-act="ach-ack" data-ids="${esc(ids)}">Parabenizar no WhatsApp</a>` : `<button class="btn sm ghost" data-act="ficha" data-id="${esc(g.mid)}">+ Telefone</button>`}
+        <button class="btn sm ghost" data-act="ach-ack" data-ids="${esc(ids)}">✓ Já falei</button></div></div>`; }).join('')}</div>`);
 }
 
 /** Grava a contagem de conquistas (as automáticas são calculadas no app) para o ranking que todos veem. */
@@ -3600,7 +3610,8 @@ const ACT = {
   'body-edit': el => { const e = S.body_evals.find(x => x.id === el.dataset.id); if (e) sheetBody(e, e.member_id); },
   'body-del': el => guard(async () => { if (!confirm('Apagar esta avaliação?')) return; await DB.remove('body_evals', el.dataset.id); closeSheet(); await refresh(); toast('Avaliação apagada'); }),
   'ach-see': () => { const xs = achFresh(), first = !S.me.ach_seen; achSeen(xs.map(a => a.skill)); S.achHi = first ? [] : xs.map(a => a.skill); S.tab = 'evo'; S.evoMode = 'skills'; S.evoMember = S.me.id; S.view = null; render(); scrollTo(0, 0); },
-  'ach-ack': el => guard(async () => { const fromAch = !!S.ctx?.ach; await DB.update('achievements', el.dataset.id, { coach_ack_at: new Date().toISOString() }); await refresh();
+  'ach-ack': el => guard(async () => { const fromAch = !!S.ctx?.ach, now = new Date().toISOString(), ids = (el.dataset.ids || el.dataset.id || '').split(',').filter(Boolean);
+    await Promise.all(ids.map(id => DB.update('achievements', id, { coach_ack_at: now }))); await refresh();
     if (fromAch) { const a = S.achievements.find(x => x.id === el.dataset.id); if (a) sheetAch(a); } else sheetAchAlerts(); if (el.tagName !== 'A') toast('Anotado ✓'); }),
   'ach-new': el => sheetAchNew(el.dataset.k, el.dataset.id),
   'ach-auto': el => { const x = achNext(el.dataset.id, true).find(g => g.k === el.dataset.k); toast(x ? `⚡ ${x.cur}/${x.need}: faltam ${x.need - x.cur}. O app libera sozinho!` : '⚡ Essa o app libera sozinho quando você chegar lá!'); },
