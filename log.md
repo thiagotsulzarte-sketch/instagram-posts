@@ -24,6 +24,10 @@
 | 2026-12-12 | Série Meça pra evoluir 2/8: Quantos treinos você fez esse ano? (3x52=156, faltar 1 por semana = 104, 200 aulas do box = 78% x 52%, como marcar, constância x semana heroica, meta) | Comportamento | Quantos treinos você fez esse ano? | Sessão reiniciou e atrasou: agendado hoje 14:35 (Metricool 465393932): https://app.metricool.com/planner/calendar?blogId=8626688&openWithPostUuid=-9127180073818111720 |
 | 2026-12-12 | Reels de teste animado: Quantos treinos você fez? | Comportamento | Faz a conta comigo antes de chutar | TRIAL_REEL 14:50 (Metricool 465393983) |
 | 2026-12-12 | MyCross News: relatório Strava (HYROX 5,8x no Brasil, força +74%), exame de sangue CrossFit Medical Society, Anvisa recolhe Tomix, treino e fibrilação atrial | News | O treino que mais disparou no Brasil em 2026 | Agendado 18:00 (Metricool 465394032) |
+| 2026-12-13 | Série Meça pra evoluir 3/8: Você sabe os seus PRs? (deadlift, agachamento, pull-up, supino: como testar com segurança, reteste, aquecimento em degraus, anotar com data) | Ensinar | Você sabe os seus PRs? | Agendado 12:00 (Metricool 466251022): https://app.metricool.com/planner/calendar?blogId=8626688&openWithPostUuid=7303675773217751535 |
+| 2026-12-13 | Reels de teste animado: Você sabe seus PRs? | Ensinar | Pausa em cada PR e responde de cabeça | TRIAL_REEL 12:15 (Metricool 466276497) |
+| 2026-12-13 | MyCross News: caneta (tirzepatida) + treino de força preserva massa magra, Nikora-Baker 2x em Melbourne, ingressos dos Games em janeiro, sono e força (UFSCar) | News | Tem gente perdendo 22 kg com a caneta e levando junto o que não devia | Agendado 18:00 (Metricool 466251788) |
+| 2026-12-13 | Jogo: Prova de CrossFit, nível intermediário (nível 2): barra fem., Tabata, Fran, T2B, Grace, TC, Cindy, Diane, Helen, Murph | Jogo | "Essa é pra quem já tem box" | REEL NORMAL 19:00 (Metricool 466276646). Próxima prova: benchmarks (16/12) |
 
 ## Aprendizados
 - 2026-12-11: Thiago decidiu: jogo agora é SEMPRE Prova de CrossFit (quiz). Só ela viralizou. Sequência no CLAUDE.md.
