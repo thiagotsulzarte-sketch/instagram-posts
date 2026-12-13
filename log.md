@@ -30,6 +30,7 @@
 | 2026-12-13 | Jogo: Prova de CrossFit, nível intermediário (nível 2): barra fem., Tabata, Fran, T2B, Grace, TC, Cindy, Diane, Helen, Murph | Jogo | "Essa é pra quem já tem box" | REEL NORMAL 19:00 (Metricool 466276646). Próxima prova: benchmarks (16/12) |
 
 ## Aprendizados
+- 2026-12-13: NADA publicou. Metricool deu ERROR "You have reached your Metricool account limit" no carrossel 12:00, Reels 12:15 e News 18:00 (o jogo 19:00 deve cair igual). Arquivos e legendas mandados pro Thiago postar na mão. Até ele resolver o plano, confira o status dos posts e avise.
 - 2026-12-11: Thiago decidiu: jogo agora é SEMPRE Prova de CrossFit (quiz). Só ela viralizou. Sequência no CLAUDE.md.
 - 2026-12-10: semana 03 a 09/12. Reels de teste do carrossel (slide parado, mudo): alcance 44 a 127, assistem 1,5 a 2,5 s, 87 a 89% pulam nos 3 primeiros segundos. Por isso o Reels virou animado (reel2.js). Campeão disparado: Prova de CrossFit (jogo, 06/12) com 4.913 de alcance, 247 compartilhamentos e 24 s de média assistida. Kettlebell (07/12): 201 de alcance, 79% pulam. Vídeos do próprio Thiago (comunidade, reflexão): 900 a 2.400 de alcance. Seguidores parados (~8.137).
 - 2026-12-07: o Metricool às vezes fica preso em "publicando" num carrossel e depois publica com atraso. Não crie cópia enquanto o original estiver em PUBLISHING (risco de duplicar): avise o Thiago e confira de novo depois.
