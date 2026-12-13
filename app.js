@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 123;
+const APP_VERSION = 124;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -855,7 +855,7 @@ function movementView(mid, movId, key) {
     <div class="row" style="margin:0 0 12px"><span>Última vez: ${pill(lastTr.k, lastTr.t)}</span><span class="spacer"></span><button class="btn sm ghost" data-act="add-old" data-member="${esc(mid)}" data-mov="${esc(movId)}" data-key="${esc(key)}">+ Adicionar marca</button></div>
     <div class="fig" id="chart" role="img" aria-label="Gráfico de evolução"></div>
     ${pctTable}
-    <div class="group">Todas as tentativas</div>${rows}`;
+    <div class="group">Todas as tentativas <span class="small" style="font-weight:500">· toque para editar ou apagar</span></div>${rows}`;
 }
 
 /* gráfico */
