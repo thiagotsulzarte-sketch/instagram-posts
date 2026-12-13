@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 122;
+const APP_VERSION = 123;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1017,9 +1017,15 @@ const LIFT_CATS = [['🦍 Cargas · Agachamento', ['squat', 'fsq', 'ohs']], ['�
 const SKILLS = [
   ['🤸 Ginástica', [['pullup', '🙌', 'Primeiro Pull-up'], ['strict_pullup', '💪', 'Strict Pull-up'], ['pullup10', '🔟', '10 Pull-ups seguidos'], ['c2b', '🔝', 'Chest to Bar'], ['t2b', '🦶', 'Toes to Bar (pé na barra)'], ['t2b10', '🦿', '10 Toes to Bar seguidos'],
     ['bmu', '🦅', 'Bar Muscle-up'], ['bmu5', '🪽', '5 Bar Muscle-ups seguidos'], ['rmu', '💍', 'Ring Muscle-up'], ['ring_dip', '⭕', 'Ring Dip'], ['hspu', '🙃', 'Handstand Push-up'], ['hspu10', '🤯', '10 HSPU seguidos'], ['strict_hspu', '🧱', 'Strict HSPU'],
-    ['hs_hold', '🤸', 'Parada de mão (30 s)'], ['hs_walk', '🚶', 'Handstand Walk'], ['wall_walk', '🧗‍♀️', 'Wall Walk'], ['rope', '🪢', 'Subida na corda'], ['legless_rope', '🧗', 'Corda sem pernas'], ['pistol', '🦵', 'Pistol'], ['pushup', '💥', 'Flexão completa'], ['pushup20', '💣', '20 flexões seguidas']]],
+    ['hs_hold', '🤸', 'Parada de mão (30 s)'], ['hs_walk', '🚶', 'Handstand Walk'], ['wall_walk', '🧗‍♀️', 'Wall Walk'], ['rope', '🪢', 'Subida na corda'], ['legless_rope', '🧗', 'Corda sem pernas'], ['pistol', '🦵', 'Pistol'], ['pushup', '💥', 'Flexão completa'], ['pushup20', '💣', '20 flexões seguidas'],
+    ['butterfly', '🦋', 'Butterfly Pull-up'], ['pullup20', '🎖️', '20 Pull-ups seguidos'], ['strict10', '⚙️', '10 Strict Pull-ups seguidos'], ['c2b10', '⬆️', '10 Chest to Bar seguidos'], ['k2e', '🙆', 'Knees to Elbows'], ['t2b20', '🪜', '20 Toes to Bar seguidos'],
+    ['rmu3', '💫', '3 Ring Muscle-ups seguidos'], ['strict_mu', '🧲', 'Strict Muscle-up'], ['ring_dip10', '🔘', '10 Ring Dips seguidos'], ['strict_hspu5', '🪨', '5 Strict HSPU seguidos'], ['hs_hold60', '🕐', 'Parada de mão (1 min)'],
+    ['hs_walk15', '🛤️', 'Handstand Walk 15 m'], ['wall_walk5', '🧗‍♂️', '5 Wall Walks seguidos'], ['l_sit', '📐', 'L-sit (30 s)'], ['rope3', '🧶', '3 subidas na corda seguidas'], ['pistol10', '⚖️', '10 Pistols alternados']]],
   ['➰ Pular corda', [['du', '➰', 'Primeiro Double Under'], ['du10', '🔁', '10 Double Unders seguidos'], ['du50', '🌀', '50 Double Unders seguidos'], ['du100', '♾️', '100 Double Unders seguidos']]],
   ['🏋️ Força', [['bw_squat', '🏋️', 'Agachar o próprio peso'], ['squat_snatch', '⚡', 'Snatch agachado'], ['clean_jerk', '🏋️‍♀️', 'Clean & Jerk']]],
+  ['🔗 Complexos de LPO', [['cx_hpc_pc', '🔗', 'Hang Power Clean + Power Clean'], ['cx_pc_fsq_pj', '🧱', 'Power Clean + Front Squat + Push Jerk'], ['cx_cj_split', '🦵', 'Clean + Split Jerk'], ['cx_dl_c_j', '🔩', 'Deadlift + Clean + Jerk'],
+    ['cx_hps_ps', '⚡', 'Hang Power Snatch + Power Snatch'], ['cx_ps_ohs', '🎯', 'Power Snatch + Overhead Squat'], ['cx_sb_ohs', '🌀', 'Snatch Balance + Overhead Squat'], ['cx_hs_ss', '🌪️', 'Hang Snatch + Squat Snatch'],
+    ['cx_pc5', '🔁', '5 Power Cleans seguidos (touch and go)'], ['cx_ps5', '🔂', '5 Power Snatches seguidos (touch and go)'], ['cx_cj3', '♻️', '3 Clean & Jerks sem largar a barra'], ['cx_bear', '🐻', 'Bear Complex (5 rounds)']]],
   ...LIFT_CATS.map(([cat, ids]) => [cat, ids.flatMap(id => { const l = LIFTS[id]; return l.kg.map(k => [l.key + k, l.emoji, `${l.name} ${k} kg`]); })]),
   ['📋 Benchmarks (Girls)', [['fran', '💀', 'Fran'], ['fran5', '⏱️', 'Fran abaixo de 5 min'], ['grace', '🦢', 'Grace'], ['helen', '🌪️', 'Helen'], ['cindy', '🔄', 'Cindy'], ['cindy20', '🎯', 'Cindy 20+ rounds'],
     ['diane', '🩸', 'Diane'], ['isabel', '⚡', 'Isabel'], ['karen', '🏐', 'Karen'], ['annie', '🧸', 'Annie'], ['jackie', '🚣‍♀️', 'Jackie'], ['elizabeth', '👑', 'Elizabeth'], ['nancy', '🏃‍♀️', 'Nancy'], ['kelly', '📦', 'Kelly'], ['mary', '🌸', 'Mary'], ['linda', '🧮', 'Linda'], ['amanda', '🌹', 'Amanda'], ['eva', '🍎', 'Eva'], ['chelsea', '⌚', 'Chelsea']]],
@@ -1059,9 +1065,9 @@ const achNew = () => coach() ? S.achievements.filter(a => !a.coach_ack_at && a.m
 
 /** Conquistas automáticas: quem já tem PR do movimento já sabe fazer.
    Chave = nome do movimento sem o "(máx. reps)"; cada item = [conquista, valor mínimo opcional]. */
-const PR_SKILL = { 'pull-up': [['pullup'], ['pullup10', 10]], 'strict pull-up': [['strict_pullup'], ['pullup']], 'chest to bar': [['c2b'], ['pullup']], 'toes to bar': [['t2b'], ['t2b10', 10]],
-  'bar muscle-up': [['bmu'], ['bmu5', 5]], 'ring muscle-up': [['rmu']], 'handstand push-up': [['hspu'], ['hspu10', 10]], 'strict hspu': [['strict_hspu'], ['hspu']], 'handstand walk': [['hs_walk']],
-  'wall walk': [['wall_walk']], 'rope climb': [['rope']], 'pistol': [['pistol']], 'flexao': [['pushup'], ['pushup20', 20]], 'double under': [['du'], ['du10', 10], ['du50', 50], ['du100', 100]],
+const PR_SKILL = { 'pull-up': [['pullup'], ['pullup10', 10], ['pullup20', 20]], 'strict pull-up': [['strict_pullup'], ['pullup'], ['strict10', 10]], 'chest to bar': [['c2b'], ['pullup'], ['c2b10', 10]], 'toes to bar': [['t2b'], ['t2b10', 10], ['t2b20', 20]],
+  'bar muscle-up': [['bmu'], ['bmu5', 5]], 'ring muscle-up': [['rmu'], ['rmu3', 3]], 'handstand push-up': [['hspu'], ['hspu10', 10]], 'strict hspu': [['strict_hspu'], ['hspu'], ['strict_hspu5', 5]], 'handstand walk': [['hs_walk'], ['hs_walk15', 15]],
+  'wall walk': [['wall_walk'], ['wall_walk5', 5]], 'rope climb': [['rope'], ['rope3', 3]], 'pistol': [['pistol']], 'flexao': [['pushup'], ['pushup20', 20]], 'double under': [['du'], ['du10', 10], ['du50', 50], ['du100', 100]],
   'corrida 1 km': [['run1k']], 'corrida 5 km': [['run1k'], ['run5k']], 'remo 2000 m': [['row2k']], 
   'squat snatch': [['squat_snatch']], 'clean and jerk': [['clean_jerk']],
   'fran': [['fran'], ['fran5', 0, 300]], 'grace': [['grace']], 'helen': [['helen']], 'cindy': [['cindy'], ['cindy20', 20000]], 'amanda': [['amanda']], 'eva': [['eva']], 'chelsea': [['chelsea']], 'diane': [['diane']], 'isabel': [['isabel']], 'karen': [['karen']], 'annie': [['annie']],
@@ -1070,7 +1076,7 @@ const PR_SKILL = { 'pull-up': [['pullup'], ['pullup10', 10]], 'strict pull-up': 
 CARDIO.forEach(c => { PR_SKILL[c.mv] = [...(PR_SKILL[c.mv] || []), ...(c.t ? c.t.map(x => [`${c.key}_${x}`, 0, x]) : c.d.map(x => [`${c.key}_${x}`, x]))]; });
 /** Escadas: ter um degrau libera os de baixo (ex.: Overhead Squat 80 kg libera 30…70 kg). */
 const LADDERS = [...Object.values(LIFTS).map(l => l.kg.map(k => l.key + k)), ...CARDIO.map(cardioKeys),
-  ['du', 'du10', 'du50', 'du100'], ['pullup', 'pullup10'], ['pullup', 'strict_pullup'], ['pullup', 'c2b'], ['t2b', 't2b10'], ['bmu', 'bmu5'], ['hspu', 'hspu10'], ['hspu', 'strict_hspu'], ['pushup', 'pushup20'], ['run1k', 'run5k', 'run10k']];
+  ['du', 'du10', 'du50', 'du100'], ['pullup', 'pullup10', 'pullup20'], ['pullup', 'strict_pullup', 'strict10'], ['pullup', 'c2b', 'c2b10'], ['t2b', 't2b10', 't2b20'], ['rmu', 'rmu3'], ['ring_dip', 'ring_dip10'], ['hs_hold', 'hs_hold60'], ['hs_walk', 'hs_walk15'], ['wall_walk', 'wall_walk5'], ['rope', 'rope3'], ['pistol', 'pistol10'], ['strict_hspu', 'strict_hspu5'], ['pullup', 'butterfly'], ['bmu', 'bmu5'], ['hspu', 'hspu10'], ['hspu', 'strict_hspu'], ['pushup', 'pushup20'], ['run1k', 'run5k', 'run10k']];
 const BELOW = {}; LADDERS.forEach(xs => xs.forEach((k, i) => { BELOW[k] = [...new Set([...(BELOW[k] || []), ...xs.slice(0, i)])]; }));
 Object.values(LIFTS).forEach(l => l.mv.forEach(m => { PR_SKILL[m] = [...(PR_SKILL[m] || []), ...l.kg.map(k => [l.key + k, k])]; }));
 const prKey = n => String(n || '').replace(/\s*\(.*\)\s*$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
