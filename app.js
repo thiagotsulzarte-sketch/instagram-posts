@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 126;
+const APP_VERSION = 127;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -307,8 +307,8 @@ function demoBackend() {
     async insert(t, row) { const r = { id: 'n' + (n++), created_at: new Date().toISOString(), ...(defaults[t]?.() || {}), ...row }; D[t].push(r); return { ...r }; },
     async update(t, id, patch) { const r = D[t].find(x => x.id === id); Object.assign(r, patch); return { ...r }; },
     async remove(t, id) {
-      D[t] = D[t].filter(x => x.id !== id);
-      if (t === 'pr_events') D.pr_results = D.pr_results.filter(r => r.event_id !== id);
+      this._gone = D[t].find(x => x.id === id); D[t] = D[t].filter(x => x.id !== id);
+      if (t === 'pr_events') { const ev = this._gone; D.pr_results.forEach(r => { if (r.event_id === id && ev) Object.assign(r, { movement_id: ev.movement_id, date: ev.date, event_id: null }); }); }
       if (t === 'wods') D.wod_results = D.wod_results.filter(r => r.wod_id !== id);
       if (t === 'members') { D.pr_results = D.pr_results.filter(r => r.member_id !== id); D.wod_results = D.wod_results.filter(r => r.member_id !== id); }
     },
@@ -3043,7 +3043,7 @@ function sheetEvent(e) {
       <label class="f">Data<input type="date" name="date" value="${esc(e?.date || todayStr())}" required></label>
       <label class="f">Observação (opcional)<input name="notes" value="${esc(e?.notes || '')}" placeholder="Ex.: 3 tentativas, aquecimento às 18h40"></label>
       <button class="btn wide">${e ? 'Salvar' : 'Marcar PR'}</button>
-      ${e ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-event">Excluir este PR e todos os resultados</button>' : ''}
+      ${e ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-event">Excluir este dia de PR</button><p class="small muted center" style="margin-top:6px">Os resultados que os alunos já lançaram continuam salvos na Evolução de cada um.</p>' : ''}
     </form>`, { event: e });
 }
 
@@ -3712,8 +3712,8 @@ const ACT = {
     await DB.remove('members', m.id); closeSheet(); await refresh(); toast('Aluno excluído');
   }),
   'del-event': () => guard(async () => {
-    if (!confirm('Excluir este PR e todos os resultados lançados nele?')) return;
-    await DB.remove('pr_events', S.ctx.event.id); closeSheet(); S.view = null; await refresh(); toast('PR excluído');
+    if (!confirm('Excluir este dia de PR? O que os alunos já lançaram continua salvo na Evolução de cada um, como PR lançado à parte.')) return;
+    await DB.remove('pr_events', S.ctx.event.id); closeSheet(); S.view = null; await refresh(); toast('Dia de PR excluído · resultados dos alunos mantidos');
   }),
   'del-result': () => guard(async () => {
     if (!confirm('Apagar este resultado?')) return;
