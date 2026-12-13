@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 128;
+const APP_VERSION = 129;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1250,7 +1250,9 @@ const achMsgMany = (m, xs) => xs.length === 1 ? achMsg(m, xs[0])
 function sheetAchAlerts() {
   const gs = achNewByMember();
   if (!gs.length) { closeSheet(); return; }
+  const allIds = gs.flatMap(g => g.all.map(a => a.id)).join(',');
   openSheet(`${sheetHead('🏅 Conquistas novas', 'Mande um parabéns: aluno que é lembrado volta mais.')}
+    ${gs.length > 1 ? `<button class="btn wide ghost" style="margin-bottom:12px" data-act="ach-ack-all" data-ids="${esc(allIds)}">✓ Já falei com todos (${gs.length})</button>` : ''}
     <div class="list">${gs.map(g => { const m = memById(g.mid), ids = g.all.map(a => a.id).join(','), wa = m && waLink(m, achMsgMany(m, g.show));
       return `<div class="card ach-new-card"><div class="card-t">${esc(shortName(nameKey(m?.name || '')))} <span class="small muted">· ${plural(g.show.length, 'conquista nova', 'conquistas novas')}</span></div>
         <div class="ach-new-list">${g.show.map(a => `<span class="chip">${skillOf(a.skill).emoji} ${esc(skillOf(a.skill).name)}</span>`).join('')}</div>
@@ -3613,6 +3615,9 @@ const ACT = {
   'ach-ack': el => guard(async () => { const fromAch = !!S.ctx?.ach, now = new Date().toISOString(), ids = (el.dataset.ids || el.dataset.id || '').split(',').filter(Boolean);
     await Promise.all(ids.map(id => DB.update('achievements', id, { coach_ack_at: now }))); await refresh();
     if (fromAch) { const a = S.achievements.find(x => x.id === el.dataset.id); if (a) sheetAch(a); } else sheetAchAlerts(); if (el.tagName !== 'A') toast('Anotado ✓'); }),
+  'ach-ack-all': el => guard(async () => { if (!confirm('Marcar que você já falou com todos?')) return;
+    const now = new Date().toISOString(); await Promise.all(el.dataset.ids.split(',').filter(Boolean).map(id => DB.update('achievements', id, { coach_ack_at: now })));
+    await refresh(); closeSheet(); toast('Anotado ✓'); }),
   'ach-new': el => sheetAchNew(el.dataset.k, el.dataset.id),
   'ach-auto': el => { const x = achNext(el.dataset.id, true).find(g => g.k === el.dataset.k); toast(x ? `⚡ ${x.cur}/${x.need}: faltam ${x.need - x.cur}. O app libera sozinho!` : '⚡ Essa o app libera sozinho quando você chegar lá!'); },
   'ach-open': el => { const a = S.achievements.find(x => x.id === el.dataset.id) || (el.dataset.m && achOf(el.dataset.m).find(x => x.id === el.dataset.id)); if (a) sheetAch(a); },
