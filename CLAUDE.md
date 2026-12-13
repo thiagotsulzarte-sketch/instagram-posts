@@ -49,7 +49,7 @@ Quando: se o último "Jogo" no `log.md` foi há 3 dias ou mais, faça um hoje e 
 Formato (pedido do Thiago 11/12: "o único que viralizou foi o de perguntas sobre CrossFit, temos que seguir essa linha"): AGORA TODO JOGO É PROVA DE CROSSFIT (quiz de perguntas, modelo `prova.html`). Números da semana 03 a 09/12: a Prova teve 4.913 de alcance, 247 compartilhamentos e 24 s de média assistida; o Encontre o kettlebell teve 201 de alcance. Desafio do Box, kettlebell e 7 erros ficam aposentados (modelos guardados, não use sem o Thiago pedir).
 Sequência das próximas provas (siga a ordem, veja a última no log; cada uma mais difícil que a anterior):
 1. 13/12: Prova de CrossFit nível intermediário (mistura: movimentos, siglas, benchmarks, regras de rep).
-2. Prova dos benchmarks ("Girls" e Heróis: Fran, Grace, Isabel, Cindy, Murph, Diane, Helen... o que tem em cada um). Nível intermediário/avançado.
+2. Prova dos benchmarks, nível avançado. NÃO repita os já usados em 13/12 (Fran, Grace, Cindy, Diane, Helen, Murph, Tabata): use outros que você tenha certeza absoluta (ex.: Isabel, Karen, Annie, Jackie, Elizabeth, Nancy, Angie, Barbara, Chelsea, Linda, DT), perguntando reps/movimentos exatos.
 3. Certo ou errado do box (afirmações; resposta CERTO ou ERRADO com explicação curta). Nível avançado.
 4. Prova de levantamento olímpico e força (snatch, clean, jerk, posições, nomes). Nível avançado.
 5. Prova de ginástica (kipping, butterfly, toes to bar, HSPU, muscle-up na barra; sem argola). Nível avançado.
