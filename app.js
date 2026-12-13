@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 125;
+const APP_VERSION = 126;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -366,7 +366,7 @@ const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
 const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], wod_likes: [], checkin_cancels: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
-  tab: 'wod', view: null, prMode: 'dias', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
+  tab: 'wod', view: null, prMode: 'dias', rkKind: 'mov', rkPer: 'mes', rkSex: '', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
 const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels'];
 const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
@@ -481,7 +481,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -627,9 +627,33 @@ function gapTxt(rows, mine, unit) {
   const d = Math.abs(above.value - mine.value);
   return `${!isTime(unit) && roundLoad(d) === 1 ? 'Falta' : 'Faltam'} ${isTime(unit) ? fmtVal('tempo', d) + ' (min:seg)' : fmtFull(unit, roundLoad(d))} para alcançar ${firstName(above.name)}.`;
 }
+/** Ranking de quem mais lançou PR (PRs do box + lançados à parte): top 10 e a sua posição, só nomes e quantidade. */
+function prCountRank(src) {
+  const per = S.rkPer || 'mes', t = todayStr(), from = per === 'mes' ? t.slice(0, 8) + '01' : per === 'ano' ? t.slice(0, 5) + '01-01' : '';
+  const sex = S.rkSex || '', by = {};
+  src.filter(r => r.date && r.date >= from && r.date <= t && (!sex || r.sex === sex)).forEach(r => { (by[r.member_id] ||= { member_id: r.member_id, name: r.name, n: 0 }).n++; });
+  const xs = Object.values(by).sort((a, b) => b.n - a.n || nameCmp(a, b));
+  xs.forEach((r, i) => { r.pos = i && r.n === xs[i - 1].n ? xs[i - 1].pos : i + 1; });
+  const me = S.me.id, top = xs.slice(0, 10), my = xs.find(r => r.member_id === me), out = my && !top.includes(my);
+  const prev = my && [...top].reverse().find(r => r.n > my.n), tenth = top[9];
+  const perTxt = per === 'mes' ? 'este mês' : per === 'ano' ? 'este ano' : 'desde o início';
+  let h = seg('rkPer', [['mes', 'Este mês'], ['ano', 'No ano'], ['tudo', 'Desde o início']]) + seg('rkSex', SEX_SEG);
+  h += my ? `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você lançou ${plural(my.n, 'PR')} ${perTxt}</b><div class="small">${out && tenth ? `Faltam ${tenth.n - my.n + 1} para entrar no top 10 🔥` : prev ? `Faltam ${prev.n - my.n + 1} para passar ${esc(shortName(nameKey(prev.name)))}` : 'Você está no topo! 🔥'}</div></div></div>`
+    : `<div class="ach-rk-me"><div class="num">–</div><div><b>Você ainda não lançou PR ${perTxt}</b><div class="small">Toque em “+ Lançar meu PR” e entre no ranking! 🚀</div></div></div>`;
+  if (!top.length) return h + `<div class="empty">Ninguém lançou PR ${perTxt} ainda. Seja o primeiro! 🚀</div>`;
+  const row = r => { const you = r.member_id === me;
+    return `<div class="ch-rk-row${you ? ' me' : ''}"><span class="idx">${r.pos <= 3 ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : shortName(nameKey(r.name)))}</span><b>${r.n}</b></div>`; };
+  return h + `<div class="group">🏆 Top 10 · quem mais lançou PR</div><div class="ch-rank">${top.map(row).join('')}${out ? `<div class="rk-gap">···</div>${row(my)}` : ''}</div>
+    <p class="small muted center">Conta cada PR lançado (dia de PR do box ou “+ Lançar meu PR”). Aparecem só os 10 primeiros e a sua posição.</p>`;
+}
 function rankingView() {
   const src = rankSource();
   if (!src) return '<div class="empty">Carregando ranking…</div>';
+  const kind = seg('rkKind', [['mov', 'Por movimento'], ['qtd', '📈 Mais PRs']]);
+  if (S.rkKind === 'qtd') return kind + prCountRank(src);
+  return kind + rankingViewMov(src);
+}
+function rankingViewMov(src) {
   const used = [...new Set(src.map(r => r.movement_id))].map(movById).filter(Boolean).sort((a, b) => nameCmp(a, b));
   if (!used.length) return '<div class="empty">O ranking aparece quando houver resultados lançados.</div>';
   if (!used.some(m => m.id === S.rankMov)) S.rankMov = (used.find(m => src.some(r => r.member_id === S.me.id && r.movement_id === m.id)) || used[0]).id;
