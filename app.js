@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 129;
+const APP_VERSION = 130;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2258,6 +2258,8 @@ function progressView() {
 /* ---- Aniversários (só administradores) ---- */
 const dDiff = (a, b) => { const p = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); };
 const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
+/** Recado para o aluno não esquecer do check-in (a partir de janeiro, sem check-in não entra na aula). */
+const ciRemindText = m => `Oi, ${fName(m.name)}! Tudo bem? 💪\n\nPassando para lembrar: não esquece de fazer o check-in no app antes da próxima aula (até 10 minutos antes do horário). 📅\n\nA partir de janeiro, quem não fizer o check-in não vai poder entrar na aula, combinado? Assim o coach prepara tudo certinho para quem vem.\n\nQualquer dúvida, me chama! 😉`;
 const waBtn = (m, text, label) => { const l = waLink(m, text); return l ? `<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener">${label}</a>` : ''; };
 const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 function nextBday(m) {
@@ -3486,6 +3488,7 @@ function sheetMember(m) {
       <button class="btn wide">Salvar</button>
     </form></details>
     ${!me ? `<div class="group">⚙️ Ações</div><div class="list hub-acts">
+      ${!m.is_admin ? (waLink(m, '') ? `<a class="btn wa wide" href="${esc(waLink(m, ciRemindText(m)))}" target="_blank" rel="noopener">📅 Lembrar do check-in no WhatsApp</a>` : `<button class="btn ghost wide" data-act="noop" disabled>📅 Lembrar do check-in: cadastre o WhatsApp em “Editar dados”</button>`) : ''}
       <button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in e treino' : '🔒 Bloquear check-in e treino'}</button>
       ${!m.is_admin && !pending ? `<button class="btn ghost wide" data-act="temp-pw">🔑 Esqueceu a senha? Criar senha provisória</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">🔄 ${pending ? 'Gerar novo código' : 'Trocou de e-mail? Gerar código novo'}</button>` : ''}
