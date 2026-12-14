@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 132;
+const APP_VERSION = 133;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -265,7 +265,7 @@ function buildDemo() {
     { id: 'a5', member_id: 'm3', skill: 't2b', date: dAgo(0), notes: null, coach_ack_at: null, created_at: dAgo(0) }];
   const ch = (id, title, emoji, unit, goal, weekday = null) => ({ id, title, emoji, unit, goal, weekday, start_date: dAgo(5), end_date: dAgo(-25), created_at: dAgo(5) });
   const challenges = [['Burpees', '🔥', 'reps', 60], ['Flexões', '💪', 'reps', 50], ['Corrida 2 km na segunda', '🏃', 'metros', 2000, 1], ['Agachamentos', '🦵', 'reps', 200], ['Abdominais', '🍫', 'reps', 150],
-    ['Prancha', '🧱', 'min', 10], ['Pular corda', '➰', 'reps', 500], ['Afundos', '🚶', 'reps', 100], ['Wall balls', '🏐', 'reps', 150], ['Kettlebell swings', '🔔', 'reps', 150]].map((x, i) => ch('ch' + (i + 1), ...x));
+    ['Prancha', '🧱', 'min', 10], ['Pular corda', '➰', 'reps', 500], ['Afundos', '🚶', 'reps', 100], ['Wall balls', '🏐', 'reps', 150], ['Kettlebell swings', '🔔', 'reps', 150]].map((x, i) => ({ ...ch('ch' + (i + 1), ...x), ...(x[0] === 'Wall balls' ? { load_m: 9, load_f: 6 } : x[0] === 'Kettlebell swings' ? { load_m: 24, load_f: 16 } : {}) }));
   let ce = 0; const ent = (c, m, amount, st, d) => ({ id: 'ce' + (ce++), challenge_id: c, member_id: m, amount, date: dAgo(d), note: null, status: st, created_at: dAgo(d) });
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
@@ -1398,6 +1398,19 @@ const CH_POOL_QUICK = [['200 m em menos de 1 min', '⚡', 'r200_60'], ['400 m em
 const CH_POOL_DAY = [['Corrida 2 km na segunda', '🏃', 'metros', 2000, 1], ['Prancha 3 min na terça', '🧱', 'min', 3, 2], ['Wall walks 10 na quarta', '🧗', 'reps', 10, 3],
   ['Burpees 50 na quinta', '🔥', 'reps', 50, 4], ['Wall balls 100 na sexta', '🏐', 'reps', 100, 5], ['Double unders 50 seguidos na sexta', '🌀', 'reps', 50, 5], ['Flexões 30 na segunda', '💪', 'reps', 30, 1], ['Pull-ups 20 na quarta', '🙌', 'reps', 20, 3]];
 const nf = v => Number(v || 0).toLocaleString('pt-BR');
+/** Peso padrão dos desafios com carga (♂, ♀ em kg). */
+const CH_LOADS = [['wall ball', 9, 6], ['kettlebell', 24, 16], ['swing', 24, 16], ['goblet', 24, 16], ['thruster', 30, 20], ['push press', 30, 20], ['devil press', 15, 10], ['farmer', 24, 16], ['lunges com peso', 10, 6]];
+const chDefLoad = t => { const k = normTxt(t), x = CH_LOADS.find(([w]) => k.includes(w)); return x ? { load_m: x[1], load_f: x[2] } : { load_m: null, load_f: null }; };
+const kgTxt = v => `${nf(v)} kg`;
+/** "9 kg ♂ / 6 kg ♀" para o coach; para o aluno, só o peso dele. */
+function chLoadTxt(c, mid) {
+  const m = c.load_m != null && c.load_m !== '' ? Number(c.load_m) : null, f = c.load_f != null && c.load_f !== '' ? Number(c.load_f) : null;
+  if (m == null && f == null) return '';
+  const sex = mid ? memById(mid)?.sex : null;
+  if (sex === 'M' && m != null) return kgTxt(m); if (sex === 'F' && f != null) return kgTxt(f);
+  if (m != null && f != null) return m === f ? kgTxt(m) : `${kgTxt(m)} ♂ / ${kgTxt(f)} ♀`;
+  return kgTxt(m ?? f);
+}
 const chU = c => CH_UNITS[c.unit] || c.unit;
 const chActive = () => { const t = todayStr(); return S.challenges.filter(c => c.start_date <= t && c.end_date >= t).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')); };
 /** Desafio de dia fixo: vale o maior lançamento (tem que fazer de uma vez). Desafio normal: soma tudo. */
@@ -1598,7 +1611,8 @@ function sheetChallenge(c) {
   const admin = coach(), b = chBoard(c), left = daysTo(c.end_date), over = left < 0;
   const { es, ok, pend } = chMine(c, S.me.id), done = ok >= c.goal;
   const total = b.reduce((s, r) => s + r.ok, 0), finished = b.filter(r => r.ok >= c.goal).sort((p, q) => (q.member_id === S.me.id) - (p.member_id === S.me.id) || nameCmp(p, q));
-  let h = sheetHead(`${esc(c.emoji || '🎯')} ${esc(c.title)}`, `Meta: <b>${chGoalTxt(c)}</b> (${fmtShort(c.start_date).slice(0, 5)} a ${fmtShort(c.end_date).slice(0, 5)}) · ${over ? 'encerrado' : left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`}`);
+  const ld = chLoadTxt(c, coach() ? null : S.me.id);
+  let h = sheetHead(`${esc(c.emoji || '🎯')} ${esc(c.title)}`, `Meta: <b>${chGoalTxt(c)}</b>${ld ? ` · 🏋️ <b>${ld}</b>` : ''} (${fmtShort(c.start_date).slice(0, 5)} a ${fmtShort(c.end_date).slice(0, 5)}) · ${over ? 'encerrado' : left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`}`);
   if (!admin) {
     h += `<div class="kcard ch-me"><div class="row"><b>Você</b><span class="spacer"></span>${done ? '<span class="tier gold">✓ Completo</span>' : ''}</div><div class="ch-num">${nf(ok)} <small>de ${nf(c.goal)} ${chU(c)} ${c.weekday != null ? 'no seu melhor lançamento' : 'validados'}</small></div>
       <div class="ch-mb big"><i style="width:${Math.min(100, ok / c.goal * 100)}%"></i><i class="pend" style="width:${Math.min(100 - Math.min(100, ok / c.goal * 100), pend / c.goal * 100)}%"></i></div>
@@ -1627,7 +1641,7 @@ function sheetChEntry(c, forMid) {
   if (c.weekday != null) { for (let i = 0; i < 7 && weekdayOf(max) !== c.weekday; i++) { const d = new Date(max + 'T12:00'); d.setDate(d.getDate() - 1); max = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; } }
   if (c.weekday != null && max < c.start_date) { toast(`Este desafio só vale às ${WD_PL[c.weekday]}s. A primeira é em ${fmtShort(c.start_date).slice(0, 5)}`); return; }
   const { ok, pend } = admin ? { ok: 0, pend: 0 } : chMine(c, S.me.id), left = Math.max(0, c.goal - ok - pend), quick = c.weekday != null ? c.goal : left;
-  openSheet(`<div class="fiz-head"><div class="fiz-emo">${esc(c.emoji || '🎯')}</div><h2 class="h2">${esc(c.title)}</h2><div class="small">Meta: ${chGoalTxt(c)}</div>${admin ? '' : `<div class="small muted">Você tem ${nf(ok)}/${nf(c.goal)} ${chU(c)}${pend ? ` · ⏳ ${nf(pend)} esperando o coach` : ''} · <button type="button" class="linkbtn" data-act="ch-info">detalhes</button></div>`}</div>
+  openSheet(`<div class="fiz-head"><div class="fiz-emo">${esc(c.emoji || '🎯')}</div><h2 class="h2">${esc(c.title)}</h2><div class="small">Meta: ${chGoalTxt(c)}${chLoadTxt(c, admin ? null : S.me.id) ? ` · 🏋️ <b>${chLoadTxt(c, admin ? null : S.me.id)}</b>` : ''}</div>${admin ? '' : `<div class="small muted">Você tem ${nf(ok)}/${nf(c.goal)} ${chU(c)}${pend ? ` · ⏳ ${nf(pend)} esperando o coach` : ''} · <button type="button" class="linkbtn" data-act="ch-info">detalhes</button></div>`}</div>
     <form data-form="chentry" novalidate>
       ${admin ? forMid ? `<input type="hidden" name="member_id" value="${esc(forMid)}"><p class="center"><b>${esc(memById(forMid)?.name || '')}</b></p>` : `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
       ${c.unit === 'vez' ? `<input type="hidden" name="amount" value="1">${c.skill ? `<p class="center small">🏅 Vale a conquista <b>${esc(skillOf(c.skill).name)}</b></p>` : ''}` : `<label class="fiz-num"><span>${admin ? 'Quanto fez?' : 'Quanto você fez?'}</span><input name="amount" inputmode="decimal" placeholder="0" autocomplete="off" required><b>${chU(c)}</b></label>`}
@@ -1686,8 +1700,8 @@ function genChallenges() {
   let pool = CH_POOL.filter(p => !prev.has(normTxt(p[0]))); if (pool.length < 10) pool = CH_POOL.slice();
   const days = mix(CH_POOL_DAY.filter(p => !prev.has(normTxt(p[0])))).filter((p, i, xs) => xs.findIndex(q => q[4] === p[4]) === i).slice(0, 2);
   const quick = mix(CH_POOL_QUICK.filter(p => !prev.has(normTxt(p[0])))).slice(0, 2).map(([title, emoji, skill]) => ({ title, emoji, unit: 'vez', goal: 1, weekday: null, skill }));
-  const list = mix(pool).slice(0, 10 - days.length - quick.length).map(([title, emoji, unit, goal, weekday]) => ({ title, emoji, unit, goal, weekday: weekday ?? null }))
-    .concat(days.map(([title, emoji, unit, goal, weekday]) => ({ title, emoji, unit, goal, weekday }))).concat(quick);
+  const list = mix(pool).slice(0, 10 - days.length - quick.length).map(([title, emoji, unit, goal, weekday]) => ({ title, emoji, unit, goal, weekday: weekday ?? null, ...chDefLoad(title) }))
+    .concat(days.map(([title, emoji, unit, goal, weekday]) => ({ title, emoji, unit, goal, weekday, ...chDefLoad(title) }))).concat(quick);
   sheetChGen(list, nc);
 }
 const mix = xs => xs.map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
@@ -1695,7 +1709,7 @@ const mix = xs => xs.map(p => [Math.random(), p]).sort((a, b) => a[0] - b[0]).ma
 function genSync() {
   const g = S.ctx?.gen, f = document.querySelector('form[data-form=chgen]'); if (!g || !f) return g;
   g.list.forEach((c, i) => { const v = k => f.querySelector(`[name=${k}${i}]`)?.value ?? '';
-    Object.assign(c, { title: v('t').trim(), emoji: v('e').trim() || '🎯', goal: Number(String(v('g')).replace(',', '.')) || 0, unit: v('u') || 'reps', weekday: v('w') === '' ? null : Number(v('w')) }); });
+    Object.assign(c, { title: v('t').trim(), emoji: v('e').trim() || '🎯', goal: Number(String(v('g')).replace(',', '.')) || 0, unit: v('u') || 'reps', weekday: v('w') === '' ? null : Number(v('w')), load_m: v('lm') === '' ? null : Number(String(v('lm')).replace(',', '.')), load_f: v('lf') === '' ? null : Number(String(v('lf')).replace(',', '.')) }); });
   g.start = f.querySelector('[name=start]')?.value || g.start; g.end = f.querySelector('[name=end]')?.value || g.end;
   return g;
 }
@@ -1710,6 +1724,7 @@ function sheetChGen(list, nc) {
         <div class="gen-top"><input class="gen-emo" name="e${i}" value="${esc(c.emoji)}" maxlength="4"><input class="gen-title" name="t${i}" value="${esc(c.title)}" placeholder="Nome do desafio">
           <button type="button" class="btn sm ghost" data-act="gen-swap" data-i="${i}" title="Sortear outro">🎲</button><button type="button" class="btn sm ghost" data-act="gen-del" data-i="${i}" title="Tirar">✕</button></div>
         <div class="gen-bot"><input name="g${i}" inputmode="decimal" value="${esc(c.goal || '')}" placeholder="Meta"><select name="u${i}">${unitOpt(c)}</select><select name="w${i}">${dayOpt(c)}</select></div>
+        ${c.unit !== 'vez' ? `<div class="gen-bot gen-kg"><span class="small muted">🏋️ Peso</span><input name="lm${i}" inputmode="decimal" value="${esc(c.load_m ?? '')}" placeholder="♂ kg"><input name="lf${i}" inputmode="decimal" value="${esc(c.load_f ?? '')}" placeholder="♀ kg"></div>` : ''}
       </div>`).join('')}
       <button type="button" class="btn ghost wide" style="margin:4px 0 12px" data-act="gen-add">+ Adicionar desafio</button>
       <p class="small muted">Níveis com ${g.list.length} desafios: ${scaleTxt(g.list.length)} completos. “Só segunda” = tem que fazer de uma vez naquele dia.</p>
@@ -1726,6 +1741,9 @@ function sheetChEdit(c) {
       <label class="f">Unidade<select name="unit">${Object.keys(CH_UNITS).filter(k => k !== 'cal' || c?.unit === 'cal').map(k => `<option value="${k}"${(c?.unit || 'reps') === k ? ' selected' : ''}>${k === 'reps' ? 'Repetições' : k === 'metros' ? 'Metros' : k === 'cal' ? 'Calorias' : k === 'vez' ? '⚡ 1 vez (relâmpago)' : 'Minutos'}</option>`).join('')}</select></label></div>
       <div class="two"><label class="f">Começa<input type="date" name="start_date" value="${esc(c?.start_date || cur?.start_date || nc.start)}" required></label>
       <label class="f">Termina<input type="date" name="end_date" value="${esc(c?.end_date || cur?.end_date || nc.end)}" required></label></div>
+      <div class="two"><label class="f">Peso ♂ (kg)<input name="load_m" inputmode="decimal" value="${esc(c?.load_m ?? '')}" placeholder="Ex.: 9"></label>
+      <label class="f">Peso ♀ (kg)<input name="load_f" inputmode="decimal" value="${esc(c?.load_f ?? '')}" placeholder="Ex.: 6"></label></div>
+      <p class="small" style="margin-top:-6px">Bola, kettlebell, halter, barra… Deixe vazio se o desafio não tem peso.</p>
       <label class="f">Dia da semana<select name="weekday"><option value="">Qualquer dia (soma tudo no mês)</option>${[1, 2, 3, 4, 5, 6, 0].map(k => `<option value="${k}"${c?.weekday === k ? ' selected' : ''}>Só ${WD_PL[k]} (tem que fazer de uma vez)</option>`).join('')}</select></label>
       <button class="btn wide">${c ? 'Salvar' : 'Criar desafio'}</button>
       ${c ? `<button type="button" class="btn danger wide" style="margin-top:10px" data-act="ch-remove" data-id="${esc(c.id)}">Apagar desafio</button>` : ''}
@@ -3649,7 +3667,7 @@ const ACT = {
     if (cur.unit === 'vez') { const q = CH_POOL_QUICK.filter(p => !used.has(normTxt(p[0]))); if (!q.length) return toast('Não tem mais relâmpagos');
       const [title, emoji, skill] = mix(q)[0]; g.list[i] = { title, emoji, unit: 'vez', goal: 1, weekday: null, skill }; return sheetChGen(); }
     const src = cur.weekday != null ? CH_POOL_DAY : CH_POOL, opts = src.filter(p => !used.has(normTxt(p[0]))); if (!opts.length) return toast('Não tem mais opções desse tipo');
-    const [title, emoji, unit, goal, weekday] = mix(opts)[0]; g.list[i] = { title, emoji, unit, goal, weekday: weekday ?? null }; sheetChGen(); },
+    const [title, emoji, unit, goal, weekday] = mix(opts)[0]; g.list[i] = { title, emoji, unit, goal, weekday: weekday ?? null, ...chDefLoad(title) }; sheetChGen(); },
   'gen-del': el => { const g = genSync(); g.list.splice(+el.dataset.i, 1); sheetChGen(); },
   'gen-add': () => { const g = genSync(); g.list.push({ title: '', emoji: '🎯', unit: 'reps', goal: 0, weekday: null }); sheetChGen(); setTimeout(() => document.querySelector(`[name=t${g.list.length - 1}]`)?.focus(), 50); },
   'ch-board': () => coach() ? (closeSheet(), S.view = { name: 'chadmin' }, S.chMode = '', render(), scrollTo(0, 0)) : sheetChBoard(),
@@ -3947,7 +3965,7 @@ const FORM = {
   },
   async challenge(fd) {
     const { chEdit } = S.ctx, num = k => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };
-    const row = { title: String(fd.get('title') || '').trim(), emoji: String(fd.get('emoji') || '').trim() || '🎯', unit: fd.get('unit'), goal: num('goal'), start_date: fd.get('start_date'), end_date: fd.get('end_date'), weekday: num('weekday') };
+    const row = { title: String(fd.get('title') || '').trim(), emoji: String(fd.get('emoji') || '').trim() || '🎯', unit: fd.get('unit'), goal: num('goal'), start_date: fd.get('start_date'), end_date: fd.get('end_date'), weekday: num('weekday'), load_m: num('load_m'), load_f: num('load_f') };
     if (!row.title) throw new Error('Dê um nome ao desafio'); if (!(row.goal > 0)) throw new Error('Coloque a meta');
     if (!row.start_date || !row.end_date || row.end_date < row.start_date) throw new Error('Confira as datas');
     if (chEdit) await DB.update('challenges', chEdit.id, row); else await DB.insert('challenges', row);
