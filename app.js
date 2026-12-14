@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 138;
+const APP_VERSION = 139;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2949,17 +2949,22 @@ function payWhenView(d) {
   let biz5 = 0, tot = 0;
   if (mode === 'pago') S.member_payments.filter(p => String(p.paid_at).slice(0, 10) >= since).forEach(p => { tot++; put(+String(p.paid_at).slice(8, 10), Number(p.amount) || 0); if (bizDayN(p.paid_at) === 5) biz5++; });
   else act.filter(m => m.paid_until).forEach(m => { tot++; put(+m.paid_until.slice(8, 10), d.valOf(m)); });
-  const days = Object.keys(by).map(Number).sort((a, b) => by[b].n - by[a].n || a - b).slice(0, 6), top = Math.max(1, ...days.map(k => by[k].n));
-  const bar = (lab, pct, big, sub, attrs = '') => `<${attrs ? 'button' : 'div'} class="pw-row"${attrs}><span class="pw-lab">${lab}</span><span class="pw-bar"><i style="width:${Math.max(4, pct)}%"></i></span><span class="pw-n"><b>${big}</b><small>${sub}</small></span></${attrs ? 'button' : 'div'}>`;
+  const top3 = Object.keys(by).map(Number).sort((a, b) => by[b].n - by[a].n || a - b).slice(0, 3), mx = Math.max(1, ...Object.values(by).map(x => x.n));
+  const r0 = v => brl(v).replace(',00', '');
+  const cols = Array.from({ length: 31 }, (_, i) => i + 1).map(k => { const x = by[k];
+    return `<button class="pd-col${top3.includes(k) ? ' hi' : ''}"${x ? ` data-act="emp-det" data-k="day:${mode}:${k}"` : ' disabled'} aria-label="Dia ${k}"><i style="height:${x ? Math.max(8, x.n / mx * 100) : 3}%"></i>${[1, 5, 10, 15, 20, 25, 30].includes(k) ? `<span>${k}</span>` : ''}</button>`; }).join('');
   const times = {}; act.forEach(m => { const h = mainTime(m.id) || 'Sem check-in'; times[h] ||= { n: 0, v: 0 }; times[h].n++; times[h].v += d.valOf(m); });
   const hs = Object.keys(times).sort((a, b) => (a === 'Sem check-in') - (b === 'Sem check-in') || times[b].v - times[a].v), topV = Math.max(1, ...hs.map(h => times[h].v));
-  return `<div class="group">📅 Dias que mais entra pagamento</div>
-    ${seg('finDay', [['pago', 'Dia que pagam'], ['vence', 'Dia que vence']])}
-    <div class="pw">${days.length ? days.map(k => bar(`Dia ${k}`, by[k].n / top * 100, plural(by[k].n, mode === 'pago' ? 'pagamento' : 'aluno'), brl(by[k].v).replace(',00', ''), ` data-act="emp-det" data-k="day:${mode}:${k}"`)).join('') : '<div class="empty">Ainda sem dados.</div>'}</div>
-    <p class="small muted">${mode === 'pago' ? `Pagamentos dos últimos 12 meses (${tot}), pelo dia do mês em que foram pagos.${tot ? ` No 5º dia útil: ${plural(biz5, 'pagamento')} (${Math.round(biz5 / tot * 100)}%).` : ''}` : `Vencimento atual dos ${plural(tot, 'aluno ativo', 'alunos ativos')}, pelo dia do mês. Valor = mensalidade por mês.`}</p>
-    <div class="group">⏰ De quais horários vem o dinheiro</div>
-    <div class="pw">${hs.map(h => bar(esc(h), times[h].v / topV * 100, brl(times[h].v).replace(',00', ''), plural(times[h].n, 'aluno'), ` data-act="emp-det" data-k="hr:${esc(h)}"`)).join('')}</div>
-    <p class="small muted">Cada aluno ativo entra no horário que mais veio nos últimos 90 dias. Valor = mensalidade por mês. Toque para ver os alunos.</p>`;
+  return `<div class="group">📅 Dias de pagamento</div>
+    <div class="kcard pd">
+      ${seg('finDay', [['pago', 'Dia que pagam'], ['vence', 'Dia que vence']])}
+      ${tot ? `<div class="pd-top">${top3.map((k, i) => `<button class="pd-pill" data-act="emp-det" data-k="day:${mode}:${k}"><b>Dia ${k}</b><small>${plural(by[k].n, mode === 'pago' ? 'pagamento' : 'aluno')}</small></button>`).join('')}</div>
+      <div class="pd-chart">${cols}</div>
+      <p class="pd-foot">${mode === 'pago' ? `Últimos 12 meses${tot ? ` · 5º dia útil: ${Math.round(biz5 / tot * 100)}%` : ''}` : `${plural(tot, 'aluno ativo', 'alunos ativos')}`} · toque num dia</p>` : '<div class="empty">Ainda sem dados.</div>'}
+    </div>
+    <div class="group">⏰ Dinheiro por horário</div>
+    <div class="kcard ph">${hs.map(h => `<button class="ph-row" data-act="emp-det" data-k="hr:${esc(h)}"><span class="ph-t">${esc(h)}</span><span class="ph-bar"><i style="width:${Math.max(3, times[h].v / topV * 100)}%"></i></span><span class="ph-v">${r0(Math.round(times[h].v))}<small>${plural(times[h].n, 'aluno')}</small></span></button>`).join('')}
+      <p class="pd-foot">Mensalidade por mês, pelo horário que cada aluno mais vem</p></div>`;
 }
 function finView() {
   const d = empData(), cur = d.months[d.months.length - 1], prev = d.months[d.months.length - 2], ch = pct(cur.sum, prev.sum);
