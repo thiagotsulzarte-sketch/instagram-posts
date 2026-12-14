@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 135;
+const APP_VERSION = 136;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1255,7 +1255,7 @@ function sheetAchAlerts() {
     ${gs.length > 1 ? `<button class="btn wide ghost" style="margin-bottom:12px" data-act="ach-ack-all" data-ids="${esc(allIds)}">✓ Já falei com todos (${gs.length})</button>` : ''}
     <div class="list">${gs.map(g => { const m = memById(g.mid), ids = g.all.map(a => a.id).join(','), wa = m && waLink(m, achMsgMany(m, g.show));
       return `<div class="card ach-new-card"><div class="card-t">${esc(shortName(nameKey(m?.name || '')))} <span class="small muted">· ${plural(g.show.length, 'conquista nova', 'conquistas novas')}</span></div>
-        <div class="ach-new-list">${g.show.map(a => `<span class="chip">${skillOf(a.skill).emoji} ${esc(skillOf(a.skill).name)}</span>`).join('')}</div>
+        <div class="ach-new-list">${g.show.map(a => `<span class="chip">${skillOf(a.skill).emoji} ${esc(skillOf(a.skill).name)}<button class="chip-x" data-act="ach-reject" data-id="${esc(a.id)}" aria-label="Recusar">✕</button></span>`).join('')}</div>
         <div class="row" style="gap:8px;margin-top:10px">${wa ? `<a class="btn sm wa" href="${esc(wa)}" target="_blank" rel="noopener" data-act="ach-ack" data-ids="${esc(ids)}">Parabenizar no WhatsApp</a>` : `<button class="btn sm ghost" data-act="ficha" data-id="${esc(g.mid)}">+ Telefone</button>`}
         <button class="btn sm ghost" data-act="ach-ack" data-ids="${esc(ids)}">✓ Já falei</button></div></div>`; }).join('')}</div>`);
 }
@@ -3646,6 +3646,10 @@ const ACT = {
   'ach-ack': el => guard(async () => { const fromAch = !!S.ctx?.ach, now = new Date().toISOString(), ids = (el.dataset.ids || el.dataset.id || '').split(',').filter(Boolean);
     await Promise.all(ids.map(id => DB.update('achievements', id, { coach_ack_at: now }))); await refresh();
     if (fromAch) { const a = S.achievements.find(x => x.id === el.dataset.id); if (a) sheetAch(a); } else sheetAchAlerts(); if (el.tagName !== 'A') toast('Anotado ✓'); }),
+  'ach-reject': el => guard(async () => { const a = S.achievements.find(x => x.id === el.dataset.id); if (!a) return; const s = skillOf(a.skill), m = memById(a.member_id);
+    if (!confirm(`Recusar "${s.name}" de ${fName(m?.name)}?\n\nA conquista sai do app como se nunca tivesse sido marcada.`)) return;
+    await DB.remove('achievements', a.id); await refresh(); sheetAchAlerts();
+    toast(achOf(a.member_id).some(x => x.skill === a.skill) ? 'Recusada. Ela ainda aparece porque vem de um PR lançado: corrija o PR na ficha do aluno.' : 'Conquista recusada'); }),
   'ach-ack-all': el => guard(async () => { if (!confirm('Marcar que você já falou com todos?')) return;
     const now = new Date().toISOString(); await Promise.all(el.dataset.ids.split(',').filter(Boolean).map(id => DB.update('achievements', id, { coach_ack_at: now })));
     await refresh(); closeSheet(); toast('Anotado ✓'); }),
