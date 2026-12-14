@@ -70,15 +70,17 @@ Postar: commit + push do mp4 e uma capa jpg, `createScheduledPost` com `instagra
   6. 4 a 5 hashtags (#crossfit #crossfitbrasil + 2 ou 3 do tema). Depois apague a pasta, commit + push e registre no log com o pilar "Jogo" e o formato.
 
 ## Cronograma (temas já combinados com o Thiago)
+
+**LIMITE DO METRICOOL (desde 12/12):** a conta está no plano Free (20 publicações/mês) e o limite estourou. ATÉ O THIAGO DIZER QUE MUDOU O PLANO, NÃO agende nada no Metricool (vai dar ERROR). Em vez disso: prepare o conteúdo normalmente e mande os arquivos (imagens/vídeo + legenda em .txt) pro Thiago com SendUserFile, pra ele postar manualmente. Em 14/12 ele postou manualmente o conteúdo de 13/12, por isso o cronograma andou 1 dia.
 Série "Meça pra evoluir" (pedido do Thiago 10/12): a ideia central é "o que não é registrado não dá pra medir; e a nossa cabeça tende a achar que a gente está pior do que está, porque se compara com quem só posta o melhor resultado". Pílula da capa: "Meça pra evoluir". Toda capa com gancho curto e forte. Contas simples sempre certas (confira a matemática). Nada de estatística inventada: use exemplos ("se o seu box teve 200 aulas no ano...").
 - 11/12 (sex), Comportamento: "Você está melhor do que acha." Por que a cabeça engana (comparação com recorte de rede social, memória do dia ruim), o você de 6 meses atrás como única comparação justa, e apresenta a série.
 - 12/12 (sáb), Comportamento: "Quantos treinos você fez esse ano?" Frequência: conta do box com 200 aulas no ano, 3x por semana x 52 semanas = 156, faltar 1 por semana = 52 treinos a menos; quantas vezes no mês você foi; como marcar (calendário, X no dia).
 - 13/12 (dom), Ensinar: "Você sabe seus PRs?" Pedido do Thiago 11/12: os PRs são EXATAMENTE estes 4: deadlift, agachamento (back squat), pull-up (máximo de repetições seguidas, ou com carga pra quem já faz muitas) e supino. Um slide pra cada, com desenho de boneco de traço: como testar com segurança (aquecimento progressivo, parceiro/coach do lado, técnica antes de carga), quando retestar e onde anotar. (13/12 também tem jogo às 19:00: tudo bem, são horários diferentes.)
-- 14/12 (seg), Ensinar: "Quanto é 85% do seu PR?" Por que o coach passa o treino em % (65, 75, 85), tabela de exemplo com PR de 60, 80 e 100 kg (contas exatas, arredonda pra anilha), erro comum: usar o PR de 2 anos atrás. CTA: "Comenta PR + seu número que eu te mando a tabela."
-- 15/12 (ter), Ensinar: "Quantos toes to bar seguidos você faz?" Números de ginástica (pull-up já foi no dia 13): máximo de toes to bar, double under e HSPU sem parar; como testar e retestar a cada 2 ou 3 meses.
-- 16/12 (qua), Ensinar: "Quanto você corre em 5 km?" Números de motor: 5 km, 1 km, remo 500 m e 2.000 m; como testar sem se matar e usar pra escolher o ritmo do WOD.
-- 17/12 (qui), Ensinar: "Seu diário de treino" O que anotar em 1 minuto: data, treino, carga/tempo, como se sentiu de 1 a 10, sono. Com isso dá pra ver se a maioria dos dias foi boa. Modelo de página de diário desenhado no slide. CTA: "Comenta DIÁRIO".
-- 18/12 (sex), Opinião de coach: "Sem registro, você vai sempre achar que está igual." Fecha a série: refazer o mesmo benchmark a cada 3 meses e comparar só com você.
+- 15/12 (ter), Ensinar: "Quanto é 85% do seu PR?" Por que o coach passa o treino em % (65, 75, 85), tabela de exemplo com PR de 60, 80 e 100 kg (contas exatas, arredonda pra anilha), erro comum: usar o PR de 2 anos atrás. CTA: "Comenta PR + seu número que eu te mando a tabela."
+- 16/12 (qua), Ensinar: "Quantos toes to bar seguidos você faz?" Números de ginástica (pull-up já foi no dia 13): máximo de toes to bar, double under e HSPU sem parar; como testar e retestar a cada 2 ou 3 meses.
+- 17/12 (qui), Ensinar: "Quanto você corre em 5 km?" Números de motor: 5 km, 1 km, remo 500 m e 2.000 m; como testar sem se matar e usar pra escolher o ritmo do WOD.
+- 18/12 (sex), Ensinar: "Seu diário de treino" O que anotar em 1 minuto: data, treino, carga/tempo, como se sentiu de 1 a 10, sono. Com isso dá pra ver se a maioria dos dias foi boa. Modelo de página de diário desenhado no slide. CTA: "Comenta DIÁRIO".
+- 19/12 (sáb), Opinião de coach: "Sem registro, você vai sempre achar que está igual." Fecha a série: refazer o mesmo benchmark a cada 3 meses e comparar só com você.
 Ideias pra depois da série (use quando faltar tema): "5 números que todo aluno deveria saber de cabeça", "como montar sua planilha de PRs no celular", "o que fazer quando o PR não sobe".
 
 ## Pilares (alternar na semana)
