@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 137;
+const APP_VERSION = 138;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -481,7 +481,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -2912,6 +2912,13 @@ function empDetail(k) {
       const sum = xs.reduce((s2, m) => s2 + (d.last[m.id] ? Number(d.last[m.id].amount) : d.ticket), 0);
       return `<div class="group">${lab} · ${brl(sum)}</div><div class="list">${xs.map(m => { const n = dDiff(t, m.paid_until); return row(m, `Vence ${fmtShort(m.paid_until).slice(0, 5)} (${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`}) · ${plan(m)}`, `<b>${val(m, true)}</b>`, waBtn(m, remindMsg(m), 'Lembrar')); }).join('')}</div>`; }).join('')
       + note('Valor do último pagamento de cada aluno. "Estimado" = aluno sem valor registrado, usamos o ticket médio.')); }
+  if (k.startsWith('day:')) { const [, md, dn] = k.split(':'), n = +dn;
+    if (md === 'pago') { const since = addDays(-365), ps = S.member_payments.filter(p => String(p.paid_at).slice(0, 10) >= since && +String(p.paid_at).slice(8, 10) === n);
+      return S2(`Pagamentos no dia ${n}`, `Últimos 12 meses · ${plural(ps.length, 'pagamento')} · ${brl(ps.reduce((a, p) => a + Number(p.amount || 0), 0))}`, payRows(ps)); }
+    const xs = act.filter(m => m.paid_until && +m.paid_until.slice(8, 10) === n).sort(nameCmp);
+    return S2(`Vencem no dia ${n}`, `${plural(xs.length, 'aluno')} · ${brl(xs.reduce((a, m) => a + d.valOf(m), 0))}/mês`, `<div class="list">${xs.map(m => row(m, `Vence ${fmtShort(m.paid_until)} · ${plan(m)}`, `<b>${val(m)}</b><div class="small">/mês</div>`)).join('')}</div>`); }
+  if (k.startsWith('hr:')) { const h = k.slice(3), xs = act.filter(m => (mainTime(m.id) || 'Sem check-in') === h).sort((a, b) => d.valOf(b) - d.valOf(a) || nameCmp(a, b));
+    return S2(h === 'Sem check-in' ? 'Alunos sem check-in' : `Alunos das ${h}`, `${plural(xs.length, 'aluno')} · ${brl(xs.reduce((a, m) => a + d.valOf(m), 0))}/mês`, `<div class="list">${xs.map(m => row(m, plan(m), `<b>${val(m)}</b><div class="small">/mês</div>`)).join('')}</div>`); }
   if (k === 'paidn') { const ids = new Set(d.paidMonth), xs = act.concat(S.members.filter(m => !m.active && ids.has(m.id))).filter(m => ids.has(m.id)).sort(nameCmp);
     const pay = m => S.member_payments.filter(p => p.member_id === m.id && String(p.paid_at).slice(0, 7) === mk).sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at)))[0];
     return S2(`Já pagaram em ${monthName(mk)}`, plural(xs.length, 'aluno'), xs.length ? `<div class="list">${xs.map(m => { const p = pay(m); return row(m, `Pagou ${fmtShort(p.paid_at)} · ${PLAN_NAMES[p.months] || plural(p.months, 'mês', 'meses')}`, `<b>${p.amount ? brl(p.amount) : 'sem valor'}</b>`); }).join('')}</div>` : '<div class="empty">Ninguém pagou ainda este mês.</div>'); }
@@ -2931,6 +2938,29 @@ function empDetail(k) {
       return row(m, `Venceu ${fmtShort(p.prev_until)} · pagou ${fmtShort(p.paid_at)}`, late ? pill('down', `${plural(dDiff(p.prev_until, p.paid_at), 'dia')} atrasado`) : pill('up', 'Em dia')); }).join('')}</div>` : '<div class="empty">Ainda não tem pagamentos registrados com vencimento anterior.</div>'); }
 }
 
+/** N-ésimo dia útil (seg a sex) do mês, ou 0 se cair no fim de semana. */
+const bizDayN = ds => { const d = new Date(ds.slice(0, 10) + 'T12:00'), wd = x => x.getDay() % 6 !== 0; if (!wd(d)) return 0; let n = 0; for (let i = 1; i <= d.getDate(); i++) if (wd(new Date(d.getFullYear(), d.getMonth(), i, 12))) n++; return n; };
+/** Horário que o aluno mais vem (check-ins dos últimos 90 dias). */
+const mainTime = mid => { const since = addDays(-90), by = {}; S.checkins.forEach(c => { if (c.member_id === mid && c.time && c.date >= since) by[c.time] = (by[c.time] || 0) + 1; });
+  return Object.keys(by).sort((a, b) => by[b] - by[a] || a.localeCompare(b))[0] || ''; };
+function payWhenView(d) {
+  const mode = S.finDay ||= 'pago', since = addDays(-365), act = S.members.filter(m => !m.is_admin && m.active);
+  const by = {}, put = (k, v) => { by[k] ||= { n: 0, v: 0 }; by[k].n++; by[k].v += v; };
+  let biz5 = 0, tot = 0;
+  if (mode === 'pago') S.member_payments.filter(p => String(p.paid_at).slice(0, 10) >= since).forEach(p => { tot++; put(+String(p.paid_at).slice(8, 10), Number(p.amount) || 0); if (bizDayN(p.paid_at) === 5) biz5++; });
+  else act.filter(m => m.paid_until).forEach(m => { tot++; put(+m.paid_until.slice(8, 10), d.valOf(m)); });
+  const days = Object.keys(by).map(Number).sort((a, b) => by[b].n - by[a].n || a - b).slice(0, 6), top = Math.max(1, ...days.map(k => by[k].n));
+  const bar = (lab, pct, big, sub, attrs = '') => `<${attrs ? 'button' : 'div'} class="pw-row"${attrs}><span class="pw-lab">${lab}</span><span class="pw-bar"><i style="width:${Math.max(4, pct)}%"></i></span><span class="pw-n"><b>${big}</b><small>${sub}</small></span></${attrs ? 'button' : 'div'}>`;
+  const times = {}; act.forEach(m => { const h = mainTime(m.id) || 'Sem check-in'; times[h] ||= { n: 0, v: 0 }; times[h].n++; times[h].v += d.valOf(m); });
+  const hs = Object.keys(times).sort((a, b) => (a === 'Sem check-in') - (b === 'Sem check-in') || times[b].v - times[a].v), topV = Math.max(1, ...hs.map(h => times[h].v));
+  return `<div class="group">📅 Dias que mais entra pagamento</div>
+    ${seg('finDay', [['pago', 'Dia que pagam'], ['vence', 'Dia que vence']])}
+    <div class="pw">${days.length ? days.map(k => bar(`Dia ${k}`, by[k].n / top * 100, plural(by[k].n, mode === 'pago' ? 'pagamento' : 'aluno'), brl(by[k].v).replace(',00', ''), ` data-act="emp-det" data-k="day:${mode}:${k}"`)).join('') : '<div class="empty">Ainda sem dados.</div>'}</div>
+    <p class="small muted">${mode === 'pago' ? `Pagamentos dos últimos 12 meses (${tot}), pelo dia do mês em que foram pagos.${tot ? ` No 5º dia útil: ${plural(biz5, 'pagamento')} (${Math.round(biz5 / tot * 100)}%).` : ''}` : `Vencimento atual dos ${plural(tot, 'aluno ativo', 'alunos ativos')}, pelo dia do mês. Valor = mensalidade por mês.`}</p>
+    <div class="group">⏰ De quais horários vem o dinheiro</div>
+    <div class="pw">${hs.map(h => bar(esc(h), times[h].v / topV * 100, brl(times[h].v).replace(',00', ''), plural(times[h].n, 'aluno'), ` data-act="emp-det" data-k="hr:${esc(h)}"`)).join('')}</div>
+    <p class="small muted">Cada aluno ativo entra no horário que mais veio nos últimos 90 dias. Valor = mensalidade por mês. Toque para ver os alunos.</p>`;
+}
 function finView() {
   const d = empData(), cur = d.months[d.months.length - 1], prev = d.months[d.months.length - 2], ch = pct(cur.sum, prev.sum);
   const delta = ch == null ? `<div class="small">${prev.sum ? '' : `sem registro em ${monthName(prev.k)}`}</div>`
@@ -2950,6 +2980,7 @@ function finView() {
       ${eTile('paidn', String(d.paidMonth.length), `${d.paidMonth.length === 1 ? 'aluno já pagou' : 'alunos já pagaram'} em ${monthName(cur.k)}`, C_IN)}
       ${eTile('restn', String(d.dueMonth.length), `${d.dueMonth.length === 1 ? 'aluno ainda vai pagar' : 'alunos ainda vão pagar'} até ${fmtShort(d.mEnd).slice(0, 5)}`)}
       ${d.late.length ? eTile('late', String(d.late.length), `${d.late.length === 1 ? 'aluno' : 'alunos'} em atraso`, C_OUT) : ''}</div>
+    ${payWhenView(d)}
     <div class="group">Movimento de ${monthName(cur.k)} (receita por mês)</div>
     <div class="stats">
       ${eTile('new', '+ ' + brl(flow.newRev), `Receita nova · ${plural(flow.newN, 'aluno')} que ${flow.newN === 1 ? 'entrou' : 'entraram'}`, C_IN)}

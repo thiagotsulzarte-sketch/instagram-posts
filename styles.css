@@ -676,3 +676,11 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .ach-new-list .chip{font-size:13px;padding:5px 6px 5px 10px;display:inline-flex;align-items:center;gap:4px}
 .chip-x{border:0;background:rgba(255,255,255,.08);color:var(--muted,#999);width:22px;height:22px;border-radius:50%;font-size:11px;line-height:22px;padding:0;margin-left:4px;cursor:pointer}
 .chip-x:active{background:#c0392b;color:#fff}
+
+.pw{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+.pw-row{display:grid;grid-template-columns:96px 1fr auto;align-items:center;gap:10px;background:var(--card,#161616);border:0;border-radius:12px;padding:10px 12px;color:inherit;font:inherit;text-align:left;width:100%}
+button.pw-row{cursor:pointer}
+.pw-lab{font-weight:600;font-size:14px}
+.pw-bar{height:8px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden}
+.pw-bar i{display:block;height:100%;background:var(--accent,#e0392b);border-radius:4px}
+.pw-n{text-align:right;line-height:1.15}.pw-n b{display:block;font-size:15px}.pw-n small{color:var(--muted,#999);font-size:11px}
