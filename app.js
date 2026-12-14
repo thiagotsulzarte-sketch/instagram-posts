@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 136;
+const APP_VERSION = 137;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2724,6 +2724,8 @@ function empData() {
   const valOf = m => monthly(m) ?? ticket;
   const late = act.filter(m => payInfo(m).st === 'late'), lateVal = late.reduce((a, m) => a + valOf(m), 0);
   const in30 = dstr(new Date(Date.now() + 30 * 864e5)), due = act.filter(m => m.paid_until && m.paid_until >= t && m.paid_until <= in30);
+  const mEnd = dstr(new Date(+t.slice(0, 4), +t.slice(5, 7), 0)), dueMonth = act.filter(m => m.paid_until && m.paid_until >= t && m.paid_until <= mEnd);
+  const paidMonth = [...new Set(S.member_payments.filter(p => String(p.paid_at).slice(0, 7) === t.slice(0, 7)).map(p => p.member_id))];
   const dueVal = due.reduce((a, m) => a + (last[m.id] ? Number(last[m.id].amount) : ticket), 0);
   const plans = {}; act.forEach(m => { const k = last[m.id] ? (PLAN_NAMES[last[m.id].months] || `${last[m.id].months} meses`) : 'Sem valor registrado'; plans[k] = (plans[k] || 0) + 1; });
   const year = t.slice(0, 4), yearSum = pays.filter(p => String(p.paid_at).startsWith(year)).reduce((a, p) => a + Number(p.amount), 0);
@@ -2738,7 +2740,7 @@ function empData() {
   // pontualidade: pagou até a data do vencimento anterior
   const since90 = dstr(new Date(Date.now() - 90 * 864e5)), withPrev = S.member_payments.filter(p => p.prev_until && p.paid_at >= since90);
   const onTime = withPrev.length ? Math.round(withPrev.filter(p => p.paid_at <= p.prev_until).length / withPrev.length * 100) : null;
-  return { flow, ltv: ticket * stay, stay, stayTxt, onTime, last, valOf, monthly, months, mrr, ticket, priced: priced.length, act: act.length, late, lateVal, due, dueVal, plans, year, yearSum, noValue };
+  return { flow, ltv: ticket * stay, stay, stayTxt, onTime, last, valOf, monthly, months, mrr, ticket, priced: priced.length, act: act.length, late, lateVal, due, dueVal, dueMonth, paidMonth, mEnd, plans, year, yearSum, noValue };
 }
 function empChart(months) {
   const W = 340, H = 150, top = 18, bot = 22, gw = W / months.length, bw = 26;
@@ -2910,6 +2912,13 @@ function empDetail(k) {
       const sum = xs.reduce((s2, m) => s2 + (d.last[m.id] ? Number(d.last[m.id].amount) : d.ticket), 0);
       return `<div class="group">${lab} · ${brl(sum)}</div><div class="list">${xs.map(m => { const n = dDiff(t, m.paid_until); return row(m, `Vence ${fmtShort(m.paid_until).slice(0, 5)} (${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`}) · ${plan(m)}`, `<b>${val(m, true)}</b>`, waBtn(m, remindMsg(m), 'Lembrar')); }).join('')}</div>`; }).join('')
       + note('Valor do último pagamento de cada aluno. "Estimado" = aluno sem valor registrado, usamos o ticket médio.')); }
+  if (k === 'paidn') { const ids = new Set(d.paidMonth), xs = act.concat(S.members.filter(m => !m.active && ids.has(m.id))).filter(m => ids.has(m.id)).sort(nameCmp);
+    const pay = m => S.member_payments.filter(p => p.member_id === m.id && String(p.paid_at).slice(0, 7) === mk).sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at)))[0];
+    return S2(`Já pagaram em ${monthName(mk)}`, plural(xs.length, 'aluno'), xs.length ? `<div class="list">${xs.map(m => { const p = pay(m); return row(m, `Pagou ${fmtShort(p.paid_at)} · ${PLAN_NAMES[p.months] || plural(p.months, 'mês', 'meses')}`, `<b>${p.amount ? brl(p.amount) : 'sem valor'}</b>`); }).join('')}</div>` : '<div class="empty">Ninguém pagou ainda este mês.</div>'); }
+  if (k === 'restn') { const xs = d.dueMonth.slice().sort((a, b) => a.paid_until.localeCompare(b.paid_until) || nameCmp(a, b));
+    return S2(`Ainda vão pagar em ${monthName(mk)}`, `${plural(xs.length, 'aluno')} · vencem até ${fmtShort(d.mEnd).slice(0, 5)}`, (xs.length ? `<div class="list">${xs.map(m => { const n = dDiff(t, m.paid_until);
+      return row(m, `Vence ${fmtShort(m.paid_until).slice(0, 5)} (${n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`}) · ${plan(m)}`, `<b>${val(m, true)}</b>`, waBtn(m, remindMsg(m), 'Lembrar')); }).join('')}</div>` : '<div class="empty">Ninguém mais vence este mês. 👏</div>')
+      + note(d.late.length ? `Fora daqui: ${plural(d.late.length, 'aluno')} em atraso (veja em "Em atraso").` : 'Quem está em atraso aparece em "Em atraso".')); }
   if (k === 'new' || k === 'lost') { const xs = k === 'new' ? d.flow.innM : d.flow.outM;
     return S2(k === 'new' ? `Entraram em ${monthName(mk)}` : `Saíram em ${monthName(mk)}`, `${plural(xs.length, 'aluno')} · ${brl(xs.reduce((a, m) => a + d.valOf(m), 0))}/mês`, xs.length
       ? `<div class="list">${xs.map(m => row(m, k === 'new' ? `Entrou ${fmtShort(joinedOf(m))} · ${plan(m)}` : `Saiu ${fmtShort(m.left_at)} · ${plan(m)}`, `<b>${val(m)}</b><div class="small">/mês</div>`)).join('')}</div>`
@@ -2936,6 +2945,11 @@ function finView() {
       ${eTile('year', brl(d.yearSum), `Recebido em ${d.year}`)}
       ${eTile('late', brl(d.lateVal), `Em atraso · ${plural(d.late.length, 'aluno')}`, C_OUT)}
       ${eTile('due', brl(d.dueVal), `A receber em 30 dias · ${plural(d.due.length, 'aluno')}`)}</div>
+    <div class="group">Alunos em ${monthName(cur.k)}</div>
+    <div class="stats">
+      ${eTile('paidn', String(d.paidMonth.length), `${d.paidMonth.length === 1 ? 'aluno já pagou' : 'alunos já pagaram'} em ${monthName(cur.k)}`, C_IN)}
+      ${eTile('restn', String(d.dueMonth.length), `${d.dueMonth.length === 1 ? 'aluno ainda vai pagar' : 'alunos ainda vão pagar'} até ${fmtShort(d.mEnd).slice(0, 5)}`)}
+      ${d.late.length ? eTile('late', String(d.late.length), `${d.late.length === 1 ? 'aluno' : 'alunos'} em atraso`, C_OUT) : ''}</div>
     <div class="group">Movimento de ${monthName(cur.k)} (receita por mês)</div>
     <div class="stats">
       ${eTile('new', '+ ' + brl(flow.newRev), `Receita nova · ${plural(flow.newN, 'aluno')} que ${flow.newN === 1 ? 'entrou' : 'entraram'}`, C_IN)}
