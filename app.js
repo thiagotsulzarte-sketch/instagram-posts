@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 130;
+const APP_VERSION = 131;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2259,7 +2259,17 @@ function progressView() {
 const dDiff = (a, b) => { const p = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); };
 const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
 /** Recado para o aluno não esquecer do check-in (a partir de janeiro, sem check-in não entra na aula). */
-const ciRemindText = m => `Oi, ${fName(m.name)}! Tudo bem? 💪\n\nPassando para lembrar: não esquece de fazer o check-in no app antes da próxima aula (até 10 minutos antes do horário). 📅\n\nA partir de janeiro, quem não fizer o check-in não vai poder entrar na aula, combinado? Assim o coach prepara tudo certinho para quem vem.\n\nQualquer dúvida, me chama! 😉`;
+const ciDayTxt = d => d === todayStr() ? `hoje (${fmtShort(d).slice(0, 5)})` : d === addDays(-1) ? `ontem (${fmtShort(d).slice(0, 5)})` : `${WEEKDAYS[weekdayOf(d)].toLowerCase()} (${fmtShort(d).slice(0, 5)})`;
+const ciRemindText = (m, d) => `Oi, ${fName(m.name)}! Tudo bem? 💪\n\nVi que você veio treinar ${ciDayTxt(d)} e não fez o check-in no app. 📅\n\nNas próximas aulas, não esquece de fazer o check-in até 10 minutos antes do horário. A partir de janeiro, quem não fizer o check-in não vai poder entrar na aula, combinado? Assim o coach prepara tudo certinho para quem vem.\n\nQualquer dúvida, me chama! 😉`;
+/** Escolher o dia em que o aluno veio sem check-in e abrir o WhatsApp com o recado. */
+function sheetCiRemind(m, d) {
+  d = d || addDays(-1); const ds = [0, -1, -2, -3].map(addDays);
+  openSheet(`${sheetHead('📅 Veio sem check-in', `${esc(shortName(nameKey(m.name)))} · em que dia veio treinar sem fazer o check-in?`)}
+    <div class="chips">${ds.map(x => `<button class="chip${x === d ? ' on' : ''}" data-act="ci-remind" data-id="${esc(m.id)}" data-d="${x}">${x === todayStr() ? 'Hoje' : x === addDays(-1) ? 'Ontem' : WEEKDAYS[weekdayOf(x)].slice(0, 3)} ${fmtShort(x).slice(0, 5)}</button>`).join('')}</div>
+    <label class="f">Outro dia<input type="date" max="${todayStr()}" value="${d}" data-change="ciday" data-id="${esc(m.id)}"></label>
+    <div class="kcard" style="white-space:pre-line;font-size:14px;line-height:1.45">${esc(ciRemindText(m, d))}</div>
+    <a class="btn wa wide" style="margin-top:12px" href="${esc(waLink(m, ciRemindText(m, d)))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>`);
+}
 const waBtn = (m, text, label) => { const l = waLink(m, text); return l ? `<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener">${label}</a>` : ''; };
 const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 function nextBday(m) {
@@ -3488,7 +3498,7 @@ function sheetMember(m) {
       <button class="btn wide">Salvar</button>
     </form></details>
     ${!me ? `<div class="group">⚙️ Ações</div><div class="list hub-acts">
-      ${!m.is_admin ? (waLink(m, '') ? `<a class="btn wa wide" href="${esc(waLink(m, ciRemindText(m)))}" target="_blank" rel="noopener">📅 Lembrar do check-in no WhatsApp</a>` : `<button class="btn ghost wide" data-act="noop" disabled>📅 Lembrar do check-in: cadastre o WhatsApp em “Editar dados”</button>`) : ''}
+      ${!m.is_admin ? (waLink(m, '') ? `<button class="btn wa wide" data-act="ci-remind" data-id="${esc(m.id)}">📅 Veio sem check-in? Avisar no WhatsApp</button>` : `<button class="btn ghost wide" data-act="noop" disabled>📅 Lembrar do check-in: cadastre o WhatsApp em “Editar dados”</button>`) : ''}
       <button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in e treino' : '🔒 Bloquear check-in e treino'}</button>
       ${!m.is_admin && !pending ? `<button class="btn ghost wide" data-act="temp-pw">🔑 Esqueceu a senha? Criar senha provisória</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">🔄 ${pending ? 'Gerar novo código' : 'Trocou de e-mail? Gerar código novo'}</button>` : ''}
@@ -3685,6 +3695,7 @@ const ACT = {
   'edit-wod-result': el => { const r = S.wod_results.find(x => x.id === el.dataset.id); sheetWodResult(wodById(r.wod_id), r.member_id, r); },
   'new-member': () => sheetMember(null),
   'open-member': el => sheetMember(memById(el.dataset.id)),
+  'ci-remind': el => sheetCiRemind(memById(el.dataset.id), el.dataset.d),
   ficha: el => { const m = memById(el.dataset.id); if (m) sheetMember(m); },
   'evo-of': el => { if (!memById(el.dataset.id)) return; closeSheet(); S.tab = 'evo'; S.evoMember = el.dataset.id; S.evoMode = ''; S.view = null; render(); window.scrollTo(0, 0); },
   'member-evo': () => { const m = S.ctx.member; closeSheet(); S.tab = 'evo'; S.evoMember = m.id; S.view = null; render(); },
@@ -3764,6 +3775,7 @@ const CHANGE = {
   evoMember: el => { if (!el.value) return; S.evoMember = el.value; render(); },
   photo: el => { const f = el.files?.[0]; $('#photoname').textContent = f ? '✓ ' + f.name : '📷 Tirar foto ou escolher da galeria'; },
   mvunit: el => { $('#kindbox').hidden = el.value !== 'kg'; },
+  ciday: el => { if (el.value) sheetCiRemind(memById(el.dataset.id), el.value); },
   oldmov: el => { $('#oldval').innerHTML = oldFieldsFor(S.ctx.member, movById(el.value), null, ''); },
   newmov: el => {
     $('#newmov').hidden = el.value !== '__new'; $('#newmov input').required = el.value === '__new';
