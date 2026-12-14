@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 131;
+const APP_VERSION = 132;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2259,11 +2259,11 @@ function progressView() {
 const dDiff = (a, b) => { const p = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); };
 const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
 /** Recado para o aluno não esquecer do check-in (a partir de janeiro, sem check-in não entra na aula). */
-const ciDayTxt = d => d === todayStr() ? `hoje (${fmtShort(d).slice(0, 5)})` : d === addDays(-1) ? `ontem (${fmtShort(d).slice(0, 5)})` : `${WEEKDAYS[weekdayOf(d)].toLowerCase()} (${fmtShort(d).slice(0, 5)})`;
-const ciRemindText = (m, d) => `Oi, ${fName(m.name)}! Tudo bem? 💪\n\nVi que você veio treinar ${ciDayTxt(d)} e não fez o check-in no app. 📅\n\nNas próximas aulas, não esquece de fazer o check-in até 10 minutos antes do horário. A partir de janeiro, quem não fizer o check-in não vai poder entrar na aula, combinado? Assim o coach prepara tudo certinho para quem vem.\n\nQualquer dúvida, me chama! 😉`;
+const ciDayTxt = d => d === todayStr() ? 'hoje' : d === addDays(-1) ? `ontem (${fmtShort(d).slice(0, 5)})` : `${WEEKDAYS[weekdayOf(d)].toLowerCase()} (${fmtShort(d).slice(0, 5)})`;
+const ciRemindText = (m, d) => `Oi, ${fName(m.name)}! Tudo bem? 💪\n\nVi que você veio treinar ${ciDayTxt(d)} sem o check-in no app. 📅\n\nNas próximas aulas, não esquece de fazer o check-in até 10 minutos antes do horário. A partir de janeiro, quem não fizer o check-in não vai poder entrar na aula, combinado? Assim o coach prepara tudo certinho para quem vem.\n\nQualquer dúvida, me chama! 😉`;
 /** Escolher o dia em que o aluno veio sem check-in e abrir o WhatsApp com o recado. */
 function sheetCiRemind(m, d) {
-  d = d || addDays(-1); const ds = [0, -1, -2, -3].map(addDays);
+  d = d || todayStr(); const ds = [0, -1, -2, -3].map(addDays);
   openSheet(`${sheetHead('📅 Veio sem check-in', `${esc(shortName(nameKey(m.name)))} · em que dia veio treinar sem fazer o check-in?`)}
     <div class="chips">${ds.map(x => `<button class="chip${x === d ? ' on' : ''}" data-act="ci-remind" data-id="${esc(m.id)}" data-d="${x}">${x === todayStr() ? 'Hoje' : x === addDays(-1) ? 'Ontem' : WEEKDAYS[weekdayOf(x)].slice(0, 3)} ${fmtShort(x).slice(0, 5)}</button>`).join('')}</div>
     <label class="f">Outro dia<input type="date" max="${todayStr()}" value="${d}" data-change="ciday" data-id="${esc(m.id)}"></label>
