@@ -1754,3 +1754,7 @@ AS $function$
     where (now() at time zone 'America/Sao_Paulo')::date between c.start_date and c.end_date)
   select count(*) > 0 and count(*) filter (where ok >= goal) >= greatest(1, ceil(count(*) * 0.9)) from cs
 $function$;
+
+-- Renomeia categorias "Complexos de ..." para "Complex de ..."
+update movements set category = 'Complex de LPO' where category = 'Complexos de LPO';
+update movements set category = 'Complex de ginástica' where category = 'Complexos de ginástica';
