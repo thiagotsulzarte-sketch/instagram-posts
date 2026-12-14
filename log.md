@@ -37,3 +37,4 @@
 - 2026-12-06: últimos 30 dias. Reels rendem ~5x mais que carrossel (mediana 2,4 mil x 486). Mais salvos: conteúdo prático (suplementos 247 salvamentos, double under 79). Melhor horário: qua a sex, 10h e 18h. Temas fora de treino (relacionamento, inveja) viralizam mas trazem público fora do nicho.
 
 - 14/12: Thiago posta manualmente o conteúdo de 13/12 (PRs + jogo). News nova de 14/12 enviada por arquivo. Nada agendado no Metricool (limite Free). Cronograma andou +1 dia (85% → 15/12). Trial Reel animado de 11/12: alcance 48, 0,96 s de média, 100% skip: animação não resolveu o Trial Reel.
+- 14/12: Thiago decidiu não pagar o Metricool. Posts automáticos cancelados até o limite voltar (nada pendente no planner). News: só envio dos arquivos, ele posta. Quando o limite voltar: 1 carrossel/dia da série Meça pra evoluir, máx. 20/mês.

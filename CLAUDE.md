@@ -71,7 +71,11 @@ Postar: commit + push do mp4 e uma capa jpg, `createScheduledPost` com `instagra
 
 ## Cronograma (temas já combinados com o Thiago)
 
-**LIMITE DO METRICOOL (desde 12/12):** a conta está no plano Free (20 publicações/mês) e o limite estourou. ATÉ O THIAGO DIZER QUE MUDOU O PLANO, NÃO agende nada no Metricool (vai dar ERROR). Em vez disso: prepare o conteúdo normalmente e mande os arquivos (imagens/vídeo + legenda em .txt) pro Thiago com SendUserFile, pra ele postar manualmente. Em 14/12 ele postou manualmente o conteúdo de 13/12, por isso o cronograma andou 1 dia.
+**DECISÃO DO THIAGO (14/12), VALE ACIMA DE TUDO NESTE ARQUIVO:** ele NÃO vai pagar o Metricool (plano Free, 20 publicações/mês, limite estourado em 12/12).
+- Até o limite voltar: NÃO agende nada no Metricool. Não faça carrossel, Trial Reel nem jogo.
+- MyCross News: TODO DIA mande os slides + legenda (.txt) pro Thiago com SendUserFile; ELE posta manualmente. Nunca agende a News no Metricool.
+- Quando o limite voltar (provavelmente 1º de janeiro): agende UM carrossel por dia às 12:00, da série "Meça pra evoluir" (cronograma abaixo, na ordem, começando pelo 85% do PR). Só isso: sem Trial Reel, sem jogo. O primeiro dia é teste: confira com getScheduledPosts depois das 12:00; se der ERROR de limite, avise o Thiago e tente de novo no dia seguinte. Máximo 20 por mês: conte no log.md e pare quando chegar a 20.
+- As datas do cronograma abaixo valem como ORDEM dos temas, não como datas.
 Série "Meça pra evoluir" (pedido do Thiago 10/12): a ideia central é "o que não é registrado não dá pra medir; e a nossa cabeça tende a achar que a gente está pior do que está, porque se compara com quem só posta o melhor resultado". Pílula da capa: "Meça pra evoluir". Toda capa com gancho curto e forte. Contas simples sempre certas (confira a matemática). Nada de estatística inventada: use exemplos ("se o seu box teve 200 aulas no ano...").
 - 11/12 (sex), Comportamento: "Você está melhor do que acha." Por que a cabeça engana (comparação com recorte de rede social, memória do dia ruim), o você de 6 meses atrás como única comparação justa, e apresenta a série.
 - 12/12 (sáb), Comportamento: "Quantos treinos você fez esse ano?" Frequência: conta do box com 200 aulas no ano, 3x por semana x 52 semanas = 156, faltar 1 por semana = 52 treinos a menos; quantas vezes no mês você foi; como marcar (calendário, X no dia).
