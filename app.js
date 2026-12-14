@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 133;
+const APP_VERSION = 134;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1385,11 +1385,11 @@ const CH_UNITS = { reps: 'reps', metros: 'm', cal: 'cal', min: 'min', vez: 'vez'
 /** Banco de desafios para sortear 10 por mês (sem repetir os do mês anterior).
    Só coisas que dá para fazer no box com o coach vendo, sem remo e sem bike. */
 const CH_POOL = [
-  ['Burpees', '🔥', 'reps', 60], ['Flexões', '💪', 'reps', 50], ['Agachamentos', '🦵', 'reps', 200], ['Abdominais', '🍫', 'reps', 150], ['Prancha', '🧱', 'min', 10],
-  ['Pular corda', '➰', 'reps', 500], ['Afundos', '🚶', 'reps', 100], ['Wall balls', '🏐', 'reps', 150], ['Kettlebell swings', '🔔', 'reps', 150], ['Box jumps', '📦', 'reps', 100],
-  ['Double unders', '🌀', 'reps', 200], ['Pull-ups', '🙌', 'reps', 60], ['Thrusters', '🏋️', 'reps', 100], ['Sit-ups', '🔄', 'reps', 200], ['Mountain climbers', '⛰️', 'reps', 300],
-  ['Jumping jacks', '⭐', 'reps', 300], ['Toes to bar', '🦶', 'reps', 60], ['Dips', '⭕', 'reps', 80], ['Hollow hold', '🍌', 'min', 5], ['Farmer walk', '🧳', 'metros', 400],
-  ['Air squats', '🪑', 'reps', 300], ['Push press', '⬆️', 'reps', 100], ['Lunges com peso', '🎒', 'reps', 80], ['Burpee over the bar', '🚧', 'reps', 50], ['Wall walks', '🧗', 'reps', 30],
+  ['Burpees', '🔥', 'reps', 60], ['Flexões', '💪', 'reps', 50], ['Agachamentos', '🦵', 'reps', 200], ['Abdominais', '🍫', 'reps', 150], ['Prancha', '🧱', 'min', 3],
+  ['Pular corda', '➰', 'reps', 300], ['Afundos', '🚶', 'reps', 100], ['Wall balls', '🏐', 'reps', 150], ['Kettlebell swings', '🔔', 'reps', 150], ['Box jumps', '📦', 'reps', 100],
+  ['Double unders', '🌀', 'reps', 150], ['Pull-ups', '🙌', 'reps', 40], ['Thrusters', '🏋️', 'reps', 100], ['Sit-ups', '🔄', 'reps', 200], ['Mountain climbers', '⛰️', 'reps', 200],
+  ['Jumping jacks', '⭐', 'reps', 300], ['Toes to bar', '🦶', 'reps', 40], ['Dips', '⭕', 'reps', 50], ['Hollow hold', '🍌', 'min', 2], ['Farmer walk', '🧳', 'metros', 400],
+  ['Air squats', '🪑', 'reps', 200], ['Push press', '⬆️', 'reps', 100], ['Lunges com peso', '🎒', 'reps', 80], ['Burpee over the bar', '🚧', 'reps', 50], ['Wall walks', '🧗', 'reps', 20],
   ['Goblet squats', '🏺', 'reps', 100], ['V-ups', '✌️', 'reps', 100], ['Ring rows', '💍', 'reps', 100], ['Devil press', '😈', 'reps', 40], ['Step-ups', '🪜', 'reps', 150]];
 /** Desafios de dia fixo (o 5º item é o dia da semana: 1 = segunda ... 5 = sexta). Entram 2 por mês no sorteio. */
 /** Relâmpago: feito uma vez, rapidinho (1–2 min), com o coach vendo. Ligado a uma conquista: o coach confirma e o aluno ganha a conquista. */
@@ -1413,12 +1413,12 @@ function chLoadTxt(c, mid) {
 }
 const chU = c => CH_UNITS[c.unit] || c.unit;
 const chActive = () => { const t = todayStr(); return S.challenges.filter(c => c.start_date <= t && c.end_date >= t).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')); };
-/** Desafio de dia fixo: vale o maior lançamento (tem que fazer de uma vez). Desafio normal: soma tudo. */
-const chAgg = (c, xs) => c.weekday != null ? xs.reduce((m, e) => Math.max(m, Number(e.amount)), 0) : xs.reduce((s, e) => s + Number(e.amount), 0);
+/** Desafio é feito num dia só: vale o melhor DIA (soma dos lançamentos daquele dia), nunca a soma de dias diferentes. */
+const chAgg = (c, xs) => { const by = {}; xs.forEach(e => { by[e.date] = (by[e.date] || 0) + Number(e.amount); }); return Math.max(0, ...Object.values(by)); };
 const chMine = (c, mid) => { const es = S.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === mid); return { es, ok: chAgg(c, es.filter(e => e.status === 'ok')), pend: chAgg(c, es.filter(e => e.status === 'pending')) }; };
 const WD_PL = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const chDay = c => c.weekday != null ? `📅 só ${WD_PL[c.weekday]}` : '';
-const chGoalTxt = c => c.unit === 'vez' ? `⚡ relâmpago: fazer 1 vez${c.weekday != null ? `, numa ${WD_PL[c.weekday]}${c.weekday % 6 ? '-feira' : ''}` : ' no mês'}, com o coach vendo` : c.weekday != null ? `${nf(c.goal)} ${chU(c)} de uma vez, numa ${WD_PL[c.weekday]}${c.weekday % 6 ? '-feira' : ''}` : `${nf(c.goal)} ${chU(c)} no mês`;
+const chGoalTxt = c => c.unit === 'vez' ? `⚡ relâmpago: fazer 1 vez${c.weekday != null ? `, numa ${WD_PL[c.weekday]}${c.weekday % 6 ? '-feira' : ''}` : ' no mês'}, com o coach vendo` : c.weekday != null ? `${nf(c.goal)} ${chU(c)} de uma vez, numa ${WD_PL[c.weekday]}${c.weekday % 6 ? '-feira' : ''}` : `${nf(c.goal)} ${chU(c)} de uma vez, num dia só (qualquer dia do mês)`;
 const chBoard = c => (S.chBoard || []).filter(r => r.challenge_id === c.id).map(r => ({ ...r, ok: Number(r.ok) || 0, pending: Number(r.pending) || 0 }));
 const chPend = () => coach() ? S.challenge_entries.filter(e => e.status === 'pending') : [];
 /** Quantos desafios precisa completar para cada nível (com 10 desafios: 9, 7, 5 e 3). */
@@ -1614,9 +1614,9 @@ function sheetChallenge(c) {
   const ld = chLoadTxt(c, coach() ? null : S.me.id);
   let h = sheetHead(`${esc(c.emoji || '🎯')} ${esc(c.title)}`, `Meta: <b>${chGoalTxt(c)}</b>${ld ? ` · 🏋️ <b>${ld}</b>` : ''} (${fmtShort(c.start_date).slice(0, 5)} a ${fmtShort(c.end_date).slice(0, 5)}) · ${over ? 'encerrado' : left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`}`);
   if (!admin) {
-    h += `<div class="kcard ch-me"><div class="row"><b>Você</b><span class="spacer"></span>${done ? '<span class="tier gold">✓ Completo</span>' : ''}</div><div class="ch-num">${nf(ok)} <small>de ${nf(c.goal)} ${chU(c)} ${c.weekday != null ? 'no seu melhor lançamento' : 'validados'}</small></div>
+    h += `<div class="kcard ch-me"><div class="row"><b>Você</b><span class="spacer"></span>${done ? '<span class="tier gold">✓ Completo</span>' : ''}</div><div class="ch-num">${nf(ok)} <small>de ${nf(c.goal)} ${chU(c)} no seu melhor dia</small></div>
       <div class="ch-mb big"><i style="width:${Math.min(100, ok / c.goal * 100)}%"></i><i class="pend" style="width:${Math.min(100 - Math.min(100, ok / c.goal * 100), pend / c.goal * 100)}%"></i></div>
-      <div class="small">${pend ? `⏳ ${nf(pend)} ${chU(c)} esperando o coach confirmar. ` : ''}${done ? 'Desafio completo! Conta para o seu nível do mês 🏅' : `Faltam <b>${nf(c.goal - ok)} ${chU(c)}</b>${pend >= c.goal - ok ? ' (já dá, quando o coach confirmar!)' : ''}`}</div></div>
+      <div class="small">${pend ? `⏳ ${nf(pend)} ${chU(c)} esperando o coach confirmar. ` : ''}${done ? 'Desafio completo! Conta para o seu nível do mês 🏅' : pend >= c.goal ? 'Já dá! Falta só o coach confirmar.' : `Tem que fazer os <b>${nf(c.goal)} ${chU(c)}</b> no mesmo dia: não vale somar dias diferentes.`}</div></div>
       ${over ? '' : `<button class="btn wide" data-act="ch-entry" data-id="${esc(c.id)}">🙋 Fiz! Lançar</button>`}
       ${es.length ? `<div class="group">Seus lançamentos</div><div class="list">${[...es].sort((x, y) => y.date.localeCompare(x.date)).map(e => `<div class="away"><div class="card-main"><div class="card-t">${nf(e.amount)} ${chU(c)}</div><div class="card-s">${fmtShort(e.date)}${e.note ? ' · ' + esc(e.note) : ''}</div></div>
         ${e.status === 'ok' ? pill('up', '✓ Confirmado') : e.status === 'rejected' ? pill('down', '✗ Não confirmado') : `${pill('gold', '⏳ Esperando o coach')}<button class="btn sm ghost" data-act="ch-del" data-id="${esc(e.id)}">Apagar</button>`}</div>`).join('')}</div>` : ''}`;
@@ -1640,12 +1640,12 @@ function sheetChEntry(c, forMid) {
   let max = c.end_date < t ? c.end_date : t;
   if (c.weekday != null) { for (let i = 0; i < 7 && weekdayOf(max) !== c.weekday; i++) { const d = new Date(max + 'T12:00'); d.setDate(d.getDate() - 1); max = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; } }
   if (c.weekday != null && max < c.start_date) { toast(`Este desafio só vale às ${WD_PL[c.weekday]}s. A primeira é em ${fmtShort(c.start_date).slice(0, 5)}`); return; }
-  const { ok, pend } = admin ? { ok: 0, pend: 0 } : chMine(c, S.me.id), left = Math.max(0, c.goal - ok - pend), quick = c.weekday != null ? c.goal : left;
+  const { ok, pend } = admin ? { ok: 0, pend: 0 } : chMine(c, S.me.id), quick = c.goal;
   openSheet(`<div class="fiz-head"><div class="fiz-emo">${esc(c.emoji || '🎯')}</div><h2 class="h2">${esc(c.title)}</h2><div class="small">Meta: ${chGoalTxt(c)}${chLoadTxt(c, admin ? null : S.me.id) ? ` · 🏋️ <b>${chLoadTxt(c, admin ? null : S.me.id)}</b>` : ''}</div>${admin ? '' : `<div class="small muted">Você tem ${nf(ok)}/${nf(c.goal)} ${chU(c)}${pend ? ` · ⏳ ${nf(pend)} esperando o coach` : ''} · <button type="button" class="linkbtn" data-act="ch-info">detalhes</button></div>`}</div>
     <form data-form="chentry" novalidate>
       ${admin ? forMid ? `<input type="hidden" name="member_id" value="${esc(forMid)}"><p class="center"><b>${esc(memById(forMid)?.name || '')}</b></p>` : `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="athfind"><select name="member_id" required>${athOptions('')}</select></label>` : ''}
       ${c.unit === 'vez' ? `<input type="hidden" name="amount" value="1">${c.skill ? `<p class="center small">🏅 Vale a conquista <b>${esc(skillOf(c.skill).name)}</b></p>` : ''}` : `<label class="fiz-num"><span>${admin ? 'Quanto fez?' : 'Quanto você fez?'}</span><input name="amount" inputmode="decimal" placeholder="0" autocomplete="off" required><b>${chU(c)}</b></label>`}
-      ${quick > 0 && c.unit !== 'vez' ? `<button type="button" class="chip fiz-quick" data-act="fiz-fill" data-v="${quick}">${c.weekday != null ? `Fiz a meta: ${nf(quick)} ${chU(c)}` : ok + pend ? `Fiz o que faltava: ${nf(quick)} ${chU(c)}` : `Fiz tudo: ${nf(quick)} ${chU(c)}`}</button>` : ''}
+      ${quick > 0 && c.unit !== 'vez' ? `<button type="button" class="chip fiz-quick" data-act="fiz-fill" data-v="${quick}">Fiz a meta: ${nf(quick)} ${chU(c)}</button>` : ''}
       <details class="fiz-day"><summary>📅 ${c.weekday != null ? `Foi em ${fmtShort(max).slice(0, 5)} (${WD_PL[c.weekday]})` : 'Foi hoje'} · <u>mudar o dia</u></summary><input type="date" name="date" value="${max}" min="${c.start_date}" max="${max}"></details>
       <button class="btn wide fiz-btn">${admin ? '✓ Lançar confirmado' : '🙋 Fiz! Enviar pro coach'}</button>
       ${admin ? '' : '<p class="small muted fiz-tip">Vai direto pro coach. Quando ele confirmar, conta no seu desafio.</p>'}
@@ -1733,7 +1733,7 @@ function sheetChGen(list, nc) {
 }
 function sheetChEdit(c) {
   const nc = nextCycle(), cur = chActive()[0];
-  openSheet(`${sheetHead(c ? 'Editar desafio' : 'Novo desafio', 'Completa quem somar a meta no período.')}
+  openSheet(`${sheetHead(c ? 'Editar desafio' : 'Novo desafio', 'Completa quem fizer a meta toda de uma vez, num dia só. Não vale somar dias diferentes.')}
     <form data-form="challenge" novalidate>
       <div class="two"><label class="f">Nome<input name="title" value="${esc(c?.title || '')}" placeholder="Ex.: Burpees" required></label>
       <label class="f">Emoji<input name="emoji" value="${esc(c?.emoji || '🎯')}" maxlength="4"></label></div>
@@ -1744,7 +1744,7 @@ function sheetChEdit(c) {
       <div class="two"><label class="f">Peso ♂ (kg)<input name="load_m" inputmode="decimal" value="${esc(c?.load_m ?? '')}" placeholder="Ex.: 9"></label>
       <label class="f">Peso ♀ (kg)<input name="load_f" inputmode="decimal" value="${esc(c?.load_f ?? '')}" placeholder="Ex.: 6"></label></div>
       <p class="small" style="margin-top:-6px">Bola, kettlebell, halter, barra… Deixe vazio se o desafio não tem peso.</p>
-      <label class="f">Dia da semana<select name="weekday"><option value="">Qualquer dia (soma tudo no mês)</option>${[1, 2, 3, 4, 5, 6, 0].map(k => `<option value="${k}"${c?.weekday === k ? ' selected' : ''}>Só ${WD_PL[k]} (tem que fazer de uma vez)</option>`).join('')}</select></label>
+      <label class="f">Dia da semana<select name="weekday"><option value="">Qualquer dia do mês (tudo de uma vez)</option>${[1, 2, 3, 4, 5, 6, 0].map(k => `<option value="${k}"${c?.weekday === k ? ' selected' : ''}>Só ${WD_PL[k]} (tem que fazer de uma vez)</option>`).join('')}</select></label>
       <button class="btn wide">${c ? 'Salvar' : 'Criar desafio'}</button>
       ${c ? `<button type="button" class="btn danger wide" style="margin-top:10px" data-act="ch-remove" data-id="${esc(c.id)}">Apagar desafio</button>` : ''}
     </form>`, { chEdit: c });
