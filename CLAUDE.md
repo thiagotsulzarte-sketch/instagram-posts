@@ -71,10 +71,13 @@ Postar: commit + push do mp4 e uma capa jpg, `createScheduledPost` com `instagra
 
 ## Cronograma (temas já combinados com o Thiago)
 
-**DECISÃO DO THIAGO (14/12), VALE ACIMA DE TUDO NESTE ARQUIVO:** ele NÃO vai pagar o Metricool (plano Free, 20 publicações/mês, limite estourado em 12/12).
-- Até o limite voltar: NÃO agende nada no Metricool. Não faça carrossel, Trial Reel nem jogo.
-- MyCross News: TODO DIA mande os slides + legenda (.txt) pro Thiago com SendUserFile; ELE posta manualmente. Nunca agende a News no Metricool.
-- Quando o limite voltar (provavelmente 1º de janeiro): agende UM carrossel por dia às 12:00, da série "Meça pra evoluir" (cronograma abaixo, na ordem, começando pelo 85% do PR). Só isso: sem Trial Reel, sem jogo. O primeiro dia é teste: confira com getScheduledPosts depois das 12:00; se der ERROR de limite, avise o Thiago e tente de novo no dia seguinte. Máximo 20 por mês: conte no log.md e pare quando chegar a 20.
+**DECISÃO DO THIAGO (14/12), VALE ACIMA DE TUDO NESTE ARQUIVO:** POR ENQUANTO, TUDO É MANUAL. Não agende NADA no Metricool (nem em janeiro) até ele mandar voltar. Ele não vai pagar o plano.
+- Todo dia, prepare normalmente e mande pro Thiago com SendUserFile (status proactive), cada um com a legenda em .txt e o horário sugerido:
+  - carrossel do dia (próximo tema da série "Meça pra evoluir", na ordem abaixo; depois as ideias listadas), sugerir 12:00;
+  - MyCross News (slides + legenda da página do resumo), sugerir 18:00;
+  - a cada 3 dias, o jogo Prova de CrossFit (vídeo .mp4), sugerir 19:00.
+- Não faça Trial Reel (o animado teve 48 de alcance e 100% skip), a não ser que ele peça.
+- Pule as etapas de subir pro GitHub e agendar; os arquivos ficam em /home/user/posts-<dd>-<mm>/.
 - As datas do cronograma abaixo valem como ORDEM dos temas, não como datas.
 Série "Meça pra evoluir" (pedido do Thiago 10/12): a ideia central é "o que não é registrado não dá pra medir; e a nossa cabeça tende a achar que a gente está pior do que está, porque se compara com quem só posta o melhor resultado". Pílula da capa: "Meça pra evoluir". Toda capa com gancho curto e forte. Contas simples sempre certas (confira a matemática). Nada de estatística inventada: use exemplos ("se o seu box teve 200 aulas no ano...").
 - 11/12 (sex), Comportamento: "Você está melhor do que acha." Por que a cabeça engana (comparação com recorte de rede social, memória do dia ruim), o você de 6 meses atrás como única comparação justa, e apresenta a série.
