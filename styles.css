@@ -702,3 +702,5 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .due-sep::before,.due-sep::after{content:'';flex:1;height:2px;background:#d93a2b;border-radius:2px}
 .due-sep::before{flex:0 0 14px}
 .list>.due-sep:first-child{margin-top:0}
+
+.tile-brl{font-weight:800;font-size:17px;margin-top:4px}

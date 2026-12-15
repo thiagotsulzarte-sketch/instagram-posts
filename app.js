@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 147;
+const APP_VERSION = 148;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2736,6 +2736,7 @@ function empData() {
   const in30 = dstr(new Date(Date.now() + 30 * 864e5)), due = act.filter(m => m.paid_until && m.paid_until >= t && m.paid_until <= in30);
   const mEnd = dstr(new Date(+t.slice(0, 4), +t.slice(5, 7), 0)), dueMonth = act.filter(m => m.paid_until && m.paid_until >= t && m.paid_until <= mEnd);
   const paidMonth = [...new Set(S.member_payments.filter(p => String(p.paid_at).slice(0, 7) === t.slice(0, 7)).map(p => p.member_id))];
+  const dueMonthVal = dueMonth.reduce((a, m) => a + (last[m.id] ? Number(last[m.id].amount) : ticket), 0);
   const dueVal = due.reduce((a, m) => a + (last[m.id] ? Number(last[m.id].amount) : ticket), 0);
   const plans = {}; act.forEach(m => { const k = last[m.id] ? (PLAN_NAMES[last[m.id].months] || `${last[m.id].months} meses`) : 'Sem valor registrado'; plans[k] = (plans[k] || 0) + 1; });
   const year = t.slice(0, 4), yearSum = pays.filter(p => String(p.paid_at).startsWith(year)).reduce((a, p) => a + Number(p.amount), 0);
@@ -2750,7 +2751,7 @@ function empData() {
   // pontualidade: pagou até a data do vencimento anterior
   const since90 = dstr(new Date(Date.now() - 90 * 864e5)), withPrev = S.member_payments.filter(p => p.prev_until && p.paid_at >= since90);
   const onTime = withPrev.length ? Math.round(withPrev.filter(p => p.paid_at <= p.prev_until).length / withPrev.length * 100) : null;
-  return { flow, ltv: ticket * stay, stay, stayTxt, onTime, last, valOf, monthly, months, mrr, ticket, priced: priced.length, act: act.length, late, lateVal, due, dueVal, dueMonth, paidMonth, mEnd, plans, year, yearSum, noValue };
+  return { flow, ltv: ticket * stay, stay, stayTxt, onTime, last, valOf, monthly, months, mrr, ticket, priced: priced.length, act: act.length, late, lateVal, due, dueVal, dueMonth, dueMonthVal, paidMonth, mEnd, plans, year, yearSum, noValue };
 }
 function empChart(months) {
   const W = 340, H = 150, top = 18, bot = 22, gw = W / months.length, bw = 26;
@@ -2992,9 +2993,9 @@ function finView() {
       ${eTile('due', brl(d.dueVal), `A receber em 30 dias · ${plural(d.due.length, 'aluno')}`)}</div>
     <div class="group">Alunos em ${monthName(cur.k)}</div>
     <div class="stats">
-      ${eTile('paidn', String(d.paidMonth.length), `${d.paidMonth.length === 1 ? 'aluno já pagou' : 'alunos já pagaram'} em ${monthName(cur.k)}`, C_IN)}
-      ${eTile('restn', String(d.dueMonth.length), `${d.dueMonth.length === 1 ? 'aluno ainda vai pagar' : 'alunos ainda vão pagar'} até ${fmtShort(d.mEnd).slice(0, 5)}`)}
-      ${d.late.length ? eTile('late', String(d.late.length), `${d.late.length === 1 ? 'aluno' : 'alunos'} em atraso`, C_OUT) : ''}</div>
+      ${eTile('paidn', String(d.paidMonth.length), `${d.paidMonth.length === 1 ? 'aluno já pagou' : 'alunos já pagaram'} em ${monthName(cur.k)}`, C_IN, `<div class="tile-brl" style="color:${C_IN}">${brl(cur.sum)}</div>`)}
+      ${eTile('restn', String(d.dueMonth.length), `${d.dueMonth.length === 1 ? 'aluno ainda vai pagar' : 'alunos ainda vão pagar'} até ${fmtShort(d.mEnd).slice(0, 5)}`, '', `<div class="tile-brl">${brl(d.dueMonthVal)}</div>`)}
+      ${d.late.length ? eTile('late', String(d.late.length), `${d.late.length === 1 ? 'aluno' : 'alunos'} em atraso`, C_OUT, `<div class="tile-brl" style="color:${C_OUT}">${brl(d.lateVal)}</div>`) : ''}</div>
     ${payWhenView(d)}
     <div class="group">Movimento de ${monthName(cur.k)} (receita por mês)</div>
     <div class="stats">
