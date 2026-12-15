@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 142;
+const APP_VERSION = 143;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -36,6 +36,7 @@ const isTime = u => u === 'tempo' || u === 'hold';
 const CAT_ORDER = ['Levantamento', 'Complex de LPO', 'Halteres e Kettlebell', 'Ginástica', 'Complex de ginástica', 'Cardio', 'Benchmark (Girls)', 'Hero WOD'];
 
 function fmtVal(unit, v) {
+  if (unit === 'feito') return '✓';
   if (v == null || isNaN(v)) return '–';
   v = Number(v);
   if (isTime(unit)) {
@@ -68,6 +69,7 @@ function trend(unit, cur, prev) {
 const pill = (k, t) => `<span class="pill ${k}">${esc(t)}</span>`;
 
 function valueFields(unit, v) {
+  if (unit === 'feito') return '';
   if (isTime(unit)) {
     const m = v != null ? Math.floor(v / 60) : '', s = v != null ? Math.round(v % 60) : '';
     return `<div class="two"><label class="f">Minutos<input name="vm" inputmode="numeric" value="${m}"${unit === 'hold' ? ' placeholder="0"' : ' required'}></label>
@@ -82,6 +84,7 @@ function valueFields(unit, v) {
   return `<label class="f">${lab}<input name="v" inputmode="decimal" value="${v != null ? String(v).replace('.', ',') : ''}" required></label>`;
 }
 function readValue(unit, fd) {
+  if (unit === 'feito') return 1;
   const n = k => { const s = String(fd.get(k) ?? '').trim().replace(',', '.'); return s === '' ? 0 : Number(s); };
   let v;
   if (isTime(unit)) {
@@ -921,7 +924,7 @@ function drawChart(el, pts, unit) {
 }
 
 /* ---- Treinos ---- */
-const SCORE_TYPES = { tempo: 'Tempo', rounds: 'Rounds + reps', reps: 'Máx. de reps', kg: 'Carga (kg)' };
+const SCORE_TYPES = { tempo: 'Tempo', rounds: 'Rounds + reps', reps: 'Máx. de reps', kg: 'Carga (kg)', feito: 'Sem score (só feito)' };
 const WOD_FORMATS = { fortime: 'For Time', amrap: 'AMRAP', emom: 'EMOM', wod: 'WOD' };
 const FMT_SCORE = { fortime: 'tempo', amrap: 'rounds', emom: 'reps' }; // score mais comum de cada formato
 const TEAM = { 1: 'Individual', 2: 'Dupla', 3: 'Trio', 4: 'Quarteto' };
@@ -929,8 +932,9 @@ const wodFmt = w => w.format || (w.score_type === 'tempo' ? 'fortime' : w.score_
 /** "For Time · Dupla", "EMOM · Máximo de repetições"... */
 const wodKind = w => { const f = wodFmt(w); return [WOD_FORMATS[f], FMT_SCORE[f] === w.score_type ? '' : SCORE_TYPES[w.score_type], (w.team_size || 1) > 1 ? '👥 ' + TEAM[w.team_size] : ''].filter(Boolean).join(' · '); };
 /** Pergunta "fechou?" no For Time (dentro do cap) e no EMOM/WOD (completou o treino). */
-const askFin = w => w.score_type !== 'kg';
+const askFin = w => !['kg', 'feito'].includes(w.score_type);
 function wodScore(w, r) {
+  if (w.score_type === 'feito') return { v: '✓', u: 'feito' };
   if (w.score_type === 'tempo' && !r.finished) return { v: `${fmtVal('reps', r.value)}`, u: 'reps · cap' };
   return { v: fmtVal(w.score_type, r.value), u: w.score_type === 'tempo' ? 'min' : unitSuf(w.score_type) };
 }
@@ -972,7 +976,7 @@ function wodsView() {
         ${admin ? `<div class="row"><button class="btn sm" data-act="open-wod" data-id="${esc(w.id)}">Ver scores (${rs.length})</button><button class="btn sm ghost" data-act="edit-wod" data-id="${esc(w.id)}">Editar</button></div>`
           : !mine && skipOf(w.id, S.me.id) ? `<div class="row"><span>Você marcou:</span>${pill('eq', 'Não fiz · ' + skipTxt(skipOf(w.id, S.me.id).reason))}<span class="spacer"></span><button class="btn sm ghost" data-act="skip-edit" data-id="${esc(w.id)}">Editar</button></div>`
           : mine ? `<div class="row"><span>Seu score:</span>${pill('up', wodScore(w, mine).v + ' ' + wodScore(w, mine).u)}${pill(mine.rx ? 'blue' : 'eq', mine.rx ? 'RX' : 'Scaled')}<span class="spacer"></span><button class="btn sm ghost" data-act="open-wod" data-id="${esc(w.id)}">Editar</button></div>`
-          : `<button class="btn wide" data-act="open-wod" data-id="${esc(w.id)}">Lançar meu score</button>`}
+          : `<button class="btn wide" data-act="open-wod" data-id="${esc(w.id)}">${w.score_type === 'feito' ? '✅ Marcar que fiz' : 'Lançar meu score'}</button>`}
         ${likeBar(w)}
       </div>`;
     }).join('');
@@ -2191,6 +2195,7 @@ const GENERIC_TITLES = new Set(['', 'treino', 'treino do dia', 'wod', 'wod do di
 /** Outros treinos iguais: mesma descrição escrita, ou mesmo nome (ex.: "Fran"), e mesmo tipo de score. */
 function sameWods(w) {
   const d = normTxt(w.description), t = normTxt(w.title);
+  if (w.score_type === 'feito') return [];
   return S.wods.filter(x => x.id !== w.id && x.score_type === w.score_type &&
     ((d.length >= 15 && normTxt(x.description) === d) || (!GENERIC_TITLES.has(t) && t.length > 2 && normTxt(x.title) === t)));
 }
@@ -3208,7 +3213,8 @@ function sheetWodResult(w, memberId, existing) {
   const partners = String(existing?.partners || '').split(/\s*(?:,| e )\s*/).filter(Boolean);
   openSheet(`${sheetHead(esc(w.title), `${fmtDate(w.date)}${wodKind(w) ? ' · ' + esc(wodKind(w)) : ''}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}`)}
     ${w.description ? `<div class="invite small" style="white-space:pre-wrap;color:var(--ink)">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
-    ${mid ? compareBox(w, mid) : ''}
+    ${mid && w.score_type !== 'feito' ? compareBox(w, mid) : ''}
+    ${w.score_type === 'feito' ? '<p class="small muted" style="margin:0 0 10px">Treino sem score: é só marcar que fez. 💪</p>' : ''}
     ${mid ? `<button type="button" class="btn ghost wide skip-btn" data-act="skip-open">🙅 Não fiz este treino</button>` : ''}
     <form data-form="wodresult" novalidate>
       ${admin && !mid ? `<label class="f">Aluno<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label>`
@@ -3228,8 +3234,8 @@ function sheetWodResult(w, memberId, existing) {
       <div class="chips rpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => radio('rpe', n, existing?.rpe === n, n)).join('')}</div>
       <div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Como se sentiu? (opcional)</div>
       <div class="chips">${[1, 2, 3, 4].map(n => radio('feel', n, existing?.feel === n, FEEL[n].join(' '))).join('')}</div>
-      <button class="btn wide">Salvar score</button>
-      ${existing ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-wod-result">Apagar score</button>' : ''}
+      <button class="btn wide">${w.score_type === 'feito' ? '✅ Fiz o treino' : 'Salvar score'}</button>
+      ${existing ? `<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-wod-result">${w.score_type === 'feito' ? 'Desmarcar' : 'Apagar score'}</button>` : ''}
     </form>`, { wod: w, member: mid, existing });
 }
 
@@ -4070,6 +4076,7 @@ const FORM = {
     closeSheet(); await refresh();
     const prevH = sameHistory(wod, member_id).filter(x => x.w.id !== wod.id && x.w.date < wod.date)[0], now = S.wod_results.find(r => r.wod_id === wod.id && r.member_id === member_id);
     const d = prevH && now ? scoreDelta(wod, now, prevH.r) : null;
+    if (wod.score_type === 'feito') { toast('Treino marcado como feito ✅'); return; }
     toast(d ? (d.tone === 'up' ? `Score salvo! 🎉 ${d.txt} desde ${fmtShort(prevH.w.date)}` : 'Score salvo! Dia pesado faz parte da evolução 💪') : 'Score salvo');
   },
   async member(fd) {

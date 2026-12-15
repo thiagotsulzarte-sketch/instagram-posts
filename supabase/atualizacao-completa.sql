@@ -1768,3 +1768,7 @@ select v.name, v.category, v.unit from (values
   ('3 Butterfly + 1 Bar Muscle-up (máx. rounds unbroken)', 'Complex de ginástica', 'rounds')
 ) as v(name, category, unit)
 where not exists (select 1 from movements m where lower(m.name) = lower(v.name));
+
+-- Treino sem score: o aluno só marca que fez (score_type 'feito').
+alter table public.wods drop constraint if exists wods_score_type_check;
+alter table public.wods add constraint wods_score_type_check check (score_type in ('tempo','rounds','reps','kg','feito'));

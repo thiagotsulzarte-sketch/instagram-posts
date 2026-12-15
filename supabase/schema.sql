@@ -70,7 +70,7 @@ create table if not exists public.wods (
   date date not null,
   title text not null,
   description text,
-  score_type text not null check (score_type in ('tempo','rounds','reps','kg')),
+  score_type text not null check (score_type in ('tempo','rounds','reps','kg','feito')),
   cap_minutes int,
   created_at timestamptz not null default now()
 );
