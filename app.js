@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 145;
+const APP_VERSION = 146;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -926,7 +926,7 @@ function drawChart(el, pts, unit) {
 /* ---- Treinos ---- */
 const SCORE_TYPES = { tempo: 'Tempo', rounds: 'Rounds + reps', reps: 'Máx. de reps', kg: 'Carga (kg)', feito: 'Sem score (só feito)' };
 const WOD_FORMATS = { fortime: 'For Time', amrap: 'AMRAP', emom: 'EMOM', wod: 'WOD' };
-const FMT_SCORE = { fortime: 'tempo', amrap: 'rounds', emom: 'reps', wod: 'feito' }; // score mais comum de cada formato
+const FMT_SCORE = { fortime: 'tempo', amrap: 'rounds', emom: 'feito', wod: 'feito' }; // score mais comum de cada formato
 const TEAM = { 1: 'Individual', 2: 'Dupla', 3: 'Trio', 4: 'Quarteto' };
 const wodFmt = w => w.format || (w.score_type === 'tempo' ? 'fortime' : w.score_type === 'rounds' ? 'amrap' : '');
 /** "For Time · Dupla", "EMOM · Máximo de repetições"... */
