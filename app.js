@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 146;
+const APP_VERSION = 147;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -934,7 +934,7 @@ const wodKind = w => { const f = wodFmt(w); return [WOD_FORMATS[f], FMT_SCORE[f]
 /** Pergunta "fechou?" no For Time (dentro do cap) e no EMOM/WOD (completou o treino). */
 const askFin = w => !['kg', 'feito'].includes(w.score_type);
 function wodScore(w, r) {
-  if (w.score_type === 'feito') return { v: '✓', u: Number(r.value) === 1 ? 'fechou' : Number(r.value) === 2 ? 'fez · não fechou' : 'feito' };
+  if (w.score_type === 'feito') return Number(r.value) === 2 ? { v: '–', u: 'não feito' } : { v: '✓', u: 'feito' };
   if (w.score_type === 'tempo' && !r.finished) return { v: `${fmtVal('reps', r.value)}`, u: 'reps · cap' };
   return { v: fmtVal(w.score_type, r.value), u: w.score_type === 'tempo' ? 'min' : unitSuf(w.score_type) };
 }
@@ -3196,7 +3196,7 @@ function sheetWod(w) {
       <label class="f">Time cap (min)<input name="cap" inputmode="numeric" value="${esc(w?.cap_minutes ?? '')}" placeholder="Opcional"></label></div>
       <label class="f">Nome do treino<input name="title" value="${esc(w?.title || '')}" placeholder="Ex.: Fran, Chipper, EMOM 20 (opcional)"></label>
       <div class="two"><label class="f">Formato<select name="format" data-change="wodfmt"><option value="">Escolha…</option>${Object.entries(WOD_FORMATS).map(([k, l]) => `<option value="${k}"${(w ? wodFmt(w) : '') === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label class="f">Score (como mede)<select name="score_type">${Object.entries(SCORE_TYPES).map(([k, l]) => `<option value="${k}"${w?.score_type === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
+      <label class="f">Score (como mede)<select name="score_type">${Object.entries(SCORE_TYPES).map(([k, l]) => `<option value="${k}"${(w && wodFmt(w) === 'wod' ? 'feito' : w?.score_type) === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
       <label class="f">Treino em<select name="team_size">${Object.entries(TEAM).slice(0, 3).map(([k, l]) => `<option value="${k}"${String(w?.team_size || 1) === k ? ' selected' : ''}>${k === '1' ? '🙋 ' : '👥 '}${l}</option>`).join('')}</select></label>
       <div class="flabel">Foto do treino (se não quiser escrever)</div>
       ${w?.photo_url ? `${wodPhoto(w)}<label class="chip" style="margin-bottom:10px"><input type="checkbox" name="rmphoto"> Remover esta foto</label>` : ''}
@@ -3222,8 +3222,8 @@ function sheetWodResult(w, memberId, existing) {
     <form data-form="wodresult" novalidate>
       ${admin && !mid ? `<label class="f">Aluno<select name="member_id" required><option value="">Escolha…</option>${S.members.filter(m => m.active).map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label>`
         : admin ? `<p><b>${esc(memById(mid)?.name)}</b></p>` : ''}
-      ${w.score_type === 'feito' ? `<div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Fechou o treino? <span class="muted" style="font-weight:400">(opcional)</span></div>
-        <div class="chips">${radio('fin', '1', existing?.value === 1, 'Sim, fechei')}${radio('fin', '2', existing?.value === 2, 'Não fechei')}</div>` : `<div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Como fez?</div>
+      ${w.score_type === 'feito' ? `<div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Fez o treino? <span class="muted" style="font-weight:400">(opcional)</span></div>
+        <div class="chips">${radio('fin', '1', existing?.value === 1, '✅ Feito')}${radio('fin', '2', existing?.value === 2, 'Não feito')}</div>` : `<div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Como fez?</div>
       <div class="chips">${radio('rx', '1', rx, 'RX')}${radio('rx', '0', !rx, 'Scaled')}</div>`}
       ${timed ? `<div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Fechou dentro do cap?</div>
         <div class="chips">${radio('fin', '1', fin, 'Sim, fechei')}${radio('fin', '0', !fin, 'Não fechei')}</div>
@@ -3985,7 +3985,7 @@ const FORM = {
     } else if (fd.get('rmphoto')) photo_url = null;
     const description = String(fd.get('description') || '').trim() || null;
     if (!description && !photo_url) throw new Error('Escreva o treino ou coloque uma foto');
-    const row = { date: fd.get('date'), title: String(fd.get('title') || '').trim() || 'Treino do dia', description, score_type: fd.get('score_type'), format: fd.get('format') || null, team_size: Number(fd.get('team_size')) || 1, cap_minutes: cap ? parseInt(cap, 10) : null, photo_url };
+    const row = { date: fd.get('date'), title: String(fd.get('title') || '').trim() || 'Treino do dia', description, score_type: fd.get('format') === 'wod' ? 'feito' : fd.get('score_type'), format: fd.get('format') || null, team_size: Number(fd.get('team_size')) || 1, cap_minutes: cap ? parseInt(cap, 10) : null, photo_url };
     if (old && old !== photo_url) DB.removeFile(old).catch(() => {});
     if (S.ctx.wod) await DB.update('wods', S.ctx.wod.id, row); else await DB.insert('wods', row);
     closeSheet(); await refresh(); toast('Treino salvo');
