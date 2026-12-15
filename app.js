@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 141;
+const APP_VERSION = 142;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2290,7 +2290,7 @@ function sheetCiRemind(m, d) {
     <div class="kcard" style="white-space:pre-line;font-size:14px;line-height:1.45">${esc(ciRemindText(m, d))}</div>
     <a class="btn wa wide" style="margin-top:12px" href="${esc(waLink(m, ciRemindText(m, d)))}" target="_blank" rel="noopener">Enviar no WhatsApp</a>`);
 }
-const waBtn = (m, text, label) => { const l = waLink(m, text); return l ? `<a class="btn sm wa" href="${esc(l)}" target="_blank" rel="noopener">${label}</a>` : ''; };
+const waBtn = (m, text, label) => { const l = waLink(m, text), k = label === 'Cobrar' ? ' charge' : label === 'Lembrar' ? ' remind' : ''; return l ? `<a class="btn sm wa${k}" href="${esc(l)}" target="_blank" rel="noopener">${label}</a>` : ''; };
 const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 function nextBday(m) {
   if (!m.birth_date) return null;
@@ -2496,7 +2496,7 @@ function payView() {
   const paying = ms.filter(m => ['ok', 'soon'].includes(payInfo(m).st));
   const row = (m, sub, btns) => `<div class="away"><button class="card-main lnk" data-act="open-member" data-id="${esc(m.id)}"><div class="card-t">${payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}</div><div class="card-s">${sub}</div></button>
     <div class="row" style="gap:6px;justify-content:flex-end">${btns}</div></div>`;
-  const payBtn = m => `<button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
+  const payBtn = m => `<button class="btn sm paid" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
   const T = (k, v, label, color) => `<button class="stat stat-btn" data-act="pay-det" data-k="${k}"><div class="num"${color ? ` style="color:${color}"` : ''}>${v}</div><div class="small">${label}</div><div class="small tap">ver quem ›</div></button>`;
   let h = `<button class="fee-row" data-act="fee-edit"><span>💰 Valor da mensalidade</span><b>${fee() ? feeTxt() : 'definir'}</b><span class="small tap">alterar ›</span></button>
     <div class="stats">
@@ -2522,7 +2522,7 @@ function payDetail(k) {
   const card = (m, i, sub, right, act = 'open-member') => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="${act}" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub}</div></div>${right ? `<div class="card-v row" style="gap:6px">${right}</div>` : ''}</div>`;
   const list = (xs, sub, right, act) => xs.length ? `<div class="list">${xs.map((m, i) => card(m, i, sub(m), right ? right(m) : '', act)).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
   const show = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
-  const payBtn = m => `<button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
+  const payBtn = m => `<button class="btn sm paid" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
   const lastTxt = m => { const l = lastCheckin(m.id); return l ? `último treino ${l === t ? 'hoje' : fmtShort(l).slice(0, 5)}` : 'ainda sem check-in no app'; };
   if (k === 'ok') { const xs = byDue(ms.filter(m => ['ok', 'soon'].includes(st(m)))); return show('Em dia (pagando)', plural(xs.length, 'pessoa'), list(xs, m => `Pago até ${fmtShort(m.paid_until)}${st(m) === 'soon' ? ' · vence em breve' : ''}`)); }
   if (k === 'late') { const xs = byDue(ms.filter(m => st(m) === 'late')); return show('Vencidos (bloqueados)', plural(xs.length, 'pessoa'), list(xs, m => `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso`, m => waBtn(m, chargeMsg(m), 'Cobrar') + payBtn(m))); }
@@ -2548,7 +2548,7 @@ function payBox(m) {
   const p = payInfo(m), hist = S.member_payments.filter(x => x.member_id === m.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   return `<div class="invite"><div class="row" style="justify-content:space-between"><b>💰 Mensalidade</b>${payPill(m) || pill('eq', 'Sem vencimento')}</div>
     <div class="small" style="margin:6px 0 10px">${m.paid_until ? `Pago até <b>${fmtDate(m.paid_until)}</b>${p.st === 'late' ? ' · treino e check-in bloqueados' : ''}` : 'Sem vencimento: nunca é bloqueado. Preencha o “Vencimento” abaixo para controlar.'}</div>
-    <div class="row" style="gap:8px"><button class="btn sm" data-act="pay" data-id="${esc(m.id)}">Registrar pagamento</button>${p.st === 'late' ? waBtn(m, chargeMsg(m), 'Cobrar') : p.st === 'soon' ? waBtn(m, remindMsg(m), 'Lembrar') : ''}</div>
+    <div class="row" style="gap:8px"><button class="btn sm paid" data-act="pay" data-id="${esc(m.id)}">Registrar pagamento</button>${p.st === 'late' ? waBtn(m, chargeMsg(m), 'Cobrar') : p.st === 'soon' ? waBtn(m, remindMsg(m), 'Lembrar') : ''}</div>
     ${hist.length ? `<div class="small" style="margin-top:12px">${hist.slice(0, 6).map((x, i) => `<div class="row" style="justify-content:space-between;padding:4px 0">${fmtShort(x.paid_at)} · ${plural(x.months, 'mês', 'meses')}${x.amount ? ' · ' + brl(x.amount) : ''} → até ${fmtShort(x.new_until)}${i === 0 ? `<button class="link" style="padding:0" data-act="pay-undo" data-id="${esc(x.id)}">Desfazer</button>` : ''}</div>`).join('')}</div>` : ''}</div>`;
 }
 function sheetPay(m) {
