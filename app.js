@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 139;
+const APP_VERSION = 140;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -929,7 +929,7 @@ const wodFmt = w => w.format || (w.score_type === 'tempo' ? 'fortime' : w.score_
 /** "For Time · Dupla", "EMOM · Máximo de repetições"... */
 const wodKind = w => { const f = wodFmt(w); return [WOD_FORMATS[f], FMT_SCORE[f] === w.score_type ? '' : SCORE_TYPES[w.score_type], (w.team_size || 1) > 1 ? '👥 ' + TEAM[w.team_size] : ''].filter(Boolean).join(' · '); };
 /** Pergunta "fechou?" no For Time (dentro do cap) e no EMOM/WOD (completou o treino). */
-const askFin = w => w.score_type === 'tempo' || ['emom', 'wod'].includes(wodFmt(w));
+const askFin = w => w.score_type !== 'kg';
 function wodScore(w, r) {
   if (w.score_type === 'tempo' && !r.finished) return { v: `${fmtVal('reps', r.value)}`, u: 'reps · cap' };
   return { v: fmtVal(w.score_type, r.value), u: w.score_type === 'tempo' ? 'min' : unitSuf(w.score_type) };
