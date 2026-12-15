@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 148;
+const APP_VERSION = 149;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2436,14 +2436,26 @@ const wodPhoto = w => w.photo_url ? `<a class="wod-img" href="${esc(w.photo_url)
 /* ---- Mensalidade: data de vencimento ("pago até") por aluno ---- */
 const SOON_DAYS = 7;
 /** Status do aluno: 'free' (sem vencimento), 'ok', 'soon' (vence em até 7 dias), 'late' (venceu). */
+/** Páscoa (para carnaval, sexta-feira santa e corpus christi). */
+const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+  return dstr(new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1, 12)); };
+const shiftDay = (ds, n) => { const d = new Date(ds + 'T12:00'); d.setDate(d.getDate() + n); return dstr(d); };
+/** Sábado, domingo, feriado nacional ou dia em que o box está fechado. */
+const isOffDay = ds => { const wd = new Date(ds + 'T12:00').getDay(); if (wd === 0 || wd === 6) return true;
+  if (['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].includes(ds.slice(5))) return true;
+  const e = easter(+ds.slice(0, 4)); if ([-48, -47, -2, 60].some(n => shiftDay(e, n) === ds)) return true;
+  return (S.class_exceptions || []).some(x => x.date === ds && x.kind === 'closed' && !x.time); };
+/** Vencimento em fim de semana/feriado: o acesso fica liberado até o próximo dia útil. */
+const graceUntil = due => { let g = due; for (let i = 0; i < 15 && isOffDay(g); i++) g = shiftDay(g, 1); return g; };
 function payInfo(m) {
   if (!m?.paid_until || m.is_admin) return { st: 'free' };
   const d = dDiff(todayStr(), m.paid_until);
-  if (d < 0) return { st: 'late', days: -d, due: m.paid_until };
+  if (d < 0) { const g = graceUntil(m.paid_until); return { st: 'late', days: -d, due: m.paid_until, grace: g >= todayStr() ? g : null }; }
   return { st: d <= SOON_DAYS ? 'soon' : 'ok', days: d, due: m.paid_until };
 }
-const meLate = () => !S.me?.is_admin && payInfo(S.me).st === 'late';
-const payPill = m => { const p = payInfo(m); return p.st === 'late' ? pill('down', `Vencido há ${plural(p.days, 'dia')}`) : p.st === 'soon' ? pill('gold', p.days === 0 ? 'Vence hoje' : `Vence em ${plural(p.days, 'dia')}`) : p.st === 'ok' ? pill('up', 'Em dia') : ''; };
+const meLate = () => { if (S.me?.is_admin) return false; const p = payInfo(S.me); return p.st === 'late' && !p.grace; };
+const meGrace = () => { if (!S.me || S.me.is_admin) return null; const p = payInfo(S.me); return p.st === 'late' && p.grace ? p : null; };
+const payPill = m => { const p = payInfo(m); return p.st === 'late' ? pill('down', `Vencido há ${plural(p.days, 'dia')}${p.grace ? ` · liberado até ${fmtShort(p.grace).slice(0, 5)}` : ''}`) : p.st === 'soon' ? pill('gold', p.days === 0 ? 'Vence hoje' : `Vence em ${plural(p.days, 'dia')}`) : p.st === 'ok' ? pill('up', 'Em dia') : ''; };
 const chargeMsg = m => `Oi, ${firstName(m.name)}! Tudo bem? Sua mensalidade do ${GYM} venceu dia ${fmtShort(m.paid_until).slice(0, 5)}${fee() ? ` (valor: ${feeTxt()})` : ''}. Assim que fizer o pagamento, me manda o comprovante que eu libero seu acesso ao treino e ao check-in. Obrigado! 💪`;
 const remindMsg = m => { const p = payInfo(m); return `Oi, ${firstName(m.name)}! Tudo bem? Passando para lembrar que sua mensalidade do ${GYM} vence ${p.days === 0 ? 'hoje' : 'dia ' + fmtShort(m.paid_until).slice(0, 5)}${fee() ? ` (valor: ${feeTxt()})` : ''}. Obrigado! 💪`; };
 /** Valor da mensalidade (o coach muda em Alunos › Pagamentos). */
@@ -2455,7 +2467,7 @@ const lateList = () => coach() ? payMembers().filter(m => payInfo(m).st === 'lat
 
 /** Faixa piscando para o aluno com mensalidade vencida (aparece em todas as abas). */
 /** Caixinha "já paguei": abre o WhatsApp do coach para o aluno mandar o comprovante. */
-const needsHelp = () => !!S.me && !S.me.is_admin && (meLate() || !!S.me.checkin_blocked);
+const needsHelp = () => !!S.me && !S.me.is_admin && (meLate() || !!meGrace() || !!S.me.checkin_blocked);
 async function loadCoachPhone() {
   if (S.coachPhone || !S.me) return;
   try { const c = await DB.rpc('coach_contact'); S.coachPhone = c?.phone || ''; S.coachName = c?.name || ''; }
@@ -2464,7 +2476,7 @@ async function loadCoachPhone() {
 /** Caixinha de ajuda (mensalidade vencida ou check-in bloqueado): botão abre o WhatsApp do coach. */
 function receiptBox() {
   if (!needsHelp()) return '';
-  const late = meLate();
+  const late = meLate() || !!meGrace();
   const msg = late ? `Oi! Aqui é ${S.me.name}. Sobre minha mensalidade do ${GYM}${fee() ? ` (${feeTxt()})` : ''}: segue o comprovante de pagamento (ou: tenho um problema).`
     : `Oi! Aqui é ${S.me.name}. Meu check-in no app do ${GYM} está bloqueado. Minha mensalidade está em dia, segue o comprovante (ou: tenho um problema).`;
   const l = waLink({ phone: S.coachPhone }, msg);
@@ -2473,6 +2485,8 @@ function receiptBox() {
 }
 function lateBanner() {
   if (!needsHelp()) return '';
+  const gp = meGrace(); if (gp) { const gt = gp.grace === todayStr() ? 'hoje' : `${WEEKDAYS[new Date(gp.grace + 'T12:00').getDay()].toLowerCase()} (${fmtShort(gp.grace).slice(0, 5)})`;
+    return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(gp.due).slice(0, 5)}</b><span>Como venceu num fim de semana ou feriado, seu acesso fica liberado até ${gt}. Faça o pagamento até lá para não perder o acesso ao treino e ao check-in.${fee() ? ` Valor: ${feeTxt()}.` : ''}</span></div>${receiptBox()}`; }
   if (meLate()) { const p = payInfo(S.me);
     return `<div class="late-banner" role="alert"><b>⚠️ Sua mensalidade venceu em ${fmtShort(p.due).slice(0, 5)}</b><span>Seu acesso ao treino do dia e ao check-in está bloqueado.${fee() ? ` Valor: ${feeTxt()}.` : ''}</span></div>${receiptBox()}`; }
   return `<div class="late-banner" role="alert"><b>🔒 Seu acesso ao check-in está bloqueado</b><span>Enquanto estiver bloqueado, você não consegue fazer check-in nas aulas.</span></div>${receiptBox()}`;
@@ -2511,7 +2525,7 @@ function payView() {
       ${T('paid', paidMonth.length, `Pagaram em ${MESES_LONGOS[+mk.slice(5) - 1]}${sum ? ` · ${brl(sum)}` : ''}`)}
       ${T('c7', came7.size, 'Treinaram nos últimos 7 dias')}
       ${T('c30', came30.size, 'Treinaram nos últimos 30 dias')}</div>`;
-  h += `<div class="group">Vencidos · não conseguem fazer check-in nem ver o treino</div>${late.length ? `<div class="list">${byDueDay(late, m => row(m, `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso${came30.has(m.id) ? '' : ' · sem treinar há 30 dias'}`, `${waBtn(m, chargeMsg(m), 'Cobrar')}${payBtn(m)}`))}</div>` : '<div class="empty">Ninguém vencido. 🙌</div>'}`;
+  h += `<div class="group">Vencidos · não conseguem fazer check-in nem ver o treino</div>${late.length ? `<div class="list">${byDueDay(late, m => row(m, `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso${payInfo(m).grace ? ` · <b>liberado até ${fmtShort(payInfo(m).grace).slice(0, 5)}</b> (fim de semana/feriado)` : ''}${came30.has(m.id) ? '' : ' · sem treinar há 30 dias'}`, `${waBtn(m, chargeMsg(m), 'Cobrar')}${payBtn(m)}`))}</div>` : '<div class="empty">Ninguém vencido. 🙌</div>'}`;
   if (soon.length) h += `<div class="group">Vencem nos próximos ${SOON_DAYS} dias</div><div class="list">${byDueDay(soon, m => row(m, `${payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`}`, `${waBtn(m, remindMsg(m), 'Lembrar')}${payBtn(m)}`))}</div>`;
   if (paidMonth.length) h += `<div class="group">Pagamentos em ${MESES_LONGOS[+mk.slice(5) - 1]}</div><div class="list">${paidMonth.slice().sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))).map(p => { const m = memById(p.member_id); return m ? row(m, `Pagou ${fmtShort(p.paid_at)} · ${plural(p.months, 'mês', 'meses')}${p.amount ? ' · ' + brl(p.amount) : ''} · agora vence ${fmtShort(p.new_until)}`, pill('up', '✓ Pago')) : ''; }).join('')}</div>`;
   if (ok.length) h += `<div class="group">Em dia</div><div class="list">${ok.sort((a, b) => a.paid_until.localeCompare(b.paid_until)).map(m => row(m, `Pago até ${fmtShort(m.paid_until)}`, pill('up', 'Em dia'))).join('')}</div>`;
@@ -2533,7 +2547,7 @@ function payDetail(k) {
   const payBtn = m => `<button class="btn sm paid" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
   const lastTxt = m => { const l = lastCheckin(m.id); return l ? `último treino ${l === t ? 'hoje' : fmtShort(l).slice(0, 5)}` : 'ainda sem check-in no app'; };
   if (k === 'ok') { const xs = byDue(ms.filter(m => ['ok', 'soon'].includes(st(m)))); return show('Em dia (pagando)', plural(xs.length, 'pessoa'), list(xs, m => `Pago até ${fmtShort(m.paid_until)}${st(m) === 'soon' ? ' · vence em breve' : ''}`)); }
-  if (k === 'late') { const xs = byDue(ms.filter(m => st(m) === 'late')); return show('Vencidos (bloqueados)', plural(xs.length, 'pessoa'), list(xs, m => `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso`, m => waBtn(m, chargeMsg(m), 'Cobrar') + payBtn(m), undefined, true)); }
+  if (k === 'late') { const xs = byDue(ms.filter(m => st(m) === 'late')); return show('Vencidos (bloqueados)', plural(xs.length, 'pessoa'), list(xs, m => `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso${payInfo(m).grace ? ` · liberado até ${fmtShort(payInfo(m).grace).slice(0, 5)}` : ''}`, m => waBtn(m, chargeMsg(m), 'Cobrar') + payBtn(m), undefined, true)); }
   if (k === 'soon') { const xs = byDue(ms.filter(m => st(m) === 'soon')); return show(`Vencem em ${SOON_DAYS} dias`, plural(xs.length, 'pessoa'), list(xs, m => payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`, m => waBtn(m, remindMsg(m), 'Lembrar') + payBtn(m), undefined, true)); }
   if (k === 'paid') { const ps = S.member_payments.filter(p => String(p.paid_at).slice(0, 7) === mk && memById(p.member_id)).sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))), sum = ps.reduce((s2, p) => s2 + Number(p.amount || 0), 0);
     return show(`Pagaram em ${mes}`, `${plural(ps.length, 'pagamento')}${sum ? ' · ' + brl(sum) : ''}`, ps.length ? `<div class="list">${ps.map((p, i) => card(memById(p.member_id), i, `Pagou ${fmtShort(p.paid_at)} · ${plural(p.months, 'mês', 'meses')}${p.amount ? ' · ' + brl(p.amount) : ''} · agora vence ${fmtShort(p.new_until)}`, '')).join('')}</div>` : '<div class="empty">Nenhum pagamento registrado neste mês.</div>'); }
