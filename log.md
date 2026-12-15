@@ -28,6 +28,8 @@
 | 2026-12-13 | Reels de teste animado: Você sabe seus PRs? | Ensinar | Pausa em cada PR e responde de cabeça | TRIAL_REEL 12:15 (Metricool 466276497) |
 | 2026-12-13 | MyCross News: caneta (tirzepatida) + treino de força preserva massa magra, Nikora-Baker 2x em Melbourne, ingressos dos Games em janeiro, sono e força (UFSCar) | News | Tem gente perdendo 22 kg com a caneta e levando junto o que não devia | Agendado 18:00 (Metricool 466251788) |
 | 2026-12-13 | Jogo: Prova de CrossFit, nível intermediário (nível 2): barra fem., Tabata, Fran, T2B, Grace, TC, Cindy, Diane, Helen, Murph | Jogo | "Essa é pra quem já tem box" | REEL NORMAL 19:00 (Metricool 466276646). Próxima prova: benchmarks (16/12) |
+| 2026-12-15 | Série Meça pra evoluir 4/8: Quanto é 85% do seu PR? (por que %, 3 faixas 65/75/85, conta de cabeça pelos 10%, tabela PR 60/80/100, erro do PR velho, deixar a tabela pronta) | Ensinar | Quanto é 85% do seu PR? | MANUAL: arquivos enviados pro Thiago (sugerido 12:00) |
+| 2026-12-15 | MyCross News: corpo inteiro não rouba músculo (JSCR), Botterill no HYROX Frankfurt, Semifinais 2027 com provas iguais, horário bagunçado e coração | News | Treino de corpo inteiro não rouba músculo | MANUAL: arquivos enviados (sugerido 18:00) |
 
 ## Aprendizados
 - 2026-12-13: NADA publicou. Metricool deu ERROR "You have reached your Metricool account limit" no carrossel 12:00, Reels 12:15 e News 18:00 (o jogo 19:00 deve cair igual). Arquivos e legendas mandados pro Thiago postar na mão. Até ele resolver o plano, confira o status dos posts e avise.
