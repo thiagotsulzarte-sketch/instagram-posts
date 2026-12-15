@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 143;
+const APP_VERSION = 144;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2511,8 +2511,8 @@ function payView() {
       ${T('paid', paidMonth.length, `Pagaram em ${MESES_LONGOS[+mk.slice(5) - 1]}${sum ? ` · ${brl(sum)}` : ''}`)}
       ${T('c7', came7.size, 'Treinaram nos últimos 7 dias')}
       ${T('c30', came30.size, 'Treinaram nos últimos 30 dias')}</div>`;
-  h += `<div class="group">Vencidos · não conseguem fazer check-in nem ver o treino</div>${late.length ? `<div class="list">${late.map(m => row(m, `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso${came30.has(m.id) ? '' : ' · sem treinar há 30 dias'}`, `${waBtn(m, chargeMsg(m), 'Cobrar')}${payBtn(m)}`)).join('')}</div>` : '<div class="empty">Ninguém vencido. 🙌</div>'}`;
-  if (soon.length) h += `<div class="group">Vencem nos próximos ${SOON_DAYS} dias</div><div class="list">${soon.map(m => row(m, `${payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`}`, `${waBtn(m, remindMsg(m), 'Lembrar')}${payBtn(m)}`)).join('')}</div>`;
+  h += `<div class="group">Vencidos · não conseguem fazer check-in nem ver o treino</div>${late.length ? `<div class="list">${byDueDay(late, m => row(m, `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso${came30.has(m.id) ? '' : ' · sem treinar há 30 dias'}`, `${waBtn(m, chargeMsg(m), 'Cobrar')}${payBtn(m)}`))}</div>` : '<div class="empty">Ninguém vencido. 🙌</div>'}`;
+  if (soon.length) h += `<div class="group">Vencem nos próximos ${SOON_DAYS} dias</div><div class="list">${byDueDay(soon, m => row(m, `${payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`}`, `${waBtn(m, remindMsg(m), 'Lembrar')}${payBtn(m)}`))}</div>`;
   if (paidMonth.length) h += `<div class="group">Pagamentos em ${MESES_LONGOS[+mk.slice(5) - 1]}</div><div class="list">${paidMonth.slice().sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))).map(p => { const m = memById(p.member_id); return m ? row(m, `Pagou ${fmtShort(p.paid_at)} · ${plural(p.months, 'mês', 'meses')}${p.amount ? ' · ' + brl(p.amount) : ''} · agora vence ${fmtShort(p.new_until)}`, pill('up', '✓ Pago')) : ''; }).join('')}</div>`;
   if (ok.length) h += `<div class="group">Em dia</div><div class="list">${ok.sort((a, b) => a.paid_until.localeCompare(b.paid_until)).map(m => row(m, `Pago até ${fmtShort(m.paid_until)}`, pill('up', 'Em dia'))).join('')}</div>`;
   if (free.length) h += `<div class="group">Sem vencimento cadastrado (não são bloqueados)</div><div class="chips">${free.map(m => `<button class="chip" data-act="open-member" data-id="${esc(m.id)}">${esc(m.name)}</button>`).join('')}</div>
@@ -2520,18 +2520,21 @@ function payView() {
   return h;
 }
 
+/** Lista por data de vencimento, com uma linha vermelha separando cada dia (para não cobrar o dia errado). */
+const dueDayTxt = d => { const n = dDiff(todayStr(), d); return n === 0 ? 'Hoje' : n === 1 ? 'Amanhã' : n === -1 ? 'Ontem' : `${WEEKDAYS[new Date(d + 'T12:00').getDay()]} ${fmtShort(d).slice(0, 5)}`; };
+const byDueDay = (xs, rowFn) => xs.map((m, i) => (i === 0 || xs[i - 1].paid_until !== m.paid_until ? `<div class="due-sep"><span>${esc(dueDayTxt(m.paid_until))}</span></div>` : '') + rowFn(m, i)).join('');
 /** Detalhe de cada número da aba Pagamentos (abre numa folha). */
 function payDetail(k) {
   const ms = payMembers(), t = todayStr(), mk = t.slice(0, 7), mes = MESES_LONGOS[+mk.slice(5) - 1];
   const st = m => payInfo(m).st, byName = xs => xs.slice().sort((a, b) => nameCmp(a, b)), byDue = xs => xs.slice().sort((a, b) => a.paid_until.localeCompare(b.paid_until));
   const card = (m, i, sub, right, act = 'open-member') => `<div class="card"><span class="idx">${i + 1}</span><div class="card-main"><button class="lnk card-t" data-act="${act}" data-id="${esc(m.id)}" style="padding:0;text-align:left">${esc(m.name)}</button><div class="card-s">${sub}</div></div>${right ? `<div class="card-v row" style="gap:6px">${right}</div>` : ''}</div>`;
-  const list = (xs, sub, right, act) => xs.length ? `<div class="list">${xs.map((m, i) => card(m, i, sub(m), right ? right(m) : '', act)).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
+  const list = (xs, sub, right, act, sep) => xs.length ? `<div class="list">${sep ? byDueDay(xs, (m, i) => card(m, i, sub(m), right ? right(m) : '', act)) : xs.map((m, i) => card(m, i, sub(m), right ? right(m) : '', act)).join('')}</div>` : '<div class="empty">Ninguém aqui.</div>';
   const show = (title, sub, body) => openSheet(`${sheetHead(title, sub)}${body}`, {});
   const payBtn = m => `<button class="btn sm paid" data-act="pay" data-id="${esc(m.id)}">Pagou</button>`;
   const lastTxt = m => { const l = lastCheckin(m.id); return l ? `último treino ${l === t ? 'hoje' : fmtShort(l).slice(0, 5)}` : 'ainda sem check-in no app'; };
   if (k === 'ok') { const xs = byDue(ms.filter(m => ['ok', 'soon'].includes(st(m)))); return show('Em dia (pagando)', plural(xs.length, 'pessoa'), list(xs, m => `Pago até ${fmtShort(m.paid_until)}${st(m) === 'soon' ? ' · vence em breve' : ''}`)); }
-  if (k === 'late') { const xs = byDue(ms.filter(m => st(m) === 'late')); return show('Vencidos (bloqueados)', plural(xs.length, 'pessoa'), list(xs, m => `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso`, m => waBtn(m, chargeMsg(m), 'Cobrar') + payBtn(m))); }
-  if (k === 'soon') { const xs = byDue(ms.filter(m => st(m) === 'soon')); return show(`Vencem em ${SOON_DAYS} dias`, plural(xs.length, 'pessoa'), list(xs, m => payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`, m => waBtn(m, remindMsg(m), 'Lembrar') + payBtn(m))); }
+  if (k === 'late') { const xs = byDue(ms.filter(m => st(m) === 'late')); return show('Vencidos (bloqueados)', plural(xs.length, 'pessoa'), list(xs, m => `Venceu ${fmtShort(m.paid_until)} · ${plural(payInfo(m).days, 'dia')} de atraso`, m => waBtn(m, chargeMsg(m), 'Cobrar') + payBtn(m), undefined, true)); }
+  if (k === 'soon') { const xs = byDue(ms.filter(m => st(m) === 'soon')); return show(`Vencem em ${SOON_DAYS} dias`, plural(xs.length, 'pessoa'), list(xs, m => payInfo(m).days === 0 ? 'Vence hoje' : `Vence ${fmtShort(m.paid_until)} · em ${plural(payInfo(m).days, 'dia')}`, m => waBtn(m, remindMsg(m), 'Lembrar') + payBtn(m), undefined, true)); }
   if (k === 'paid') { const ps = S.member_payments.filter(p => String(p.paid_at).slice(0, 7) === mk && memById(p.member_id)).sort((a, b) => String(b.paid_at).localeCompare(String(a.paid_at))), sum = ps.reduce((s2, p) => s2 + Number(p.amount || 0), 0);
     return show(`Pagaram em ${mes}`, `${plural(ps.length, 'pagamento')}${sum ? ' · ' + brl(sum) : ''}`, ps.length ? `<div class="list">${ps.map((p, i) => card(memById(p.member_id), i, `Pagou ${fmtShort(p.paid_at)} · ${plural(p.months, 'mês', 'meses')}${p.amount ? ' · ' + brl(p.amount) : ''} · agora vence ${fmtShort(p.new_until)}`, '')).join('')}</div>` : '<div class="empty">Nenhum pagamento registrado neste mês.</div>'); }
   if (k === 'c7' || k === 'c30') { const n = k === 'c7' ? 7 : 30, came = new Set(S.checkins.filter(c => c.date > addDays(-n) && c.date <= t).map(c => c.member_id));
