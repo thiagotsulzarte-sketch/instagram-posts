@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 149;
+const APP_VERSION = 150;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -992,7 +992,7 @@ function wodsView() {
     const rs = S.wod_results.filter(r => r.wod_id === w.id);
     let right;
     if (admin) right = `<div class="num">${rs.length}</div><div class="small">score${rs.length === 1 ? '' : 's'}</div>`;
-    else { const r = rs.find(x => x.member_id === S.me.id); right = r ? wodScoreHTML(w, r) : (w.date <= t ? pill('blue', 'Lançar') : ''); }
+    else { const r = rs.find(x => x.member_id === S.me.id); right = r ? wodScoreHTML(w, r) : (w.date <= t ? (canScore(w, S.me.id) ? pill('blue', 'Lançar') : '<span class="small muted">prazo encerrado</span>') : ''); }
     return `<button class="card" data-act="open-wod" data-id="${esc(w.id)}">${dayBadge(w.date, w.date > t)}
       <div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${w.photo_url ? '📷 ' : ''}${esc(wodKind(w))}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}</div>${admin && w.date > t ? `<div class="card-s">${wodReleased(w.date) ? '🌙 Já liberado para os alunos' : `🔒 Alunos veem a partir das ${RELEASE_HOUR}h de ${releaseDay(w.date)}`}</div>` : ''}</div>
       <div class="card-v">${right}</div></button>`;
@@ -3222,7 +3222,17 @@ function sheetWod(w) {
     </form>`, { wod: w });
 }
 
+/** Aluno lança o score até 24 h depois do treino (pelo horário do check-in; sem check-in, conta do fim do dia). */
+const scoreDeadline = (w, mid) => { const c = S.checkins.filter(x => x.member_id === mid && x.date === w.date && /^\d{1,2}:\d{2}$/.test(x.time || '')).map(x => x.time.padStart(5, '0')).sort()[0];
+  return new Date(`${w.date}T${c || '23:59'}:00`).getTime() + 864e5; };
+const canScore = (w, mid) => coach() || Date.now() <= scoreDeadline(w, mid);
 function sheetWodResult(w, memberId, existing) {
+  if (!coach() && !canScore(w, memberId || existing?.member_id)) {
+    return openSheet(`${sheetHead(esc(w.title), fmtDate(w.date))}
+      ${w.description ? `<div class="invite small" style="white-space:pre-wrap;color:var(--ink)">${esc(w.description)}</div>` : ''}
+      ${existing ? `<div class="stat" style="margin:10px 0">${wodScoreHTML(w, existing)}</div>` : ''}
+      <div class="empty">⏰ <b>Prazo encerrado</b><br>O score pode ser lançado até 24 horas depois do treino.${existing ? '' : ' Este já passou.'}</div>`, {});
+  }
   const admin = coach(), mid = memberId || existing?.member_id;
   const fin = existing ? existing.finished : true, rx = existing ? existing.rx : true;
   const timed = w.score_type === 'tempo';
