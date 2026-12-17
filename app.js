@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 154;
+const APP_VERSION = 155;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -355,7 +355,7 @@ function demoBackend() {
       if (fn === 'ach_ranking') { const xs = D.members.filter(m => m.active && m.ach_count > 0 && (!a.p_sex || m.sex === a.p_sex)).sort((x, y) => y.ach_count - x.ach_count || x.name.localeCompare(y.name));
         return xs.map((m, i) => ({ member_id: m.id, name: m.name, n: m.ach_count, pos: xs.findIndex(q => q.ach_count === m.ach_count) + 1, rn: i })).filter(r => r.rn < 10 || r.member_id === meId); }
       if (fn === 'participation_ranking') { const f = a.p_from || '', t = todayStr(), ok = d => d && d >= f;
-        const rows = D.members.filter(m => m.active && !m.is_admin && (!a.p_sex || m.sex === a.p_sex)).map(m => {
+        const rows = D.members.filter(m => m.active && (!a.p_sex || m.sex === a.p_sex)).map(m => {
           const ci = D.checkins.filter(c => c.member_id === m.id && c.date <= t && ok(c.date)).length;
           const sc = D.wod_results.filter(r => r.member_id === m.id && ok(D.wods.find(w => w.id === r.wod_id)?.date)).length;
           const ch = D.challenges.filter(c => { const by = {}; D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === m.id && e.status !== 'rejected' && e.status !== 'pending').forEach(e => { by[e.date] = (by[e.date] || 0) + Number(e.amount); });
