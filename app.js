@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 163;
+const APP_VERSION = 164;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1318,7 +1318,7 @@ function partRankView() {
   const st = ptSet(), hasP = !!(st.pt_from && st.pt_to), admin0 = coach();
   if (S.ptPer === 'periodo' && !hasP && !admin0) S.ptPer = 'mes';
   const k = `${S.ptPer}|${S.ptSex}|${st.pt_from || ''}|${st.pt_to || ''}`, xs = S.ptRank?.[k];
-  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR. 📣 Check-in em dia de evento vale 2 pontos.</p>${seg('ptPer', hasP || admin0 ? [...PT_PER, ['periodo', hasP ? '🏁 Desafio' : '📅 Período']] : PT_PER)}${seg('ptSex', SEX_SEG)}`;
+  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR. 📣 Check-in em dia de evento vale 2 pontos.</p>${seg('ptPer', hasP || admin0 ? [...PT_PER, ['periodo', hasP ? '🏁 Desafio' : '📅 Período']] : PT_PER).replace('data-v="periodo"', `data-v="periodo"${hasP ? ' data-hl="1"' : ''}`)}${seg('ptSex', SEX_SEG)}`;
   if (S.ptPer === 'periodo') { const t = todayStr(), left = hasP ? dDiff(t, st.pt_to) : 0, ini = hasP ? dDiff(t, st.pt_from) : 0;
     h += hasP ? `<div class="pt-per"><b>🏁 ${esc(st.pt_name || 'Desafio')}</b><span>${fmtShort(st.pt_from).slice(0, 5)} a ${fmtShort(st.pt_to).slice(0, 5)} · ${ini > 0 ? `começa em ${plural(ini, 'dia')}` : left >= 0 ? (left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`) : 'encerrado'}</span>${admin0 ? '<button class="link" data-act="pt-per-edit">Alterar</button>' : ''}</div>` : '';
     if (!hasP) return h + `<div class="empty">Escolha o período do desafio (ex.: 15/02 a 15/04). Os alunos passam a ver esse ranking como uma aba nova.<br><button class="btn sm" style="margin-top:10px" data-act="pt-per-edit">📅 Definir período</button></div>`; }

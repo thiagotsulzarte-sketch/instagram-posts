@@ -719,5 +719,7 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 
 .ci-add{display:block;width:100%;margin-top:8px;border:1px dashed rgba(255,255,255,.2);background:none;color:var(--ink);border-radius:10px;padding:8px;font-size:13px;font-weight:600;cursor:pointer}
 .ci-pick-i{width:100%;text-align:left}
-.pt-per{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:rgba(224,57,43,.1);border-radius:12px;padding:10px 12px;margin-bottom:12px}
-.pt-per b{font-size:15px}.pt-per span{font-size:13px;color:var(--muted)}.pt-per .link{margin-left:auto}
+.pt-per{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;background:linear-gradient(135deg,#f5c542,#e8a317);color:#1a1200;border-radius:14px;padding:12px 14px;margin-bottom:12px;box-shadow:0 4px 14px rgba(245,197,66,.25)}
+.pt-per b{font-size:16px}.pt-per span{font-size:13px;font-weight:600;color:#3a2a00}.pt-per .link{margin-left:auto;color:#1a1200;font-weight:700}
+.seg button[data-hl]{background:linear-gradient(135deg,#f5c542,#e8a317);color:#1a1200;font-weight:800}
+.seg button[data-hl].on{box-shadow:0 0 0 2px #fff inset;color:#1a1200;background:linear-gradient(135deg,#f5c542,#e8a317)}
