@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 160;
+const APP_VERSION = 161;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3608,6 +3608,14 @@ function inviteText(m) {
   const url = location.origin + location.pathname;
   return `Oi, ${firstName(m.name)}! Seu acesso ao ${GYM} PRs:\n${url}\n\n1. Toque em "Primeiro acesso"\n2. E-mail: ${m.email}\n3. Crie sua senha\n4. Código: ${m.invite_code}`;
 }
+/** Coach: todos os scores do aluno, com editar e excluir. */
+function sheetScoresOf(mid) {
+  const m = memById(mid), xs = S.wod_results.filter(r => r.member_id === mid).map(r => ({ r, w: wodById(r.wod_id) })).filter(x => x.w).sort((a, b) => b.w.date.localeCompare(a.w.date));
+  openSheet(`${sheetHead('📝 Scores de ' + esc(fName(m?.name)), plural(xs.length, 'treino'))}
+    ${xs.length ? `<div class="list">${xs.map(({ r, w }) => { const sc = wodScore(w, r); return `<div class="card"><div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${fmtShort(w.date)} · <b>${esc(sc.v)}</b> ${esc(sc.u)}${w.score_type === 'feito' ? '' : ' · ' + (r.rx ? 'RX' : 'Scaled')}</div></div>
+      <div class="card-v row" style="gap:6px"><button class="btn sm ghost" data-act="edit-wod-result" data-id="${esc(r.id)}">✏️ Editar</button><button class="btn sm ghost" style="color:#ff6b5e" data-act="del-wod-score" data-id="${esc(r.id)}" data-back="${esc(mid)}">🗑</button></div></div>`; }).join('')}</div>`
+      : '<div class="empty">Este aluno ainda não lançou score.</div>'}`, {});
+}
 function sheetMember(m) {
   if (!m) {
     openSheet(`${sheetHead('Adicionar aluno')}
@@ -3647,6 +3655,7 @@ function sheetMember(m) {
       <div class="row"><span>📱 App</span><b>${seenTxt}</b></div>
       <div class="row" data-act="ach-of" data-id="${esc(m.id)}"><span>🏅 Conquistas</span><b>${S.achievements.filter(a => a.member_id === m.id).length} ›</b></div>
       ${chActive().length ? (() => { const p = monthBoard().by.get(m.id); return `<div class="row" data-act="ch-board"><span>🎯 Desafios do mês</span><b>${p ? p.done : 0}/${monthBoard().n}${p?.t ? ' ' + p.t[1] + ' ' + p.t[2] : ''} ›</b></div>`; })() : ''}
+      <div class="row" data-act="scores-of" data-id="${esc(m.id)}"><span>📝 Scores dos treinos</span><b>${S.wod_results.filter(r => r.member_id === m.id).length} ›</b></div>
       <div class="row"><span>🏋️ Treinos no ano</span><b>${f.days.filter(d => d.startsWith(t.slice(0, 4))).length}</b></div>
       ${feels.length ? `<div class="row"><span>😊 Como tem se sentido</span><b>${feels.map(x => FEEL[x.r.feel][0]).join(' ')}</b></div>` : ''}
       ${m.phone ? `<div class="row"><span>📞 WhatsApp</span><b>${esc(m.phone)}</b></div>` : ''}
@@ -3932,7 +3941,8 @@ const ACT = {
   }),
   'del-wod-score': el => guard(async () => { const r = S.wod_results.find(x => x.id === el.dataset.id); if (!r) return;
     if (!confirm(`Excluir o score de ${memById(r.member_id)?.name || 'aluno'}?`)) return;
-    await DB.remove('wod_results', r.id); await refresh(); toast('Score excluído'); }),
+    await DB.remove('wod_results', r.id); await refresh(); if (el.dataset.back) sheetScoresOf(el.dataset.back); toast('Score excluído'); }),
+  'scores-of': el => sheetScoresOf(el.dataset.id),
   'del-wod-result': () => guard(async () => {
     if (!confirm('Apagar este score?')) return;
     await DB.remove('wod_results', S.ctx.existing.id); closeSheet(); await refresh(); toast('Score apagado');
