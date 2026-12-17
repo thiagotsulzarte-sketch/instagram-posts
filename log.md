@@ -30,7 +30,9 @@
 | 2026-12-13 | Jogo: Prova de CrossFit, nível intermediário (nível 2): barra fem., Tabata, Fran, T2B, Grace, TC, Cindy, Diane, Helen, Murph | Jogo | "Essa é pra quem já tem box" | REEL NORMAL 19:00 (Metricool 466276646). Próxima prova: benchmarks (16/12) |
 | 2026-12-15 | Série Meça pra evoluir 4/8: Quanto é 85% do seu PR? (por que %, 3 faixas 65/75/85, conta de cabeça pelos 10%, tabela PR 60/80/100, erro do PR velho, deixar a tabela pronta) | Ensinar | Quanto é 85% do seu PR? | MANUAL: arquivos enviados pro Thiago (sugerido 12:00) |
 | 2026-12-15 | MyCross News: corpo inteiro não rouba músculo (JSCR), Botterill no HYROX Frankfurt, Semifinais 2027 com provas iguais, horário bagunçado e coração | News | Treino de corpo inteiro não rouba músculo | MANUAL: arquivos enviados (sugerido 18:00) |
-
+| 2026-12-17 | Série Meça pra evoluir 5/8: Quantos toes to bar seguidos você faz? (T2B, double under, HSPU: teste do máximo seguido, dividir no WOD pela metade do máximo, anotar) | Ensinar | Quantos toes to bar seguidos você faz? | MANUAL: arquivos enviados (sugerido 12:00) |
+| 2026-12-17 | MyCross News: final da WFP começa (35 pontos entre 3 campeãs), dupla desclassificada no HYROX Londres, fibra (Stanford), creatina sem treino | News | Só 35 pontos separam três campeãs | MANUAL: arquivos enviados (sugerido 18:00) |
+| 2026-12-17 | Jogo: Prova de CrossFit, benchmarks nível avançado (nível 3): Karen, Angie, Isabel, Jackie, Chelsea, Annie, Nancy, Barbara, DT, Linda | Jogo | "A pergunta 10 é pra quem vive no box" | MANUAL: vídeo enviado (sugerido 19:00, Reel normal). Próxima prova (20/12): Certo ou errado do box |
 ## Aprendizados
 - 2026-12-13: NADA publicou. Metricool deu ERROR "You have reached your Metricool account limit" no carrossel 12:00, Reels 12:15 e News 18:00 (o jogo 19:00 deve cair igual). Arquivos e legendas mandados pro Thiago postar na mão. Até ele resolver o plano, confira o status dos posts e avise.
 - 2026-12-11: Thiago decidiu: jogo agora é SEMPRE Prova de CrossFit (quiz). Só ela viralizou. Sequência no CLAUDE.md.
