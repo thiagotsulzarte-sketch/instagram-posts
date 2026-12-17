@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 170;
+const APP_VERSION = 171;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -275,7 +275,8 @@ function buildDemo() {
     ent('ch1', 'm1', 30, 'ok', 4), ent('ch1', 'm1', 15, 'pending', 1), ent('ch3', 'm1', 400, 'ok', 3), ent('ch2', 'm6', 20, 'pending', 0), ent('ch3', 'm6', 1200, 'pending', 1)];
   const trials = [['Rafael Moura', '(11) 94444-0101', -2, '18:00', 'Viu no Instagram'], ['Juliana Prado', '(11) 94444-0102', -9, '07:00', null], ['Marcos Vieira', '(11) 94444-0103', -40, '19:10', 'Indicação da Ana'], ['Patrícia Gomes', '(11) 94444-0104', -400, '08:00', null], ['Lucas Ferraz', '(11) 94444-0105', -20, '18:00', null], ['Carol Dias', '(11) 94444-0106', -5, '07:00', null]]
     .map(([name, phone, off, time, note], i) => ({ id: 'tr' + i, name, phone, trial_date: addDays(off), time, note, source: ['instagram', 'rua', 'indicacao', 'instagram', 'indicacao', 'indicacao'][i], referrer_id: i >= 4 || i === 2 ? 'm1' : null, member_id: null, last_contact: i === 2 ? addDays(-10) : null, created_at: addDays(off) }));
-  return { trials, members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
+  const cardio_logs = [[-1, 30, 'corrida'], [-3, 40, 'bike'], [-4, 20, 'caminhada'], [-8, 45, 'corrida'], [-12, 30, 'remo'], [-15, 60, 'caminhada']].map(([d, minutes, kind], i) => ({ id: 'cd' + i, member_id: 'm1', date: addDays(d), minutes, kind, created_at: addDays(d) }));
+  return { trials, cardio_logs, members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
     { id: 'n1', emoji: '🔥', title: 'Dia da Murph', body: 'Treino especial em homenagem. Venha com colete se tiver! Escalas para todos os níveis.', event_date: addDays(8), created_at: dAgo(2) },
     { id: 'n2', emoji: '🚌', title: 'Viagem para o campeonato', body: 'Inscrições abertas até sexta. Fale com o coach.', event_date: addDays(20), created_at: dAgo(1) },
     { id: 'n3', emoji: '🌎', title: 'Open 2027 vem aí!', body: null, event_date: null, created_at: dAgo(0) }],
@@ -293,7 +294,7 @@ function demoBackend() {
     if (!me) return [];
     if (me.is_admin) return D[t];
     if (t === 'members') return D.members.filter(m => m.id === meId);
-    if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions', 'achievements', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests'].includes(t)) return D[t].filter(r => r.member_id === meId);
+    if (['pr_results', 'wod_results', 'checkins', 'wod_skips', 'competitions', 'achievements', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'cardio_logs'].includes(t)) return D[t].filter(r => r.member_id === meId);
     if (t === 'member_payments' || t === 'checkin_cancels') return [];
     if (t === 'wods' && me.paid_until && me.paid_until < dstr(new Date())) return [];
     if (t === 'wods') { const td = dstr(new Date()), dia = D.challenges.some(c => c.start_date <= td && c.end_date >= td && D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === meId && e.status === 'ok').reduce((x, e) => x + Number(e.amount), 0) >= (c.diamond ?? c.goal * 2));
@@ -380,10 +381,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, trials: [], members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], wod_likes: [], checkin_cancels: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, trials: [], cardio_logs: [], members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], wod_likes: [], checkin_cancels: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rkKind: 'mov', rkPer: 'mes', rkSex: '', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials'];
-const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials', 'cardio_logs'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials', 'cardio_logs']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -2371,6 +2372,10 @@ function trainView(mid, own) {
   const tk = Object.keys(types).sort((p, q) => types[q].n - types[p].n);
   if (tk.length) h += `<div class="group">Por tipo de treino</div><div class="list">${tk.map(k => { const o = types[k]; return `<div class="card"><span class="ach-ic">${TR_TYPES[k][0]}</span><div class="card-main"><div class="card-t">${TR_TYPES[k][1]}</div>
       <div class="card-s">${[k !== 'feito' ? `${o.rx} RX` : '', o.finN ? `fechou ${o.fin} de ${o.finN}` : ''].filter(Boolean).join(' · ')}</div></div><div class="card-v"><b>${o.n}</b><div class="small">${o.n === 1 ? 'treino' : 'treinos'}</div></div></div>`; }).join('')}</div>`;
+  // individual, dupla, trio, time
+  const tm = [[1, '🙋', 'Individual'], [2, '👥', 'Dupla'], [3, '👨‍👩‍👦', 'Trio'], [4, '🤝', 'Time']].map(([k, e, l]) => [e, l, a.rs.filter(x => Math.min(4, x.w.team_size || 1) === k).length]);
+  if (a.rs.length) h += `<div class="group">Sozinho ou em equipe</div><div class="tr-team">${tm.map(([e, l, n]) => `<div class="${n ? '' : 'off'}"><b>${n}</b><span>${e} ${l}</span></div>`).join('')}</div>`;
+  h += cardioBlock(mid, own, from, t, a.n, perTxt);
   // comparação com o período anterior
   const cmp = (lb, x, y, suf = '') => { const d = x == null || y == null ? null : x - y; return `<div class="tr-cmp-r"><span>${lb}</span><span class="muted">${y == null ? '–' : y + suf}</span><span>→</span><b>${x == null ? '–' : x + suf}</b><span class="tr-d ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d == null || d === 0 ? '=' : (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + suf}</span></div>`; };
   h += `<div class="group">Comparando com ${per === 'ano' ? `o mesmo período de ${+t.slice(0, 4) - 1}` : 'o período anterior'}</div>
@@ -2385,6 +2390,37 @@ function trainView(mid, own) {
     return `<button class="card" data-act="open-wod" data-id="${esc(p.w.id)}"><div class="card-main"><div class="card-t">${esc(p.w.title)}</div><div class="card-s">${fmtShort(q.w.date)}: ${esc(sq.v)} ${esc(sq.u)} → ${fmtShort(p.w.date)}: <b>${esc(sp.v)} ${esc(sp.u)}</b></div></div>
       <div class="card-v"><span class="cmp-d ${x.d.tone}">${x.d.tone === 'up' ? '▲' : x.d.tone === 'down' ? '•' : '='} ${esc(x.d.txt)}</span></div></button>`; }).join('')}</div>`;
   return h + `<p class="small muted" style="margin-top:14px">Tudo vem dos check-ins e dos scores lançados. ${own ? 'Quanto mais você lança, mais completa fica a sua análise.' : ''}</p>`;
+}
+/* ---- cardio por conta do aluno ---- */
+const CDK = { corrida: ['🏃', 'Corrida'], caminhada: ['🚶', 'Caminhada'], bike: ['🚴', 'Bike'], remo: ['🚣', 'Remo'], natacao: ['🏊', 'Natação'], outro: ['💬', 'Outro'] };
+const hm = min => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h}h${m ? pad2(m) : ''}` : `${m} min`; };
+function cardioBlock(mid, own, from, to, nTrain, perTxt) {
+  const xs = (S.cardio_logs || []).filter(c => c.member_id === mid && c.date >= from && c.date <= to).sort((a, b) => b.date.localeCompare(a.date) || String(b.created_at).localeCompare(String(a.created_at)));
+  const cMin = xs.reduce((a, c) => a + Number(c.minutes), 0), tMin = nTrain * 60, tot = cMin + tMin, days = new Set(xs.map(c => c.date)).size;
+  let h = `<div class="group row" style="align-items:center">🏃 Cardio e horas dedicadas<span class="spacer"></span>${own ? '<button class="btn sm" data-act="cardio-new">+ Lançar cardio</button>' : ''}</div>`;
+  if (!tot) return h + `<div class="empty">${own ? 'Fez uma corrida, bike ou caminhada por conta? Lance aqui em 2 toques e veja quanto tempo você dedica a você.' : 'Nenhum cardio lançado.'}</div>`;
+  const deg = tot ? cMin / tot * 360 : 0;
+  h += `<div class="kcard tr-pie-card"><div class="tr-pie" style="background:conic-gradient(#e8a317 0 ${deg}deg,#3fb87a ${deg}deg 360deg)"><div><b>${hm(tot)}</b><span>dedicadas</span></div></div>
+    <div class="tr-pie-leg"><div><i style="background:#3fb87a"></i>🏋️ Treinos no box<b>${hm(tMin)}</b></div><div><i style="background:#e8a317"></i>🏃 Cardio<b>${hm(cMin)}</b></div>
+    <div class="small muted">${perTxt[0].toUpperCase() + perTxt.slice(1)}${cMin ? ` · cardio em ${plural(days, 'dia')} · média ${hm(Math.round(cMin / days))} por dia` : ''}</div></div></div>`;
+  if (xs.length) {
+    const kinds = Object.keys(CDK).map(k => [k, xs.filter(c => (c.kind || 'outro') === k).reduce((a, c) => a + Number(c.minutes), 0)]).filter(z => z[1]);
+    h += `<div class="tr-kinds">${kinds.map(([k, m]) => `<span>${CDK[k][0]} ${CDK[k][1]} <b>${hm(m)}</b></span>`).join('')}</div>
+      <div class="list">${xs.slice(0, 8).map(c => `<button class="card" ${own ? `data-act="cardio-edit" data-id="${esc(c.id)}"` : 'disabled'}><span class="ach-ic">${(CDK[c.kind] || CDK.outro)[0]}</span><div class="card-main"><div class="card-t">${(CDK[c.kind] || CDK.outro)[1]}</div><div class="card-s">${WEEKDAYS[new Date(c.date + 'T12:00').getDay()]}, ${fmtShort(c.date).slice(0, 5)}</div></div><div class="card-v"><b>${hm(Number(c.minutes))}</b></div></button>`).join('')}</div>`;
+  }
+  return h;
+}
+function sheetCardio(c) {
+  const mins = [15, 20, 30, 40, 45, 60], cur = c ? Number(c.minutes) : 30;
+  openSheet(`${sheetHead(c ? '🏃 Editar cardio' : '🏃 Lançar cardio', 'Corrida, bike, caminhada… o que você fez por conta, fora do box.')}
+    <form data-form="cardio" novalidate>
+      <label class="f">Dia<input type="date" name="date" value="${esc(c?.date || todayStr())}" max="${todayStr()}" required></label>
+      <div class="f"><span>Tipo</span><div class="chips">${Object.entries(CDK).map(([k, [e, l]]) => radio('kind', k, (c?.kind || 'corrida') === k, `${e} ${l}`)).join('')}</div></div>
+      <div class="f"><span>Quanto tempo?</span><div class="chips">${mins.map(m => radio('min', m, cur === m, `${m} min`)).join('')}</div></div>
+      <label class="f">Outro tempo (minutos)<input name="other" inputmode="numeric" value="${mins.includes(cur) ? '' : cur}" placeholder="Ex.: 50"></label>
+      <button class="btn wide">${c ? 'Salvar' : 'Lançar'}</button>
+      ${c ? `<button type="button" class="btn danger wide" style="margin-top:10px" data-act="cardio-del" data-id="${esc(c.id)}">Apagar</button>` : ''}
+    </form>`, { cardio: c });
 }
 function progressCard() {
   if (coach()) return '';
@@ -4037,6 +4073,9 @@ const ACT = {
   'trial-wa': el => { const x = (S.trials || []).find(y => y.id === el.dataset.id); if (x) DB.update('trials', x.id, { last_contact: todayStr() }).then(() => { x.last_contact = todayStr(); }).catch(() => {}); },
   'trial-del': el => guard(async () => { if (!confirm('Apagar esta aula experimental? Apagado não volta.')) return; await DB.remove('trials', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
   'trial-msg': () => sheetTrialMsg(),
+  'cardio-new': () => sheetCardio(null),
+  'cardio-edit': el => { const c = (S.cardio_logs || []).find(x => x.id === el.dataset.id); if (c) sheetCardio(c); },
+  'cardio-del': el => guard(async () => { if (!confirm('Apagar este cardio?')) return; await DB.remove('cardio_logs', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
   'ref-open': el => sheetRef(el.dataset.id),
   'trial-msg-reset': () => guard(async () => { await DB.update('app_settings', 1, { trial_msg: null }); await refresh(); sheetTrialMsg(); toast('Mensagem padrão de volta'); }),
   'ch-cycle': el => sheetChCycle(el.dataset.s),
@@ -4187,7 +4226,7 @@ const CHANGE = {
     el.closest('.chips').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.querySelector('input').checked));
     if (el.name === 'n' && S.ctx?.pay) $('[name=new_until]').value = addMonthsStr(payBase(S.ctx.member), parseInt(el.value, 10));
     if (el.name === 'fin' && $('#fin-yes')) { $('#fin-yes').hidden = el.value !== '1'; $('#fin-no').hidden = el.value === '1'; }
-    if (el.name === 'kind') { $('#k-rm').hidden = el.value !== 'rm'; $('#k-reps').hidden = el.value !== 'reps'; }
+    if (el.name === 'kind' && $('#k-rm')) { $('#k-rm').hidden = el.value !== 'rm'; $('#k-reps').hidden = el.value !== 'reps'; }
     if (el.name === 'pct' && $('#lf')) {
       const rm1 = Number($('#lf').dataset.rm1) || null, pct = parseInt(el.value, 10) || null, inp = $('[name=load]');
       if (pct && rm1) inp.value = numStr(roundLoad(rm1 * pct / 100));
@@ -4362,6 +4401,14 @@ const FORM = {
     if (x) row.member_id = v('member_id') || null;
     if (x) await DB.update('trials', x.id, row); else await DB.insert('trials', row);
     closeSheet(); await refresh(); toast(x ? 'Salvo' : `🆕 Aula experimental de ${firstName(row.name)} lançada`);
+  },
+  async cardio(fd) {
+    const c = S.ctx.cardio, o = parseInt(String(fd.get('other') || '').replace(/\D/g, ''), 10), minutes = o > 0 ? o : Number(fd.get('min'));
+    if (!(minutes > 0)) throw new Error('Escolha quanto tempo'); if (minutes > 600) throw new Error('Confira os minutos');
+    const row = { date: fd.get('date') || todayStr(), minutes, kind: fd.get('kind') || 'outro' };
+    if (row.date > todayStr()) throw new Error('Escolha hoje ou um dia que já passou');
+    if (c) await DB.update('cardio_logs', c.id, row); else await DB.insert('cardio_logs', { ...row, member_id: S.me.id });
+    closeSheet(); await refresh(); toast(c ? 'Salvo' : `🏃 ${hm(minutes)} de cardio lançados. Mandou bem!`);
   },
   async trialmsg(fd) {
     const msg = String(fd.get('msg') || '').trim(); if (!msg) throw new Error('Escreva a mensagem');
