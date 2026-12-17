@@ -716,3 +716,6 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .ci-adm-row.off span{color:var(--muted);text-decoration:line-through}
 .ci-ns{border:0;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:600;background:rgba(217,58,43,.14);color:#ff6b5e;cursor:pointer;white-space:nowrap}
 .ci-ns.undo{background:rgba(255,255,255,.08);color:var(--ink)}
+
+.ci-add{display:block;width:100%;margin-top:8px;border:1px dashed rgba(255,255,255,.2);background:none;color:var(--ink);border-radius:10px;padding:8px;font-size:13px;font-weight:600;cursor:pointer}
+.ci-pick-i{width:100%;text-align:left}

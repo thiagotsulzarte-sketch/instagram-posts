@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 161;
+const APP_VERSION = 162;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1485,9 +1485,19 @@ function ciAdminList(date, time, names) {
   const started = date < todayStr() || (date === todayStr() && time <= nowHM());
   const cs = S.checkins.filter(c => c.date === date && c.time === time).sort((a, b) => nameCmp(memById(a.member_id) || {}, memById(b.member_id) || {}));
   const ns = (S.ciNoShow || []).filter(c => c.date === date && c.time === time);
-  if (!started) return `<div class="names">${names.length ? ciNames(names, true) : '<span class="small">Ninguém fez check-in.</span>'}</div>`;
+  const add = `<button class="ci-add" data-act="ci-add" data-d="${esc(date)}" data-time="${esc(time)}">+ Fazer check-in para aluno</button>`;
+  if (!started) return `<div class="names">${names.length ? ciNames(names, true) : '<span class="small">Ninguém fez check-in.</span>'}${add}</div>`;
   return `<div class="names ci-adm">${cs.length ? cs.map(c => `<div class="ci-adm-row"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns" data-act="ci-noshow" data-id="${esc(c.id)}">🚫 Não veio</button></div>`).join('') : '<span class="small">Ninguém fez check-in.</span>'}
-    ${ns.length ? `<div class="small muted" style="margin-top:8px">Marcados como não veio:</div>${ns.map(c => `<div class="ci-adm-row off"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns undo" data-act="ci-noshow-undo" data-id="${esc(c.id)}">Desfazer</button></div>`).join('')}` : ''}</div>`;
+    ${ns.length ? `<div class="small muted" style="margin-top:8px">Marcados como não veio:</div>${ns.map(c => `<div class="ci-adm-row off"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns undo" data-act="ci-noshow-undo" data-id="${esc(c.id)}">Desfazer</button></div>`).join('')}` : ''}${add}</div>`;
+}
+/** Coach faz o check-in por um aluno que esqueceu. */
+function sheetCiAdd(date, time) {
+  const has = new Set(S.checkins.filter(c => c.date === date).map(c => c.member_id));
+  const xs = S.members.filter(m => m.active && !has.has(m.id)).sort(nameCmp);
+  openSheet(`${sheetHead('+ Check-in para aluno', `Aula das ${esc(time)} · ${fmtShort(date).slice(0, 5)}`)}
+    <p class="small muted" style="margin-top:-4px">Para quem veio e esqueceu de fazer o check-in. Conta presença normalmente e libera o score do treino.</p>
+    <label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite o nome" autocomplete="off" data-input="cifind"></label>
+    <div class="list ci-pick">${xs.map(m => `<button class="card ci-pick-i" data-act="ci-add-go" data-id="${esc(m.id)}" data-n="${esc(normTxt(m.name))}"><div class="card-main"><div class="card-t">${esc(m.name)}</div></div><span class="small tap">Fazer check-in ›</span></button>`).join('')}</div>`, { date, time });
 }
 function ciNames(names, admin) {
   const top = { diamond: 0, gold: 1, silver: 2 }, tOf = n => monthBoard().byName.get(n), r = n => top[tOf(n)?.[0]] ?? 3;
@@ -3736,6 +3746,10 @@ const ACT = {
     await loadAll(); render(); sheetMember(memById(m.id)); toast('Pagamento desfeito');
   }),
   'modal-ok': () => { document.querySelector('.pay-modal')?.remove(); },
+  'ci-add': el => sheetCiAdd(el.dataset.d, el.dataset.time),
+  'ci-add-go': el => guard(async () => { const { date, time } = S.ctx, member_id = el.dataset.id, nm = fName(memById(member_id)?.name);
+    if (!confirm(`Fazer check-in para ${nm} na aula das ${time} (${fmtShort(date).slice(0, 5)})?`)) return;
+    await DB.insert('checkins', { member_id, date, time }); closeSheet(); await refresh(); toast(`Check-in feito para ${nm} ✓`); }),
   'ci-noshow': el => guard(async () => { const c = S.checkins.find(x => x.id === el.dataset.id); if (!c) return;
     if (!confirm(`${memById(c.member_id)?.name || 'Aluno'} fez check-in e não veio?\n\nO check-in deixa de contar presença e ponto no ranking oficial.`)) return;
     await DB.update('checkins', c.id, { no_show: true }); await refresh(); toast('Marcado: não veio'); }),
@@ -4217,6 +4231,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset?.input === 'evofind') { const sel = e.target.parentElement.querySelector('select'), v = e.target.value; if (!sel) return;
     sel.innerHTML = evoOptions(v, normTxt(v) ? '' : S.evoMember); const real = [...sel.options].filter(o => o.value);
     if (real.length === 1) { S.evoMember = real[0].value; render(); } return; }
+  if (e.target.dataset?.input === 'cifind') { const q = normTxt(e.target.value); document.querySelectorAll('#sheet .ci-pick-i').forEach(b => { b.style.display = !q || b.dataset.n.includes(q) ? '' : 'none'; }); return; }
   if (e.target.dataset?.input === 'movesum') { movesSum(e.target.closest('details')); return; }
   if (e.target.dataset?.input === 'athfind') { const sel = e.target.closest('form')?.querySelector('[name=member_id]'); if (sel) sel.innerHTML = athOptions(e.target.value, sel.value); return; }
   if (e.target.dataset?.input !== 'load' || !$('#lf')) return;
