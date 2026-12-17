@@ -711,3 +711,8 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 
 .seg.stack.emp5{flex-wrap:wrap}
 .seg.stack.emp5 button{flex:1 1 30%}
+.ci-adm{display:flex;flex-direction:column;gap:2px}
+.ci-adm-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:14px}
+.ci-adm-row.off span{color:var(--muted);text-decoration:line-through}
+.ci-ns{border:0;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:600;background:rgba(217,58,43,.14);color:#ff6b5e;cursor:pointer;white-space:nowrap}
+.ci-ns.undo{background:rgba(255,255,255,.08);color:var(--ink)}

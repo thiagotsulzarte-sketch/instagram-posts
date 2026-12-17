@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 155;
+const APP_VERSION = 156;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -394,6 +394,7 @@ const nameCmp = (a, b) => nameKey(a.name).localeCompare(nameKey(b.name), 'pt-BR'
 async function loadAll() {
   const res = await Promise.all(TABLES.map(t => DB.all(t).catch(err => OPTIONAL.has(t) ? [] : Promise.reject(err))));
   TABLES.forEach((t, i) => { S[t] = res[i]; });
+  S.ciNoShow = (S.checkins || []).filter(c => c.no_show); S.checkins = (S.checkins || []).filter(c => !c.no_show); // "não veio" não conta presença
   S.loadedKey = releaseKey();
   S.ciCounts = {}; S.ciNames = {};
   S.members.sort((a, b) => (b.id === S.me?.id) - (a.id === S.me?.id) || nameCmp(a, b)); // você primeiro, depois em ordem alfabética
@@ -1478,6 +1479,15 @@ const tm = (mid, name) => { const b = monthBoard(), t = mid ? b.by.get(mid)?.t :
 const iAmDiamond = () => !!S.me && monthBoard().by.get(S.me.id)?.t?.[0] === 'diamond';
 const canSeeWod = date => wodReleased(date) || iAmDiamond();
 /** Lista do check-in: Diamante, Ouro e Prata primeiro e com fundo colorido; o resto continua simples. */
+/** Coach: quem fez check-in na aula, com botão "Não veio" (depois que a aula começou) e a lista de quem foi tirado. */
+function ciAdminList(date, time, names) {
+  const started = date < todayStr() || (date === todayStr() && time <= nowHM());
+  const cs = S.checkins.filter(c => c.date === date && c.time === time).sort((a, b) => nameCmp(memById(a.member_id) || {}, memById(b.member_id) || {}));
+  const ns = (S.ciNoShow || []).filter(c => c.date === date && c.time === time);
+  if (!started) return `<div class="names">${names.length ? ciNames(names, true) : '<span class="small">Ninguém fez check-in.</span>'}</div>`;
+  return `<div class="names ci-adm">${cs.length ? cs.map(c => `<div class="ci-adm-row"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns" data-act="ci-noshow" data-id="${esc(c.id)}">🚫 Não veio</button></div>`).join('') : '<span class="small">Ninguém fez check-in.</span>'}
+    ${ns.length ? `<div class="small muted" style="margin-top:8px">Marcados como não veio:</div>${ns.map(c => `<div class="ci-adm-row off"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns undo" data-act="ci-noshow-undo" data-id="${esc(c.id)}">Desfazer</button></div>`).join('')}` : ''}</div>`;
+}
 function ciNames(names, admin) {
   const top = { diamond: 0, gold: 1, silver: 2 }, tOf = n => monthBoard().byName.get(n), r = n => top[tOf(n)?.[0]] ?? 3;
   return [...names].map((n, i) => ({ n, i })).sort((a, b) => r(a.n) - r(b.n) || a.i - b.i).map(({ n }) => {
@@ -1964,7 +1974,7 @@ function checkinView() {
       : (S.ciNames?.[date]?.[s.time] || (mine ? [S.me.name] : []));
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
       <div class="card-main">${s.extra ? `<div class="small" style="color:var(--gold)">🆕 Aula extra${s.note ? ` · ${esc(s.note)}` : ''}</div>` : ''}<div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
-      ${admin ? `<div class="names">${names.length ? ciNames(names, true) : '<span class="small">Ninguém fez check-in.</span>'}</div>`
+      ${admin ? ciAdminList(date, s.time, names)
         : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === t && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${ciNames(names)}</div>`
         : date === t && !isClosed ? '<div class="names"><span class="small">Ninguém marcou ainda. Seja o primeiro! 💪</span></div>' : ''}</div>`;
   }).join('')}</div>`;
@@ -3716,6 +3726,10 @@ const ACT = {
     await loadAll(); render(); sheetMember(memById(m.id)); toast('Pagamento desfeito');
   }),
   'modal-ok': () => { document.querySelector('.pay-modal')?.remove(); },
+  'ci-noshow': el => guard(async () => { const c = S.checkins.find(x => x.id === el.dataset.id); if (!c) return;
+    if (!confirm(`${memById(c.member_id)?.name || 'Aluno'} fez check-in e não veio?\n\nO check-in deixa de contar presença e ponto no ranking oficial.`)) return;
+    await DB.update('checkins', c.id, { no_show: true }); await refresh(); toast('Marcado: não veio'); }),
+  'ci-noshow-undo': el => guard(async () => { await DB.update('checkins', el.dataset.id, { no_show: false }); await refresh(); toast('Desfeito ✓'); }),
   'go-alerts': () => { S.tab = 'checkin'; S.ciMode = 'freq'; S.view = null; render(); scrollTo(0, 0); },
   contacted: el => guard(async () => {
     await DB.update('members', el.dataset.id, { contacted_at: todayStr() });
