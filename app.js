@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 171;
+const APP_VERSION = 172;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2404,11 +2404,17 @@ function cardioBlock(mid, own, from, to, nTrain, perTxt) {
     <div class="tr-pie-leg"><div><i style="background:#3fb87a"></i>🏋️ Treinos no box<b>${hm(tMin)}</b></div><div><i style="background:#e8a317"></i>🏃 Cardio<b>${hm(cMin)}</b></div>
     <div class="small muted">${perTxt[0].toUpperCase() + perTxt.slice(1)}${cMin ? ` · cardio em ${plural(days, 'dia')} · média ${hm(Math.round(cMin / days))} por dia` : ''}</div></div></div>`;
   if (xs.length) {
-    const kinds = Object.keys(CDK).map(k => [k, xs.filter(c => (c.kind || 'outro') === k).reduce((a, c) => a + Number(c.minutes), 0)]).filter(z => z[1]);
-    h += `<div class="tr-kinds">${kinds.map(([k, m]) => `<span>${CDK[k][0]} ${CDK[k][1]} <b>${hm(m)}</b></span>`).join('')}</div>
-      <div class="list">${xs.slice(0, 8).map(c => `<button class="card" ${own ? `data-act="cardio-edit" data-id="${esc(c.id)}"` : 'disabled'}><span class="ach-ic">${(CDK[c.kind] || CDK.outro)[0]}</span><div class="card-main"><div class="card-t">${(CDK[c.kind] || CDK.outro)[1]}</div><div class="card-s">${WEEKDAYS[new Date(c.date + 'T12:00').getDay()]}, ${fmtShort(c.date).slice(0, 5)}</div></div><div class="card-v"><b>${hm(Number(c.minutes))}</b></div></button>`).join('')}</div>`;
+    const kinds = Object.keys(CDK).map(k => { const ks = xs.filter(c => (CDK[c.kind] ? c.kind : 'outro') === k); return { k, n: ks.length, min: ks.reduce((a, c) => a + Number(c.minutes), 0), last: ks[0]?.date }; }).filter(z => z.n).sort((a, b) => b.min - a.min);
+    h += `<div class="list" style="margin-top:10px">${kinds.map(z => `<button class="card" data-act="cardio-kind" data-k="${z.k}" data-m="${esc(mid)}" data-f="${esc(from)}"><span class="ach-ic">${CDK[z.k][0]}</span><div class="card-main"><div class="card-t">${CDK[z.k][1]}</div><div class="card-s">${plural(z.n, 'vez', 'vezes')} · última ${fmtShort(z.last).slice(0, 5)}</div></div><div class="card-v"><b>${hm(z.min)}</b></div><span class="chev">›</span></button>`).join('')}</div>`;
   }
   return h;
+}
+/** Detalhes de um tipo de cardio: cada dia lançado (toque para editar). */
+function sheetCardioKind(k, mid, from) {
+  const own = mid === S.me.id, xs = (S.cardio_logs || []).filter(c => c.member_id === mid && c.date >= from && (CDK[c.kind] ? c.kind : 'outro') === k).sort((a, b) => b.date.localeCompare(a.date));
+  if (!xs.length) return closeSheet();
+  openSheet(`${sheetHead(`${CDK[k][0]} ${CDK[k][1]}`, `${hm(xs.reduce((a, c) => a + Number(c.minutes), 0))} em ${plural(xs.length, 'vez', 'vezes')}`)}
+    <div class="list">${xs.map(c => `<button class="card" ${own ? `data-act="cardio-edit" data-id="${esc(c.id)}"` : 'disabled'}><div class="card-main"><div class="card-t">${WEEKDAYS[new Date(c.date + 'T12:00').getDay()]}, ${fmtShort(c.date).slice(0, 5)}</div></div><div class="card-v"><b>${hm(Number(c.minutes))}</b></div>${own ? '<span class="chev">›</span>' : ''}</button>`).join('')}</div>`, {});
 }
 function sheetCardio(c) {
   const mins = [15, 20, 30, 40, 45, 60], cur = c ? Number(c.minutes) : 30;
@@ -4074,6 +4080,7 @@ const ACT = {
   'trial-del': el => guard(async () => { if (!confirm('Apagar esta aula experimental? Apagado não volta.')) return; await DB.remove('trials', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
   'trial-msg': () => sheetTrialMsg(),
   'cardio-new': () => sheetCardio(null),
+  'cardio-kind': el => sheetCardioKind(el.dataset.k, el.dataset.m, el.dataset.f),
   'cardio-edit': el => { const c = (S.cardio_logs || []).find(x => x.id === el.dataset.id); if (c) sheetCardio(c); },
   'cardio-del': el => guard(async () => { if (!confirm('Apagar este cardio?')) return; await DB.remove('cardio_logs', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
   'ref-open': el => sheetRef(el.dataset.id),
