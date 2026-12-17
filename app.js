@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 164;
+const APP_VERSION = 165;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1584,7 +1584,7 @@ function challengeCard() {
   if (open) {
     h += `<div class="ch-scale">Níveis: ${scaleTxt(n)} desafios completos</div>`;
     h += `<div class="ch-grid${admin ? ' coach' : ''}">${cs.map(c => { if (admin) { const r = chBoard(c), d = r.filter(x => x.ok >= c.goal).length; return chMini(c, 0, 0).replace(/<span class="ch-mv">.*?<\/span>/, `<span class="ch-mv">${plural(d, 'completou', 'completaram')}${c.weekday != null ? ` · ${WD_PL[c.weekday].slice(0, 3)}` : ''}</span>`); } const { ok, pend } = chMine(c, S.me.id); return chMini(c, ok, pend); }).join('')}</div>`;
-    h += admin ? '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="ch-admin">📊 Painel dos desafios</button><button class="btn sm ghost" data-act="ch-list">Gerenciar</button></div>' : '<div class="small ch-foot">Faça no box, com o coach vendo, e lance aqui. O coach confirma e conta ✅</div>';
+    h += admin ? '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" data-act="ch-admin">📊 Painel dos desafios</button><button class="btn sm ghost" data-act="ch-list">⚙️ Gerenciar</button></div>' : '<div class="small ch-foot">Faça no box, com o coach vendo, e lance aqui. O coach confirma e conta ✅</div>';
   }
   return h + '</div>';
 }
@@ -1616,7 +1616,7 @@ function chYearRanking() {
 function chAdminView() {
   if (!coach()) { S.view = null; return wodsView(); }
   const cs = chActive(), n = cs.length, b = monthBoard(), mode = S.chMode || '';
-  let h = `<div class="row"><h1 class="h1">Desafios</h1><span class="spacer"></span><button class="btn sm ghost" data-act="ch-list">Gerenciar</button></div>`;
+  let h = `<div class="row"><h1 class="h1">Desafios</h1><span class="spacer"></span><button class="btn sm ghost" data-act="ch-list">⚙️ Gerenciar</button></div>`;
   if (!cs.length) return h + '<div class="empty">Nenhum desafio rolando agora.<br><button class="btn" style="margin-top:12px" data-act="ch-gen">🎲 Gerar desafios do mês</button></div>';
   const pend = chPend().length;
   h += seg('chMode', [['', '🏅 Ranking'], ['chal', '🎯 Desafios'], ['hist', `📋 Lançados${pend ? ` · ${pend}` : ''}`]]);
@@ -1766,8 +1766,26 @@ function sheetChList() {
   const cur = chActive().length, nextHas = S.challenges.some(c => c.start_date > t);
   openSheet(`${sheetHead('🎯 Desafios', 'São ~10 desafios simples por mês. O nível de cada aluno vem de quantos ele completar.')}
     ${!cur || !nextHas ? `<button class="btn wide" style="margin-bottom:8px" data-act="ch-gen">🎲 Gerar 10 desafios ${cur ? 'do próximo mês' : 'do mês'} (${fmtShort(nc.start).slice(0, 5)} a ${fmtShort(nc.end).slice(0, 5)})</button>` : ''}
+    ${chCycles().map(g => `<button class="ch-rules" data-act="ch-cycle" data-s="${esc(g.start)}"><span class="ach-ic">⚙️</span><div class="card-main"><div class="card-t">Regras gerais ${g.start > t ? 'do próximo ciclo' : 'do mês'}</div><div class="card-s">${plural(g.n, 'desafio')} · ${fmtShort(g.start).slice(0, 5)} a ${fmtShort(g.end).slice(0, 5)}</div></div><span class="small tap">editar ›</span></button>`).join('')}
     <button class="btn ghost wide" style="margin-bottom:12px" data-act="ch-edit">+ Criar um desafio à mão</button>
     <div class="list">${cs.map(c => `<button class="card" data-act="ch-open" data-id="${esc(c.id)}"><span class="ach-ic">${esc(c.emoji || '🎯')}</span><div class="card-main"><div class="card-t">${esc(c.title)} · ${nf(c.goal)} ${chU(c)}</div><div class="card-s">${fmtShort(c.start_date)} a ${fmtShort(c.end_date)}</div></div><div class="card-v">${c.end_date < t ? pill('eq', 'Encerrado') : c.start_date > t ? pill('blue', 'Em breve') : pill('up', 'Rolando')}</div></button>`).join('') || '<div class="empty">Nenhum desafio ainda.</div>'}</div>`);
+}
+/** Ciclos rolando ou por vir (desafios que começam no mesmo dia). */
+function chCycles() {
+  const t = todayStr(), o = {};
+  S.challenges.filter(c => c.end_date >= t).forEach(c => { const g = o[c.start_date] ||= { start: c.start_date, end: c.end_date, n: 0 }; g.n++; if (c.end_date > g.end) g.end = c.end_date; });
+  return Object.values(o).sort((a, b) => a.start.localeCompare(b.start));
+}
+/** Regras gerais do ciclo: muda o início e o fim de todos os desafios de uma vez. */
+function sheetChCycle(start) {
+  const g = chCycles().find(x => x.start === start); if (!g) return sheetChList();
+  openSheet(`${sheetHead('⚙️ Regras gerais', `Vale para os ${g.n} desafios deste ciclo de uma vez. Os lançamentos dos alunos continuam.`)}
+    <form data-form="chcycle" novalidate>
+      <div class="two"><label class="f">Começa<input type="date" name="start" value="${esc(g.start)}" required></label><label class="f">Termina<input type="date" name="end" value="${esc(g.end)}" required></label></div>
+      <p class="small muted">Se terminar antes, o ranking do mês fecha nessa data e o nível de cada aluno fica guardado.</p>
+      <button class="btn wide">Salvar</button>
+      <button type="button" class="btn ghost wide" style="margin-top:10px" data-act="ch-list">Voltar</button>
+    </form>`, { chCycle: g });
 }
 /** Sorteia 10 do banco, sem repetir os do último ciclo. */
 /** Sorteia 10 do banco (8 normais + 2 de dia fixo), sem repetir os do último ciclo, e abre para o coach revisar. */
@@ -3864,6 +3882,7 @@ const ACT = {
   'ch-entry': el => sheetChEntry(S.challenges.find(x => x.id === el.dataset.id), el.dataset.m),
   'ch-list': () => sheetChList(),
   'ch-gen': () => genChallenges(),
+  'ch-cycle': el => sheetChCycle(el.dataset.s),
   'fiz-fill': el => { const i = document.querySelector('form[data-form=chentry] [name=amount]'); if (i) { i.value = el.dataset.v; i.focus(); } },
   'gen-swap': el => { const g = genSync(), i = +el.dataset.i, cur = g.list[i], used = new Set(g.list.map(c => normTxt(c.title)));
     if (cur.unit === 'vez') { const q = CH_POOL_QUICK.filter(p => !used.has(normTxt(p[0]))); if (!q.length) return toast('Não tem mais relâmpagos');
@@ -4168,6 +4187,13 @@ const FORM = {
     if (!row.title) throw new Error('Dê um título para a notícia');
     if (newsEdit) await DB.update('news', newsEdit.id, row); else await DB.insert('news', row);
     closeSheet(); await refresh(); toast(newsEdit ? 'Notícia salva' : '📣 Notícia publicada! Todos já veem');
+  },
+  async chcycle(fd) {
+    const g = S.ctx.chCycle, start = fd.get('start'), end = fd.get('end');
+    if (!start || !end || end < start) throw new Error('Confira as datas');
+    const xs = S.challenges.filter(c => c.start_date === g.start && c.end_date >= todayStr());
+    for (const c of xs) await DB.update('challenges', c.id, { start_date: start, end_date: end });
+    await refresh(); toast(`✓ ${plural(xs.length, 'desafio')} agora de ${fmtShort(start).slice(0, 5)} a ${fmtShort(end).slice(0, 5)}`); sheetChList();
   },
   async challenge(fd) {
     const { chEdit } = S.ctx, num = k => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };
