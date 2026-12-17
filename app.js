@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 158;
+const APP_VERSION = 159;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -356,12 +356,13 @@ function demoBackend() {
         return xs.map((m, i) => ({ member_id: m.id, name: m.name, n: m.ach_count, pos: xs.findIndex(q => q.ach_count === m.ach_count) + 1, rn: i })).filter(r => r.rn < 10 || r.member_id === meId); }
       if (fn === 'participation_ranking') { const f = a.p_from || '', t = todayStr(), ok = d => d && d >= f;
         const rows = D.members.filter(m => m.active && (!a.p_sex || m.sex === a.p_sex)).map(m => {
-          const ci = D.checkins.filter(c => c.member_id === m.id && c.date <= t && ok(c.date)).length;
+          const evs = new Set((D.news || []).map(n => n.event_date).filter(Boolean)), cs = D.checkins.filter(c => c.member_id === m.id && !c.no_show && c.date <= t && ok(c.date));
+          const ev = cs.filter(c => evs.has(c.date)).length, ci = cs.filter(c => !evs.has(c.date) && new Date(c.date + 'T12:00').getDay() % 6 !== 0).length;
           const sc = D.wod_results.filter(r => r.member_id === m.id && ok(D.wods.find(w => w.id === r.wod_id)?.date)).length;
           const ch = D.challenges.filter(c => { const by = {}; D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === m.id && e.status !== 'rejected' && e.status !== 'pending').forEach(e => { by[e.date] = (by[e.date] || 0) + Number(e.amount); });
             return Object.entries(by).some(([d, v]) => v >= c.goal && ok(d)); }).length;
           const pr = D.pr_results.filter(r => r.member_id === m.id && r.event_id && ok(D.pr_events.find(e => e.id === r.event_id)?.date)).length;
-          return { member_id: m.id, name: m.name, ci, sc, ch, pr, pts: ci + sc + ch + pr }; }).sort((x, y) => y.pts - x.pts || x.name.localeCompare(y.name));
+          return { member_id: m.id, name: m.name, ci, ev, sc, ch, pr, pts: ci + 2 * ev + sc + ch + pr }; }).sort((x, y) => y.pts - x.pts || x.name.localeCompare(y.name));
         const ps = [...new Set(rows.map(r => r.pts))]; return rows.map(r => ({ ...r, pos: ps.indexOf(r.pts) + 1 })); }
       if (fn === 'mark_ach_seen') { const m = D.members.find(x => x.id === meId); if (m) m.ach_seen = [...new Set([...(m.ach_seen || []), ...a.p_keys])]; return null; }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
@@ -1302,13 +1303,13 @@ async function ptLoad(force) {
 function partRankView() {
   S.ptPer ||= 'mes'; if (S.ptSex == null) S.ptSex = '';
   const k = `${S.ptPer}|${S.ptSex}`, xs = S.ptRank?.[k];
-  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR.</p>${seg('ptPer', PT_PER)}${seg('ptSex', SEX_SEG)}`;
+  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR. 📣 Dia de evento vale 2 pontos.</p>${seg('ptPer', PT_PER)}${seg('ptSex', SEX_SEG)}`;
   if (!xs) { ptLoad(); return h + '<div class="empty">Carregando…</div>'; }
   if (!xs.length) return h + '<div class="empty">Ninguém pontuou ainda neste período.</div>';
   const me = S.me.id, my = xs.find(r => r.member_id === me), admin = coach();
-  if (my) h += `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você tem ${plural(my.pts, 'ponto')}</b><div class="small">✅ ${my.ci} · 📝 ${my.sc} · 🎯 ${my.ch} · 💪 ${my.pr}</div></div></div>`;
+  if (my) h += `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você tem ${plural(my.pts, 'ponto')}</b><div class="small">✅ ${my.ci}${my.ev ? ` · 📣 ${my.ev}×2` : ''} · 📝 ${my.sc} · 🎯 ${my.ch} · 💪 ${my.pr}</div></div></div>`;
   const row = r => { const you = r.member_id === me;
-    return `<div class="ch-rk-row${you ? ' me' : ''}"${admin ? ` data-act="open-member" data-id="${esc(r.member_id)}" style="cursor:pointer"` : ''}><span class="idx">${r.pos <= 3 && r.pts ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : admin ? r.name : shortName(nameKey(r.name)))}${admin ? `<span class="small muted" style="display:block">✅ ${r.ci} · 📝 ${r.sc} · 🎯 ${r.ch} · 💪 ${r.pr}</span>` : ''}</span><b>${r.pts}</b></div>`; };
+    return `<div class="ch-rk-row${you ? ' me' : ''}"${admin ? ` data-act="open-member" data-id="${esc(r.member_id)}" style="cursor:pointer"` : ''}><span class="idx">${r.pos <= 3 && r.pts ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : admin ? r.name : shortName(nameKey(r.name)))}${admin ? `<span class="small muted" style="display:block">✅ ${r.ci}${r.ev ? ` · 📣 ${r.ev}×2` : ''} · 📝 ${r.sc} · 🎯 ${r.ch} · 💪 ${r.pr}</span>` : ''}</span><b>${r.pts}</b></div>`; };
   const top = xs.filter(r => r.pos <= 10), out = my && !top.includes(my);
   return h + `<div class="group">🏆 Top 10</div><div class="ch-rank">${top.map(row).join('')}${out ? `<div class="rk-gap">···</div>${row(my)}` : ''}</div><p class="small muted center">Aparecem todos do 1º ao 10º lugar${my ? ' e a sua posição' : ''}. Quem empata em pontos divide a mesma posição. Quanto mais você participa, mais pontos. 💪</p>`;
 }
@@ -1531,7 +1532,7 @@ function sheetNewsEdit(n) {
     <form data-form="news" novalidate>
       <div class="two" style="grid-template-columns:72px 1fr"><label class="f">Emoji<input name="emoji" value="${esc(n?.emoji || '📣')}" maxlength="4"></label>
       <label class="f">Título<input name="title" value="${esc(n?.title || '')}" maxlength="120" placeholder="Ex.: Dia da Murph" required></label></div>
-      <label class="f">Data do evento <small class="muted">(opcional)</small><input type="date" name="event_date" value="${esc(n?.event_date || '')}"></label>
+      <label class="f">Data do evento <small class="muted">(opcional)</small><input type="date" name="event_date" value="${esc(n?.event_date || '')}"><small class="muted">📣 Com data, vira evento: quem fizer check-in nesse dia ganha 2 pontos no ranking oficial.</small></label>
       <label class="f">Detalhes <small class="muted">(opcional)</small><textarea name="body" rows="4" maxlength="1000" placeholder="Horário, o que levar, como se inscrever…">${esc(n?.body || '')}</textarea></label>
       <button class="btn wide">${n ? 'Salvar' : 'Publicar notícia'}</button>
     </form>`, { newsEdit: n || null });
