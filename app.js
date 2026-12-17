@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 169;
+const APP_VERSION = 170;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -497,7 +497,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay', 'ptPer', 'ptSex'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay', 'ptPer', 'ptSex', 'trPer'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -805,10 +805,11 @@ function evoTarget() {
 
 function evoView() {
   const mid = evoTarget(), admin = coach(), comp = S.evoMode === 'comp';
-  let h = `<div class="row"><h1 class="h1">Evolução</h1><span class="spacer"></span>${comp ? '<button class="btn sm" data-act="comp-new">+ Competição</button>' : S.evoMode === 'skills' || S.evoMode === 'corpo' ? '' : `<button class="btn sm" data-act="add-old" data-member="${esc(mid)}">+ Adicionar PR</button>`}</div>`;
+  let h = `<div class="row"><h1 class="h1">Evolução</h1><span class="spacer"></span>${comp ? '<button class="btn sm" data-act="comp-new">+ Competição</button>' : S.evoMode === 'skills' || S.evoMode === 'corpo' || S.evoMode === 'treinos' ? '' : `<button class="btn sm" data-act="add-old" data-member="${esc(mid)}">+ Adicionar PR</button>`}</div>`;
   if (S.evoMode == null) S.evoMode = '';
-  h += seg('evoMode', [['', '<i>📈</i>PRs'], ['skills', '<i>🏅</i>Conquistas'], ['comp', '<i>🏆</i>Competições'], ['corpo', '<i>⚖️</i>Corpo e movimento']]).replace('class="seg"', 'class="seg stack"');
+  h += seg('evoMode', [['', '<i>📈</i>PRs'], ['treinos', '<i>🏋️</i>Treinos'], ['skills', '<i>🏅</i>Conquistas'], ['comp', '<i>🏆</i>Competições'], ['corpo', '<i>⚖️</i>Corpo e movimento']]).replace('class="seg"', 'class="seg stack emp5"');
   if (S.evoMode === 'corpo') return h + bodyView(admin);
+  if (S.evoMode === 'treinos') return h + (admin ? `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>` : '') + trainView(mid, !admin || mid === S.me.id);
   if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
   if (S.evoMode === 'skills' && !admin) { h += seg('achTab', [['', '🏅 Minhas'], ['rk', '🏆 Conquistas'], ['part', '⭐ Oficial']]); if (S.achTab === 'rk') return h + achRankView(); if (S.achTab === 'part') return h + partRankView(); }
   if (S.evoMode === 'skills' && admin) { h += seg('achTab', [['', '🏅 Conquistas'], ['part', '⭐ Ranking oficial']]); if (S.achTab === 'part') return h + partRankView(); }
@@ -2328,6 +2329,62 @@ function weeksStreak(mid) {
   let n = 0, d = new Date(wk(todayStr()) + 'T12:00'); if (!set.has(dstr(d))) d.setDate(d.getDate() - 7);
   while (set.has(dstr(d))) { n++; d.setDate(d.getDate() - 7); }
   return n;
+}
+/* ---- Evolução > Treinos: análise dos treinos (presença, RX, fechou, sensações, comparação) ---- */
+const TR_TYPES = { tempo: ['⏱', 'Por tempo'], rounds: ['🔁', 'AMRAP'], reps: ['🔢', 'Repetições'], kg: ['🏋️', 'Força / carga'], feito: ['✅', 'Sem score'], metros: ['📏', 'Distância'], hold: ['⏳', 'Sustentar'] };
+/** Números de um período: check-ins, presença, scores, RX, fechou e sensações. */
+function trainStats(mid, from, to) {
+  const ci = new Set(S.checkins.filter(c => c.member_id === mid && c.date >= from && c.date <= to).map(c => c.date));
+  const rs = S.wod_results.filter(r => r.member_id === mid).map(r => ({ r, w: wodById(r.wod_id) })).filter(x => x.w && x.w.date >= from && x.w.date <= to);
+  const rxable = rs.filter(x => x.w.score_type !== 'feito'), finable = rs.filter(x => askFin(x.w) || (x.w.score_type === 'feito' && Number(x.r.value) > 0));
+  const closed = x => x.w.score_type === 'feito' ? Number(x.r.value) === 1 : !!x.r.finished;
+  const feels = rs.filter(x => x.r.feel), rpes = rs.filter(x => x.r.rpe);
+  const pct = (a, b) => b ? Math.round(a / b * 100) : null;
+  return { n: ci.size, pres: presence(mid, from, to), scores: rs.length, rs,
+    rx: rxable.filter(x => x.r.rx).length, rxN: rxable.length, rxPct: pct(rxable.filter(x => x.r.rx).length, rxable.length),
+    fin: finable.filter(closed).length, finN: finable.length, finPct: pct(finable.filter(closed).length, finable.length), closed,
+    feel: [4, 3, 2, 1].map(k => [k, feels.filter(x => x.r.feel === k).length]), feelN: feels.length, goodPct: pct(feels.filter(x => x.r.feel >= 3).length, feels.length),
+    rpe: rpes.length ? rpes.reduce((a, x) => a + x.r.rpe, 0) / rpes.length : null };
+}
+function trainView(mid, own) {
+  if (!S.trPer) S.trPer = '30';
+  const t = todayStr(), per = S.trPer, m = memById(mid), voc = own ? 'você' : fName(m?.name);
+  const len = per === 'ano' ? null : Number(per), from = per === 'ano' ? t.slice(0, 4) + '-01-01' : addDays(-(len - 1));
+  const pTo = per === 'ano' ? `${+t.slice(0, 4) - 1}${t.slice(4)}` : addDays(-len), pFrom = per === 'ano' ? `${+t.slice(0, 4) - 1}-01-01` : addDays(-(2 * len - 1));
+  const a = trainStats(mid, from, t), b = trainStats(mid, pFrom, pTo), perTxt = per === 'ano' ? `em ${t.slice(0, 4)}` : per === '30' ? 'nos últimos 30 dias' : 'nos últimos 3 meses';
+  const allCi = [...new Set(S.checkins.filter(c => c.member_id === mid && c.date <= t).map(c => c.date))].sort();
+  let h = seg('trPer', [['30', '30 dias'], ['90', '3 meses'], ['ano', `Ano ${t.slice(0, 4)}`]]);
+  // investimento na saúde
+  h += `<div class="tr-hero"><div class="tr-hero-n">${a.n}<small>${a.n === 1 ? ' treino' : ' treinos'}</small></div>
+    <div class="tr-hero-t">${own ? 'Você investiu' : `${esc(voc)} investiu`} <b>${plural(a.n, 'hora', 'horas')}</b> ${own ? 'na sua saúde' : 'na saúde'} ${perTxt}.</div>
+    <div class="tr-hero-s">${allCi.length ? `Desde ${MESES_LONGOS[+allCi[0].slice(5, 7) - 1]} de ${allCi[0].slice(0, 4)}: <b>${plural(allCi.length, 'treino')}</b>. ` : ''}Cada treino é um depósito na conta da saúde: mais energia, força e qualidade de vida. 💚</div></div>`;
+  if (!a.n && !a.scores) return h + `<div class="empty">Nenhum treino ${perTxt}.${own ? ' Bora começar? Cada treino conta! 💪' : ''}</div>`;
+  const tile = (v, lb, sub) => `<div class="stat"><div class="num">${v}</div><div class="small">${lb}</div>${sub ? `<div class="small muted">${sub}</div>` : ''}</div>`;
+  h += `<div class="stats st3">${tile(a.pres.pct + '%', 'presença', `${a.pres.came} de ${a.pres.days} aulas`)}${tile(a.pres.miss, a.pres.miss === 1 ? 'falta' : 'faltas', a.pres.miss ? '' : 'nenhuma 👏')}${tile(a.scores, a.scores === 1 ? 'score lançado' : 'scores lançados')}
+    ${tile(a.rxPct == null ? '–' : a.rxPct + '%', 'feitos RX', a.rxN ? `${a.rx} de ${a.rxN}` : '')}${tile(a.finPct == null ? '–' : a.finPct + '%', 'treinos fechados', a.finN ? `${a.fin} de ${a.finN}` : '')}${tile(a.rpe == null ? '–' : num1(a.rpe) + '<small style="font-size:13px">/10</small>', 'esforço médio', '')}</div>`;
+  // sensações
+  if (a.feelN) h += `<div class="group">Como ${own ? 'você se sentiu' : 'se sentiu'}</div><div class="kcard tr-feel">${a.feel.map(([k, n]) => `<div class="tr-fr"><span>${FEEL[k][0]} ${FEEL[k][1]}</span>${meter(n, a.feelN, k >= 3 ? C_IN : k === 2 ? '#8a8f98' : '#e8a317')}<b>${n}</b></div>`).join('')}</div>
+    <p class="small">${feelMsg(a.rs.filter(x => x.r.feel).sort((p, q) => q.w.date.localeCompare(p.w.date)).slice(0, 10), a.rpe)}</p>`;
+  else if (own) h += '<p class="small muted">Dica: ao lançar o score, marque como se sentiu (😫 cansado até 🔥 voando). Assim aparece aqui a sua evolução de energia.</p>';
+  // tipos de treino
+  const types = {}; a.rs.forEach(x => { const k = TR_TYPES[x.w.score_type] ? x.w.score_type : 'reps', o = types[k] ||= { n: 0, rx: 0, fin: 0, finN: 0 }; o.n++; o.rx += !!x.r.rx && x.w.score_type !== 'feito'; if (askFin(x.w) || x.w.score_type === 'feito') { o.finN++; o.fin += a.closed(x); } });
+  const tk = Object.keys(types).sort((p, q) => types[q].n - types[p].n);
+  if (tk.length) h += `<div class="group">Por tipo de treino</div><div class="list">${tk.map(k => { const o = types[k]; return `<div class="card"><span class="ach-ic">${TR_TYPES[k][0]}</span><div class="card-main"><div class="card-t">${TR_TYPES[k][1]}</div>
+      <div class="card-s">${[k !== 'feito' ? `${o.rx} RX` : '', o.finN ? `fechou ${o.fin} de ${o.finN}` : ''].filter(Boolean).join(' · ')}</div></div><div class="card-v"><b>${o.n}</b><div class="small">${o.n === 1 ? 'treino' : 'treinos'}</div></div></div>`; }).join('')}</div>`;
+  // comparação com o período anterior
+  const cmp = (lb, x, y, suf = '') => { const d = x == null || y == null ? null : x - y; return `<div class="tr-cmp-r"><span>${lb}</span><span class="muted">${y == null ? '–' : y + suf}</span><span>→</span><b>${x == null ? '–' : x + suf}</b><span class="tr-d ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d == null || d === 0 ? '=' : (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + suf}</span></div>`; };
+  h += `<div class="group">Comparando com ${per === 'ano' ? `o mesmo período de ${+t.slice(0, 4) - 1}` : 'o período anterior'}</div>
+    <div class="kcard tr-cmp">${cmp('🗓 Treinos', a.n, b.n)}${cmp('📊 Presença', a.pres.days ? a.pres.pct : null, b.pres.days ? b.pres.pct : null, '%')}${cmp('🏅 RX', a.rxPct, b.rxPct, '%')}${cmp('✅ Fechados', a.finPct, b.finPct, '%')}${cmp('🔥 Bem ou voando', a.goodPct, b.goodPct, '%')}</div>
+    <p class="small">${a.n > b.n ? `📈 ${own ? 'Você está' : esc(voc) + ' está'} treinando mais que antes. Isso é constância!` : a.n === b.n && a.n ? '👍 Mesmo ritmo do período anterior. Constância é tudo.' : b.n ? `💡 ${own ? 'Você treinou' : esc(voc) + ' treinou'} menos que no período anterior. Cada volta ao box já é uma vitória.` : ''}</p>`;
+  // mês a mês
+  const ms = monthKeys(6).map(k => { const e = `${k}-31` > t ? t : `${k}-31`, x = trainStats(mid, k + '-01', e); return { k, ...x }; }), mx = Math.max(1, ...ms.map(x => x.n));
+  h += `<div class="group">Mês a mês</div><div class="kcard tr-months"><div class="tr-mh"><span></span><span>Treinos</span><span>RX</span><span>Fechou</span><span>🔥🙂</span></div>${ms.map(x => `<div class="tr-mr"><span>${MESES[+x.k.slice(5) - 1]}</span><span class="tr-bar"><i style="width:${x.n / mx * 100}%"></i><b>${x.n}</b></span><span>${x.rxPct == null ? '–' : x.rxPct + '%'}</span><span>${x.finPct == null ? '–' : x.finPct + '%'}</span><span>${x.goodPct == null ? '–' : x.goodPct + '%'}</span></div>`).join('')}</div>`;
+  // treinos repetidos
+  const rp = repeats(mid);
+  if (rp.length) h += `<div class="group">Treinos repetidos: ${own ? 'sua' : 'a'} evolução</div><div class="list">${rp.slice(0, 6).map(x => { const p = x.hist[0], q = x.hist[1], sp = wodScore(p.w, p.r), sq = wodScore(q.w, q.r);
+    return `<button class="card" data-act="open-wod" data-id="${esc(p.w.id)}"><div class="card-main"><div class="card-t">${esc(p.w.title)}</div><div class="card-s">${fmtShort(q.w.date)}: ${esc(sq.v)} ${esc(sq.u)} → ${fmtShort(p.w.date)}: <b>${esc(sp.v)} ${esc(sp.u)}</b></div></div>
+      <div class="card-v"><span class="cmp-d ${x.d.tone}">${x.d.tone === 'up' ? '▲' : x.d.tone === 'down' ? '•' : '='} ${esc(x.d.txt)}</span></div></button>`; }).join('')}</div>`;
+  return h + `<p class="small muted" style="margin-top:14px">Tudo vem dos check-ins e dos scores lançados. ${own ? 'Quanto mais você lança, mais completa fica a sua análise.' : ''}</p>`;
 }
 function progressCard() {
   if (coach()) return '';
