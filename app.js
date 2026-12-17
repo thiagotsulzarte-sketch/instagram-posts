@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 162;
+const APP_VERSION = 163;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -354,7 +354,7 @@ function demoBackend() {
       if (fn === 'set_ach_counts') { const me = D.members.find(x => x.id === meId); Object.entries(a.p).forEach(([id, n]) => { const m = D.members.find(x => x.id === id); if (m && (me?.is_admin || id === meId)) m.ach_count = n; }); return null; }
       if (fn === 'ach_ranking') { const xs = D.members.filter(m => m.active && m.ach_count > 0 && (!a.p_sex || m.sex === a.p_sex)).sort((x, y) => y.ach_count - x.ach_count || x.name.localeCompare(y.name));
         return xs.map((m, i) => ({ member_id: m.id, name: m.name, n: m.ach_count, pos: xs.findIndex(q => q.ach_count === m.ach_count) + 1, rn: i })).filter(r => r.rn < 10 || r.member_id === meId); }
-      if (fn === 'participation_ranking') { const f = a.p_from || '', t = todayStr(), ok = d => d && d >= f;
+      if (fn === 'participation_ranking') { const f = a.p_from || '', t = todayStr(), e2 = a.p_to || '9999', ok = d => d && d >= f && d <= e2;
         const rows = D.members.filter(m => m.active && (!a.p_sex || m.sex === a.p_sex)).map(m => {
           const evs = new Set((D.news || []).map(n => n.event_date).filter(Boolean)), cs = D.checkins.filter(c => c.member_id === m.id && !c.no_show && c.date <= t && ok(c.date));
           const ev = cs.filter(c => evs.has(c.date)).length, ci = cs.filter(c => !evs.has(c.date) && new Date(c.date + 'T12:00').getDay() % 6 !== 0).length;
@@ -1294,16 +1294,34 @@ async function achRankLoad() {
 const SEX_SEG = [['', 'Geral'], ['M', '♂ Masculino'], ['F', '♀ Feminino']];
 /** Ranking oficial de participação: check-in, score, desafio completo e PR no dia de PR do coach (1 ponto cada). */
 const PT_PER = [['mes', 'Este mês'], ['ano', 'No ano'], ['tudo', 'Geral']];
-const ptFrom = per => { const t = todayStr(); return per === 'mes' ? t.slice(0, 8) + '01' : per === 'ano' ? t.slice(0, 5) + '01-01' : null; };
+const ptSet = () => S.app_settings?.[0] || {};
+const ptFrom = per => { const t = todayStr(); return per === 'periodo' ? ptSet().pt_from || null : per === 'mes' ? t.slice(0, 8) + '01' : per === 'ano' ? t.slice(0, 5) + '01-01' : null; };
+const ptTo = per => per === 'periodo' ? ptSet().pt_to || null : null;
 async function ptLoad(force) {
-  const k = `${S.ptPer}|${S.ptSex}`; if (!force && S.ptRank?.[k]) return;
-  try { const r = (await DB.rpc('participation_ranking', { p_from: ptFrom(S.ptPer), p_sex: S.ptSex || null })) || []; S.ptRank = { ...(S.ptRank || {}), [k]: r }; } catch { S.ptRank = { ...(S.ptRank || {}), [k]: [] }; }
+  const st = ptSet(), k = `${S.ptPer}|${S.ptSex}|${st.pt_from || ''}|${st.pt_to || ''}`; if (!force && S.ptRank?.[k]) return;
+  try { const r = (await DB.rpc('participation_ranking', { p_from: ptFrom(S.ptPer), p_sex: S.ptSex || null, p_to: ptTo(S.ptPer) })) || []; S.ptRank = { ...(S.ptRank || {}), [k]: r }; } catch { S.ptRank = { ...(S.ptRank || {}), [k]: [] }; }
   if (S.tab === 'evo' && S.evoMode === 'skills' && S.achTab === 'part') render();
+}
+function sheetPtPeriod() {
+  const st = ptSet();
+  openSheet(`${sheetHead('📅 Ranking por período', 'Desafio de 60 dias, 3 meses... Conta as mesmas regras do ranking oficial, só nesses dias.')}
+    <form data-form="ptper">
+      <label class="f">Nome do desafio<input name="pt_name" value="${esc(st.pt_name || '')}" placeholder="Ex.: Desafio Verão"></label>
+      <div class="two"><label class="f">De<input type="date" name="pt_from" value="${esc(st.pt_from || '')}" required></label><label class="f">Até<input type="date" name="pt_to" value="${esc(st.pt_to || '')}" required></label></div>
+      <p class="small muted">Os alunos veem esse ranking numa aba nova, com o nome do desafio e quantos dias faltam.</p>
+      <button class="btn wide">Salvar</button>
+      ${st.pt_from ? '<button type="button" class="btn ghost wide" style="margin-top:10px" data-act="pt-per-clear">Encerrar e tirar dos alunos</button>' : ''}
+    </form>`, {});
 }
 function partRankView() {
   S.ptPer ||= 'mes'; if (S.ptSex == null) S.ptSex = '';
-  const k = `${S.ptPer}|${S.ptSex}`, xs = S.ptRank?.[k];
-  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR. 📣 Check-in em dia de evento vale 2 pontos.</p>${seg('ptPer', PT_PER)}${seg('ptSex', SEX_SEG)}`;
+  const st = ptSet(), hasP = !!(st.pt_from && st.pt_to), admin0 = coach();
+  if (S.ptPer === 'periodo' && !hasP && !admin0) S.ptPer = 'mes';
+  const k = `${S.ptPer}|${S.ptSex}|${st.pt_from || ''}|${st.pt_to || ''}`, xs = S.ptRank?.[k];
+  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR. 📣 Check-in em dia de evento vale 2 pontos.</p>${seg('ptPer', hasP || admin0 ? [...PT_PER, ['periodo', hasP ? '🏁 Desafio' : '📅 Período']] : PT_PER)}${seg('ptSex', SEX_SEG)}`;
+  if (S.ptPer === 'periodo') { const t = todayStr(), left = hasP ? dDiff(t, st.pt_to) : 0, ini = hasP ? dDiff(t, st.pt_from) : 0;
+    h += hasP ? `<div class="pt-per"><b>🏁 ${esc(st.pt_name || 'Desafio')}</b><span>${fmtShort(st.pt_from).slice(0, 5)} a ${fmtShort(st.pt_to).slice(0, 5)} · ${ini > 0 ? `começa em ${plural(ini, 'dia')}` : left >= 0 ? (left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`) : 'encerrado'}</span>${admin0 ? '<button class="link" data-act="pt-per-edit">Alterar</button>' : ''}</div>` : '';
+    if (!hasP) return h + `<div class="empty">Escolha o período do desafio (ex.: 15/02 a 15/04). Os alunos passam a ver esse ranking como uma aba nova.<br><button class="btn sm" style="margin-top:10px" data-act="pt-per-edit">📅 Definir período</button></div>`; }
   if (!xs) { ptLoad(); return h + '<div class="empty">Carregando…</div>'; }
   if (!xs.length) return h + '<div class="empty">Ninguém pontuou ainda neste período.</div>';
   const me = S.me.id, my = xs.find(r => r.member_id === me), admin = coach();
@@ -3747,6 +3765,8 @@ const ACT = {
   }),
   'modal-ok': () => { document.querySelector('.pay-modal')?.remove(); },
   'ci-add': el => sheetCiAdd(el.dataset.d, el.dataset.time),
+  'pt-per-edit': () => sheetPtPeriod(),
+  'pt-per-clear': () => guard(async () => { if (!confirm('Encerrar o ranking do período e tirar a aba dos alunos?')) return; await DB.update('app_settings', 1, { pt_name: null, pt_from: null, pt_to: null }); S.ptPer = 'mes'; closeSheet(); await refresh(); toast('Período encerrado'); }),
   'ci-add-go': el => guard(async () => { const { date, time } = S.ctx, member_id = el.dataset.id, nm = fName(memById(member_id)?.name);
     if (!confirm(`Fazer check-in para ${nm} na aula das ${time} (${fmtShort(date).slice(0, 5)})?`)) return;
     await DB.insert('checkins', { member_id, date, time }); closeSheet(); await refresh(); toast(`Check-in feito para ${nm} ✓`); }),
@@ -4203,6 +4223,10 @@ const FORM = {
     const d = prevH && now ? scoreDelta(wod, now, prevH.r) : null;
     if (wod.score_type === 'feito') { toast('Treino marcado como feito ✅'); return; }
     toast(d ? (d.tone === 'up' ? `Score salvo! 🎉 ${d.txt} desde ${fmtShort(prevH.w.date)}` : 'Score salvo! Dia pesado faz parte da evolução 💪') : 'Score salvo');
+  },
+  async ptper(fd) {
+    const pt_from = fd.get('pt_from'), pt_to = fd.get('pt_to'); if (!pt_from || !pt_to) throw new Error('Escolha as datas'); if (pt_to < pt_from) throw new Error('A data final é antes da inicial');
+    await DB.update('app_settings', 1, { pt_name: String(fd.get('pt_name') || '').trim() || null, pt_from, pt_to }); S.ptPer = 'periodo'; closeSheet(); await refresh(); toast('Período salvo ✓');
   },
   async member(fd) {
     const m = S.ctx.member;
