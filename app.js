@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 165;
+const APP_VERSION = 166;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -273,7 +273,9 @@ function buildDemo() {
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
     ent('ch1', 'm1', 30, 'ok', 4), ent('ch1', 'm1', 15, 'pending', 1), ent('ch3', 'm1', 400, 'ok', 3), ent('ch2', 'm6', 20, 'pending', 0), ent('ch3', 'm6', 1200, 'pending', 1)];
-  return { members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
+  const trials = [['Rafael Moura', '(11) 94444-0101', -2, '18:00', 'Viu no Instagram'], ['Juliana Prado', '(11) 94444-0102', -9, '07:00', null], ['Marcos Vieira', '(11) 94444-0103', -40, '19:10', 'Indicação da Ana'], ['Patrícia Gomes', '(11) 94444-0104', -400, '08:00', null]]
+    .map(([name, phone, off, time, note], i) => ({ id: 'tr' + i, name, phone, trial_date: addDays(off), time, note, member_id: null, last_contact: i === 2 ? addDays(-10) : null, created_at: addDays(off) }));
+  return { trials, members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
     { id: 'n1', emoji: '🔥', title: 'Dia da Murph', body: 'Treino especial em homenagem. Venha com colete se tiver! Escalas para todos os níveis.', event_date: addDays(8), created_at: dAgo(2) },
     { id: 'n2', emoji: '🚌', title: 'Viagem para o campeonato', body: 'Inscrições abertas até sexta. Fale com o coach.', event_date: addDays(20), created_at: dAgo(1) },
     { id: 'n3', emoji: '🌎', title: 'Open 2027 vem aí!', body: null, event_date: null, created_at: dAgo(0) }],
@@ -378,10 +380,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], wod_likes: [], checkin_cancels: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, trials: [], members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], wod_likes: [], checkin_cancels: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rkKind: 'mov', rkPer: 'mes', rkSex: '', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels'];
-const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -1503,8 +1505,9 @@ function ciAdminList(date, time, names) {
   const started = date < todayStr() || (date === todayStr() && time <= nowHM());
   const cs = S.checkins.filter(c => c.date === date && c.time === time).sort((a, b) => nameCmp(memById(a.member_id) || {}, memById(b.member_id) || {}));
   const ns = (S.ciNoShow || []).filter(c => c.date === date && c.time === time);
-  const add = `<button class="ci-add" data-act="ci-add" data-d="${esc(date)}" data-time="${esc(time)}">+ Fazer check-in para aluno</button>`;
-  if (!started) return `<div class="names">${names.length ? ciNames(names, true) : '<span class="small">Ninguém fez check-in.</span>'}${add}</div>`;
+  const trs = (S.trials || []).filter(x => x.trial_date === date && x.time === time).sort(nameCmp);
+  const add = `${trs.map(x => `<button class="ci-trial" data-act="trial-open" data-id="${esc(x.id)}"><span>🆕 ${esc(x.name)}</span><span class="pill gold">Aula experimental</span></button>`).join('')}<div class="ci-adds"><button class="ci-add" data-act="ci-add" data-d="${esc(date)}" data-time="${esc(time)}">+ Check-in para aluno</button><button class="ci-add" data-act="trial-new" data-d="${esc(date)}" data-time="${esc(time)}">🆕 Aula experimental</button></div>`;
+  if (!started) return `<div class="names">${names.length ? ciNames(names, true) : trs.length ? '' : '<span class="small">Ninguém fez check-in.</span>'}${add}</div>`;
   return `<div class="names ci-adm">${cs.length ? cs.map(c => `<div class="ci-adm-row"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns" data-act="ci-noshow" data-id="${esc(c.id)}">🚫 Não veio</button></div>`).join('') : '<span class="small">Ninguém fez check-in.</span>'}
     ${ns.length ? `<div class="small muted" style="margin-top:8px">Marcados como não veio:</div>${ns.map(c => `<div class="ci-adm-row off"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns undo" data-act="ci-noshow-undo" data-id="${esc(c.id)}">Desfazer</button></div>`).join('')}` : ''}${add}</div>`;
 }
@@ -2688,10 +2691,11 @@ function alunosView() {
   const mode = S.alMode || 'lista';
   const nb = bdayList().filter(x => x.days <= 7).length;
   let h = `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
-    <div class="seg seg4">${[['lista', 'Alunos'], ['pag', `Pagamentos${lateList().length ? '<span class="sdot"></span>' : ''}`], ['datas', 'Datas'], ['kpi', 'Números']]
+    <div class="seg stack emp5">${[['lista', '<i>👥</i>Alunos'], ['pag', `<i>💵</i>Pagamentos${lateList().length ? '<span class="sdot"></span>' : ''}`], ['datas', '<i>📅</i>Datas'], ['kpi', '<i>📊</i>Números'], ['exp', '<i>🆕</i>Experimentais']]
       .map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="alMode" data-v="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'pag') return h + payView();
   if (mode === 'kpi') return h + kpiView();
+  if (mode === 'exp') return h + trialsView();
   if (mode === 'datas' || mode === 'niver' || mode === 'casa') return h + datesView();
   const ms = S.members, F = S.alFilter || 'all';
   const groups = { all: ['Cadastrados', () => true], app: ['Já criaram a senha', m => m.active && !!m.user_id], pend: ['Convite pendente', m => m.active && !m.user_id],
@@ -2706,6 +2710,60 @@ function alunosView() {
     ${shown.length ? '' : '<div class="empty">Ninguém aqui.</div>'}<div class="list">${shown.map((m, i) => `<button class="card" data-act="open-member" data-id="${esc(m.id)}"><span class="idx">${i + 1}</span>
       <div class="card-main"><div class="card-t">${away.has(m.id) || payInfo(m).st === 'late' ? '<span class="dot"></span>' : ''}${esc(m.name)}${tm(m.id)}${m.is_admin ? ' · admin' : ''}</div><div class="card-s ell">${esc(m.phone || m.email)}</div>${m.active && m.user_id ? `<div class="card-s ell">📱 ${seenTxt(m)}</div>` : ''}
       <div class="tags">${st(m)}${m.active && ['late', 'soon'].includes(payInfo(m).st) ? payPill(m) : ''}</div></div><span class="chev">›</span></button>`).join('')}</div>`;
+}
+
+/* ---- aulas experimentais (só coaches) ---- */
+const TRIAL_MSG = 'Oi, {nome}! Tudo bem? Aqui é do MyCross 💪\n\nJá faz {tempo} que você fez a aula experimental com a gente. A mensalidade hoje está {valor}.\n\nBora voltar a treinar? É só responder aqui que eu te ajudo 😉';
+const TRIAL_THX = 'Oi, {nome}! Aqui é do MyCross 💪 Obrigado por ter vindo fazer a aula experimental! Gostou? Se quiser continuar treinando com a gente, é só me chamar aqui 😉';
+const daysAgo = d => Math.round((new Date(todayStr() + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
+const sinceTxt = d => { const n = daysAgo(d); return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : n < 30 ? `${n} dias` : n < 365 ? plural(Math.floor(n / 30.4), 'mês', 'meses') : plural(Math.floor(n / 365), 'ano'); };
+const agoTxt = d => { const t = sinceTxt(d); return t === 'hoje' || t === 'ontem' ? t : 'há ' + t; };
+/** Virou aluno: marcado pelo coach ou mesmo telefone de um aluno cadastrado depois da aula. */
+const trialConv = x => { if (x.member_id) return memById(x.member_id) || null; const d = phoneDigits(x.phone); return d ? S.members.find(m => !m.is_admin && phoneDigits(m.phone) === d && String(m.created_at || '9').slice(0, 10) >= x.trial_date) || null : null; };
+const trialText = (x, k) => (k === 'thx' ? TRIAL_THX : S.app_settings?.[0]?.trial_msg || TRIAL_MSG)
+  .replaceAll('{nome}', firstName(x.name)).replaceAll('{tempo}', sinceTxt(x.trial_date).replace('hoje', 'pouco tempo').replace('ontem', '1 dia')).replaceAll('{valor}', feeTxt() || 'com condição especial');
+const trialWa = (x, k, label, cls) => { const l = waLink(x, trialText(x, k)); return l ? `<a class="btn sm wa${cls ? ' ' + cls : ''}" href="${esc(l)}" target="_blank" rel="noopener" data-act="trial-wa" data-id="${esc(x.id)}">${label}</a>` : ''; };
+function trialsView() {
+  const xs = [...(S.trials || [])].sort((a, b) => b.trial_date.localeCompare(a.trial_date) || nameCmp(a, b)), t = todayStr();
+  const mo = xs.filter(x => x.trial_date.slice(0, 7) === t.slice(0, 7)).length, yr = xs.filter(x => x.trial_date.slice(0, 4) === t.slice(0, 4)), conv = yr.filter(trialConv).length;
+  const by = {}; xs.forEach(x => (by[x.trial_date.slice(0, 7)] ||= []).push(x));
+  return `<div class="stats st3"><div class="stat"><div class="num">${mo}</div><div class="small">este mês</div></div><div class="stat"><div class="num">${yr.length}</div><div class="small">em ${t.slice(0, 4)}</div></div>
+      <div class="stat"><div class="num" style="color:${C_IN}">${conv}</div><div class="small">viraram alunos${yr.length ? ` · ${Math.round(conv / yr.length * 100)}%` : ''}</div></div></div>
+    <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn sm" data-act="trial-new">+ Aula experimental</button><button class="btn sm ghost" data-act="trial-msg">✏️ Mensagem</button></div>
+    <p class="sub">🔒 Só os coaches veem. Guarde nome e telefone de quem veio conhecer o box para chamar depois. Quem se cadastrar com o mesmo telefone vira aluno sozinho.</p>
+    ${xs.length ? Object.keys(by).map(m => `<div class="group">${MESES_LONGOS[+m.slice(5) - 1][0].toUpperCase() + MESES_LONGOS[+m.slice(5) - 1].slice(1)} ${m.slice(0, 4)} (${by[m].length})</div><div class="list">${by[m].map(x => { const cv = trialConv(x);
+      return `<div class="card"><button class="card-main lnk" style="padding:0;text-align:left" data-act="trial-open" data-id="${esc(x.id)}"><div class="card-t">${esc(x.name)}</div><div class="card-s">📅 ${fmtShort(x.trial_date).slice(0, 5)}${x.time ? ' · ' + esc(x.time) : ''} · ${agoTxt(x.trial_date)}</div>
+        <div class="tags">${cv ? pill('up', '✓ Virou aluno') : x.last_contact ? pill('eq', `Chamado ${fmtShort(x.last_contact).slice(0, 5)}`) : ''}${x.phone ? '' : pill('down', 'sem telefone')}</div></button>
+        <div class="card-v">${cv ? '' : trialWa(x, daysAgo(x.trial_date) < 7 ? 'thx' : 'msg', 'Chamar')}</div></div>`; }).join('')}</div>`).join('')
+      : '<div class="empty">Nenhuma aula experimental ainda.<br>Lance pelo botão acima ou direto no check-in da aula.</div>'}`;
+}
+function sheetTrial(x, date, time) {
+  const d = x?.trial_date || date || todayStr(), wd = new Date(d + 'T12:00').getDay();
+  const times = [...new Set(S.class_slots.filter(s => s.weekday === wd).map(s => s.time).concat(x?.time || time || []))].filter(Boolean).sort();
+  const cv = x && trialConv(x), ms = S.members.filter(m => !m.is_admin).sort(nameCmp);
+  openSheet(`${sheetHead(x ? '🆕 ' + esc(x.name) : '🆕 Aula experimental', x ? `Veio ${agoTxt(x.trial_date)} · ${fmtShort(x.trial_date)}${x.time ? ' às ' + esc(x.time) : ''}` : 'Só os coaches veem. Aparece no check-in da aula.')}
+    ${x && x.phone && !cv ? `<div class="row" style="gap:8px;margin-bottom:14px">${trialWa(x, 'thx', '💬 Agradecer', 'remind')}${trialWa(x, 'msg', '📣 Chamar de volta')}</div>` : ''}
+    <form data-form="trial" novalidate>
+      <label class="f">Nome<input name="name" value="${esc(x?.name || '')}" placeholder="Nome e sobrenome" required></label>
+      <label class="f">Telefone (WhatsApp)<input name="phone" type="tel" inputmode="tel" value="${esc(x?.phone || '')}" placeholder="(19) 99999-9999"></label>
+      <div class="two"><label class="f">Dia<input type="date" name="trial_date" value="${esc(d)}" required></label>
+      <label class="f">Aula<select name="time"><option value="">—</option>${times.map(h => `<option${(x?.time || time) === h ? ' selected' : ''}>${esc(h)}</option>`).join('')}</select></label></div>
+      <label class="f">Observação (opcional)<input name="note" value="${esc(x?.note || '')}" placeholder="Ex.: viu no Instagram, objetivo emagrecer"></label>
+      ${x ? `<label class="f">Virou aluno?<select name="member_id"><option value="">${cv && !x.member_id ? `Sim · ${esc(cv.name)} (mesmo telefone)` : 'Ainda não'}</option>${ms.map(m => `<option value="${esc(m.id)}"${x.member_id === m.id ? ' selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
+      <button class="btn wide">${x ? 'Salvar' : 'Lançar aula experimental'}</button>
+      ${x ? `<button type="button" class="btn danger wide" style="margin-top:10px" data-act="trial-del" data-id="${esc(x.id)}">Apagar</button>` : ''}
+    </form>`, { trial: x });
+}
+function sheetTrialMsg() {
+  const cur = S.app_settings?.[0]?.trial_msg || TRIAL_MSG, ex = { name: 'Rafael Moura', trial_date: addDays(-31) };
+  openSheet(`${sheetHead('✏️ Mensagem de volta', 'Usada no botão “Chamar” de quem fez aula experimental. Mude quando tiver uma promoção.')}
+    <form data-form="trialmsg" novalidate>
+      <label class="f">Mensagem<textarea name="msg" rows="8">${esc(cur)}</textarea></label>
+      <p class="small muted">O app troca sozinho: <b>{nome}</b> = primeiro nome · <b>{tempo}</b> = quanto tempo faz (1 mês, 2 anos…) · <b>{valor}</b> = mensalidade (${feeTxt() || 'não cadastrada'}).</p>
+      <div class="small muted" style="margin:8px 0 12px">Exemplo: <i>${esc(trialText(ex, 'msg')).replaceAll('\n', '<br>')}</i></div>
+      <button class="btn wide">Salvar mensagem</button>
+      <button type="button" class="btn ghost wide" style="margin-top:10px" data-act="trial-msg-reset">Voltar para a mensagem padrão</button>
+    </form>`, {});
 }
 
 /* ---- Conta ---- */
@@ -3882,6 +3940,12 @@ const ACT = {
   'ch-entry': el => sheetChEntry(S.challenges.find(x => x.id === el.dataset.id), el.dataset.m),
   'ch-list': () => sheetChList(),
   'ch-gen': () => genChallenges(),
+  'trial-new': el => sheetTrial(null, el.dataset.d, el.dataset.time),
+  'trial-open': el => { const x = (S.trials || []).find(y => y.id === el.dataset.id); if (x) sheetTrial(x); },
+  'trial-wa': el => { const x = (S.trials || []).find(y => y.id === el.dataset.id); if (x) DB.update('trials', x.id, { last_contact: todayStr() }).then(() => { x.last_contact = todayStr(); }).catch(() => {}); },
+  'trial-del': el => guard(async () => { if (!confirm('Apagar esta aula experimental? Apagado não volta.')) return; await DB.remove('trials', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
+  'trial-msg': () => sheetTrialMsg(),
+  'trial-msg-reset': () => guard(async () => { await DB.update('app_settings', 1, { trial_msg: null }); await refresh(); sheetTrialMsg(); toast('Mensagem padrão de volta'); }),
   'ch-cycle': el => sheetChCycle(el.dataset.s),
   'fiz-fill': el => { const i = document.querySelector('form[data-form=chentry] [name=amount]'); if (i) { i.value = el.dataset.v; i.focus(); } },
   'gen-swap': el => { const g = genSync(), i = +el.dataset.i, cur = g.list[i], used = new Set(g.list.map(c => normTxt(c.title)));
@@ -4194,6 +4258,18 @@ const FORM = {
     const xs = S.challenges.filter(c => c.start_date === g.start && c.end_date >= todayStr());
     for (const c of xs) await DB.update('challenges', c.id, { start_date: start, end_date: end });
     await refresh(); toast(`✓ ${plural(xs.length, 'desafio')} agora de ${fmtShort(start).slice(0, 5)} a ${fmtShort(end).slice(0, 5)}`); sheetChList();
+  },
+  async trial(fd) {
+    const x = S.ctx.trial, v = k => String(fd.get(k) || '').trim();
+    const row = { name: v('name').replace(/\s+/g, ' '), phone: v('phone') || null, trial_date: v('trial_date'), time: v('time') || null, note: v('note') || null };
+    if (!row.name) throw new Error('Coloque o nome'); if (!row.trial_date) throw new Error('Escolha o dia');
+    if (x) row.member_id = v('member_id') || null;
+    if (x) await DB.update('trials', x.id, row); else await DB.insert('trials', row);
+    closeSheet(); await refresh(); toast(x ? 'Salvo' : `🆕 Aula experimental de ${firstName(row.name)} lançada`);
+  },
+  async trialmsg(fd) {
+    const msg = String(fd.get('msg') || '').trim(); if (!msg) throw new Error('Escreva a mensagem');
+    await DB.update('app_settings', 1, { trial_msg: msg === TRIAL_MSG ? null : msg }); closeSheet(); await refresh(); toast('✏️ Mensagem salva');
   },
   async challenge(fd) {
     const { chEdit } = S.ctx, num = k => { const v = String(fd.get(k) || '').replace(',', '.').trim(); return v === '' ? null : Number(v); };

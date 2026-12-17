@@ -725,3 +725,6 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .seg button[data-hl].on{box-shadow:0 0 0 2px #fff inset;color:#1a1200;background:linear-gradient(135deg,#f5c542,#e8a317)}
 .ch-rules{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:linear-gradient(135deg,#f5c542,#e8a317);color:#1a1200;border:0;border-radius:14px;padding:12px 14px;margin-bottom:8px;font:inherit}
 .ch-rules .card-s,.ch-rules .tap{color:#3a2a00;font-weight:600}
+.ci-trial{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.35);color:inherit;border-radius:10px;padding:8px 10px;margin-top:8px;font:inherit;text-align:left}
+.ci-adds{display:flex;gap:8px}.ci-adds .ci-add{flex:1}
+.stats.st3{grid-template-columns:repeat(3,1fr)}.stats.st3 .stat{padding-left:10px;padding-right:10px}
