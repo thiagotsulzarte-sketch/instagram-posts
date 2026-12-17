@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 159;
+const APP_VERSION = 160;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1303,13 +1303,13 @@ async function ptLoad(force) {
 function partRankView() {
   S.ptPer ||= 'mes'; if (S.ptSex == null) S.ptSex = '';
   const k = `${S.ptPer}|${S.ptSex}`, xs = S.ptRank?.[k];
-  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR. 📣 Dia de evento vale 2 pontos.</p>${seg('ptPer', PT_PER)}${seg('ptSex', SEX_SEG)}`;
+  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR. 📣 Check-in em dia de evento vale 2 pontos.</p>${seg('ptPer', PT_PER)}${seg('ptSex', SEX_SEG)}`;
   if (!xs) { ptLoad(); return h + '<div class="empty">Carregando…</div>'; }
   if (!xs.length) return h + '<div class="empty">Ninguém pontuou ainda neste período.</div>';
   const me = S.me.id, my = xs.find(r => r.member_id === me), admin = coach();
-  if (my) h += `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você tem ${plural(my.pts, 'ponto')}</b><div class="small">✅ ${my.ci}${my.ev ? ` · 📣 ${my.ev}×2` : ''} · 📝 ${my.sc} · 🎯 ${my.ch} · 💪 ${my.pr}</div></div></div>`;
+  if (my) h += `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você tem ${plural(my.pts, 'ponto')}</b><div class="small">✅ ${my.ci} · 📣 ${my.ev} · 📝 ${my.sc} · 🎯 ${my.ch} · 💪 ${my.pr}</div></div></div>`;
   const row = r => { const you = r.member_id === me;
-    return `<div class="ch-rk-row${you ? ' me' : ''}"${admin ? ` data-act="open-member" data-id="${esc(r.member_id)}" style="cursor:pointer"` : ''}><span class="idx">${r.pos <= 3 && r.pts ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : admin ? r.name : shortName(nameKey(r.name)))}${admin ? `<span class="small muted" style="display:block">✅ ${r.ci}${r.ev ? ` · 📣 ${r.ev}×2` : ''} · 📝 ${r.sc} · 🎯 ${r.ch} · 💪 ${r.pr}</span>` : ''}</span><b>${r.pts}</b></div>`; };
+    return `<div class="ch-rk-row${you ? ' me' : ''}"${admin ? ` data-act="open-member" data-id="${esc(r.member_id)}" style="cursor:pointer"` : ''}><span class="idx">${r.pos <= 3 && r.pts ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : admin ? r.name : shortName(nameKey(r.name)))}${admin ? `<span class="small muted" style="display:block">✅ ${r.ci} · 📣 ${r.ev} · 📝 ${r.sc} · 🎯 ${r.ch} · 💪 ${r.pr}</span>` : ''}</span><b>${r.pts}</b></div>`; };
   const top = xs.filter(r => r.pos <= 10), out = my && !top.includes(my);
   return h + `<div class="group">🏆 Top 10</div><div class="ch-rank">${top.map(row).join('')}${out ? `<div class="rk-gap">···</div>${row(my)}` : ''}</div><p class="small muted center">Aparecem todos do 1º ao 10º lugar${my ? ' e a sua posição' : ''}. Quem empata em pontos divide a mesma posição. Quanto mais você participa, mais pontos. 💪</p>`;
 }
