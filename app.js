@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 157;
+const APP_VERSION = 158;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1309,8 +1309,8 @@ function partRankView() {
   if (my) h += `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você tem ${plural(my.pts, 'ponto')}</b><div class="small">✅ ${my.ci} · 📝 ${my.sc} · 🎯 ${my.ch} · 💪 ${my.pr}</div></div></div>`;
   const row = r => { const you = r.member_id === me;
     return `<div class="ch-rk-row${you ? ' me' : ''}"${admin ? ` data-act="open-member" data-id="${esc(r.member_id)}" style="cursor:pointer"` : ''}><span class="idx">${r.pos <= 3 && r.pts ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : admin ? r.name : shortName(nameKey(r.name)))}${admin ? `<span class="small muted" style="display:block">✅ ${r.ci} · 📝 ${r.sc} · 🎯 ${r.ch} · 💪 ${r.pr}</span>` : ''}</span><b>${r.pts}</b></div>`; };
-  const cut = xs[9]?.pos ?? Infinity, top = xs.filter(r => r.pos <= cut), out = my && !top.includes(my);
-  return h + `<div class="group">🏆 Top 10</div><div class="ch-rank">${top.map(row).join('')}${out ? `<div class="rk-gap">···</div>${row(my)}` : ''}</div><p class="small muted center">Aparecem os 10 primeiros${my ? ' e a sua posição' : ''}. Quem empata em pontos fica na mesma posição. Quanto mais você participa, mais pontos. 💪</p>`;
+  const top = xs.filter(r => r.pos <= 10), out = my && !top.includes(my);
+  return h + `<div class="group">🏆 Top 10</div><div class="ch-rank">${top.map(row).join('')}${out ? `<div class="rk-gap">···</div>${row(my)}` : ''}</div><p class="small muted center">Aparecem todos do 1º ao 10º lugar${my ? ' e a sua posição' : ''}. Quem empata em pontos divide a mesma posição. Quanto mais você participa, mais pontos. 💪</p>`;
 }
 function achRankView() {
   if (S.achSex == null) S.achSex = '';
