@@ -2134,3 +2134,7 @@ create policy admin_all on public.trials for all using (is_admin()) with check (
 grant select, insert, update, delete on public.trials to authenticated;
 -- Mensagem padrão de WhatsApp para quem fez aula experimental (o coach pode mudar no app)
 alter table public.app_settings add column if not exists trial_msg text;
+
+-- Aula experimental: como a pessoa conheceu o box (indicação de aluno, Instagram, passou na rua...) e quem indicou
+alter table public.trials add column if not exists source text;
+alter table public.trials add column if not exists referrer_id uuid references public.members(id) on delete set null;

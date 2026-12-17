@@ -728,3 +728,6 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .ci-trial{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.35);color:inherit;border-radius:10px;padding:8px 10px;margin-top:8px;font:inherit;text-align:left}
 .ci-adds{display:flex;gap:8px}.ci-adds .ci-add{flex:1}
 .stats.st3{grid-template-columns:repeat(3,1fr)}.stats.st3 .stat{padding-left:10px;padding-right:10px}
+.trial-src{background:var(--card,#141414);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.trial-src-row{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:13px}
+.f[hidden]{display:none}
