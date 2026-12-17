@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 167;
+const APP_VERSION = 168;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -273,8 +273,8 @@ function buildDemo() {
   const full = (m, k, d) => challenges.slice(0, k).map(c => ent(c.id, m, c.goal, 'ok', d));
   const challenge_entries = [...full('m2', 9, 3), ...full('m3', 7, 2), ...full('m4', 5, 2), ...full('m5', 3, 1), ...full('m1', 3, 4).map(e => ({ ...e, challenge_id: { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id], amount: challenges.find(c => c.id === { ch1: 'ch4', ch2: 'ch5', ch3: 'ch6' }[e.challenge_id]).goal })),
     ent('ch1', 'm1', 30, 'ok', 4), ent('ch1', 'm1', 15, 'pending', 1), ent('ch3', 'm1', 400, 'ok', 3), ent('ch2', 'm6', 20, 'pending', 0), ent('ch3', 'm6', 1200, 'pending', 1)];
-  const trials = [['Rafael Moura', '(11) 94444-0101', -2, '18:00', 'Viu no Instagram'], ['Juliana Prado', '(11) 94444-0102', -9, '07:00', null], ['Marcos Vieira', '(11) 94444-0103', -40, '19:10', 'Indicação da Ana'], ['Patrícia Gomes', '(11) 94444-0104', -400, '08:00', null]]
-    .map(([name, phone, off, time, note], i) => ({ id: 'tr' + i, name, phone, trial_date: addDays(off), time, note, source: ['instagram', 'rua', 'indicacao', 'instagram'][i], referrer_id: i === 2 ? 'm1' : null, member_id: null, last_contact: i === 2 ? addDays(-10) : null, created_at: addDays(off) }));
+  const trials = [['Rafael Moura', '(11) 94444-0101', -2, '18:00', 'Viu no Instagram'], ['Juliana Prado', '(11) 94444-0102', -9, '07:00', null], ['Marcos Vieira', '(11) 94444-0103', -40, '19:10', 'Indicação da Ana'], ['Patrícia Gomes', '(11) 94444-0104', -400, '08:00', null], ['Lucas Ferraz', '(11) 94444-0105', -20, '18:00', null], ['Carol Dias', '(11) 94444-0106', -5, '07:00', null]]
+    .map(([name, phone, off, time, note], i) => ({ id: 'tr' + i, name, phone, trial_date: addDays(off), time, note, source: ['instagram', 'rua', 'indicacao', 'instagram', 'indicacao', 'indicacao'][i], referrer_id: i >= 4 || i === 2 ? 'm1' : null, member_id: null, last_contact: i === 2 ? addDays(-10) : null, created_at: addDays(off) }));
   return { trials, members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
     { id: 'n1', emoji: '🔥', title: 'Dia da Murph', body: 'Treino especial em homenagem. Venha com colete se tiver! Escalas para todos os níveis.', event_date: addDays(8), created_at: dAgo(2) },
     { id: 'n2', emoji: '🚌', title: 'Viagem para o campeonato', body: 'Inscrições abertas até sexta. Fale com o coach.', event_date: addDays(20), created_at: dAgo(1) },
@@ -2717,6 +2717,32 @@ const TRIAL_MSG = 'Oi, {nome}! Tudo bem? Aqui é do MyCross 💪\n\nJá faz {tem
 const TRIAL_SRC = [['indicacao', '🤝', 'Indicação de aluno'], ['instagram', '📸', 'Instagram'], ['rua', '🚶', 'Passou na rua'], ['outro', '💬', 'Outro']];
 const TRIAL_CONF = 'Oi, {nome}! Aqui é do MyCross 💪 Passando para confirmar sua aula experimental {dia}. Venha com roupa confortável e uma garrafinha de água. Te esperamos! 😉';
 const trialSrcTxt = x => { const k = TRIAL_SRC.find(y => y[0] === x.source); if (!k) return ''; const r = x.source === 'indicacao' && memById(x.referrer_id); return `${k[1]} ${r ? 'indicação de ' + esc(fName(r.name)) : k[2]}`; };
+const REF_THX = 'Oi, {nome}! Aqui é do MyCross 💪 Muito obrigado por indicar {n} para treinar com a gente! Isso faz o box crescer. Separamos um presentinho para você, é só pegar com o coach 🎁';
+/** Quem indica: todas as indicações de cada aluno, quantas vieram, quantas viraram aluno e quantas ainda não ganharam presente. */
+function refStats() {
+  const t = todayStr(), o = {};
+  (S.trials || []).filter(x => x.source === 'indicacao' && memById(x.referrer_id)).forEach(x => { const r = o[x.referrer_id] ||= { m: memById(x.referrer_id), xs: [], came: 0, closed: 0, newCame: 0, newClosed: 0, lastGift: '' };
+    r.xs.push(x); const came = x.trial_date <= t, cl = !!trialConv(x); r.came += came; r.closed += cl;
+    if (x.gift_at) { if (x.gift_at > r.lastGift) r.lastGift = x.gift_at; } else { r.newCame += came; r.newClosed += cl; } });
+  return Object.values(o).map(r => ({ ...r, gift: r.newClosed >= 1 || r.newCame >= 3 })).sort((a, b) => b.gift - a.gift || b.closed - a.closed || b.came - a.came || nameCmp(a.m, b.m));
+}
+function refView() {
+  const rs = refStats(); if (!rs.length) return '';
+  return `<div class="group">🎁 Quem indica</div><p class="small muted" style="margin:-4px 0 8px">Merece presente quem trouxe alguém que virou aluno, ou 3 pessoas que vieram fazer aula.</p>
+    <div class="list">${rs.slice(0, 8).map(r => `<button class="card${r.gift ? ' ref-gift' : ''}" data-act="ref-open" data-id="${esc(r.m.id)}"><span class="ach-ic">${r.gift ? '🎁' : '🤝'}</span><div class="card-main"><div class="card-t">${esc(r.m.name)}</div>
+      <div class="card-s">indicou ${r.xs.length} · ${plural(r.came, 'veio', 'vieram')} · ${plural(r.closed, 'fechou', 'fecharam')}</div>${r.gift ? `<div class="tags">${pill('gold', '🎁 Merece presente')}</div>` : r.lastGift ? `<div class="card-s">🎁 ganhou presente em ${fmtShort(r.lastGift).slice(0, 5)}</div>` : ''}</div><span class="chev">›</span></button>`).join('')}</div>`;
+}
+function sheetRef(mid) {
+  const r = refStats().find(x => x.m.id === mid); if (!r) return closeSheet();
+  const t = todayStr(), msg = REF_THX.replaceAll('{nome}', fName(r.m.name)).replaceAll('{n}', plural(r.xs.length, 'pessoa')), wa = waBtn(r.m, msg, '💬 Agradecer no WhatsApp');
+  openSheet(`${sheetHead(`🤝 ${esc(r.m.name)}`, `Indicou ${plural(r.xs.length, 'pessoa')} · ${plural(r.came, 'veio', 'vieram')} · ${plural(r.closed, 'virou aluno', 'viraram alunos')}`)}
+    ${r.gift ? `<div class="ref-box">🎁 <b>Merece presente!</b> Desde o último presente: ${plural(r.newCame, 'veio', 'vieram')}, ${plural(r.newClosed, 'fechou', 'fecharam')}.</div>` : r.lastGift ? `<div class="small muted" style="margin-bottom:10px">🎁 Último presente: ${fmtShort(r.lastGift)}</div>` : ''}
+    <div class="list">${[...r.xs].sort((a, b) => b.trial_date.localeCompare(a.trial_date)).map(x => { const cv = trialConv(x);
+      return `<button class="card" data-act="trial-open" data-id="${esc(x.id)}"><div class="card-main"><div class="card-t">${esc(x.name)}</div><div class="card-s">📅 ${fmtShort(x.trial_date).slice(0, 5)}${x.gift_at ? ' · 🎁 já contou no presente' : ''}</div></div>
+        <div class="card-v">${x.trial_date > t ? pill('gold', 'Agendada') : cv ? pill('up', '✓ Virou aluno') : pill('eq', 'Veio')}</div></button>`; }).join('')}</div>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">${wa ? wa.replace('btn sm wa', 'btn wa wide') : ''}
+      ${r.xs.some(x => !x.gift_at) ? `<button class="btn ${r.gift ? '' : 'ghost '}wide" data-act="ref-gift" data-id="${esc(mid)}">🎁 Presente entregue</button>` : ''}</div>`, { ref: mid });
+}
 const TRIAL_THX = 'Oi, {nome}! Aqui é do MyCross 💪 Obrigado por ter vindo fazer a aula experimental! Gostou? Se quiser continuar treinando com a gente, é só me chamar aqui 😉';
 const daysAgo = d => Math.round((new Date(todayStr() + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
 const sinceTxt = d => { const n = daysAgo(d); return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : n < 30 ? `${n} dias` : n < 365 ? plural(Math.floor(n / 30.4), 'mês', 'meses') : plural(Math.floor(n / 365), 'ano'); };
@@ -2734,9 +2760,7 @@ function trialsView() {
   return `<div class="stats st3"><div class="stat"><div class="num">${mo}</div><div class="small">este mês</div></div><div class="stat"><div class="num">${yr.length}</div><div class="small">em ${t.slice(0, 4)}</div></div>
       <div class="stat"><div class="num" style="color:${C_IN}">${conv}</div><div class="small">viraram alunos${yr.length ? ` · ${Math.round(conv / yr.length * 100)}%` : ''}</div></div></div>
     ${(() => { const src = TRIAL_SRC.map(([k, e, l]) => [e, l, yr.filter(x => x.source === k).length]).filter(z => z[2]), refs = {};
-      yr.filter(x => x.source === 'indicacao' && memById(x.referrer_id)).forEach(x => { refs[x.referrer_id] = (refs[x.referrer_id] || 0) + 1; });
-      const top = Object.entries(refs).sort((a, b) => b[1] - a[1] || nameCmp(memById(a[0]), memById(b[0]))).slice(0, 3);
-      return src.length ? `<div class="trial-src"><div class="small muted">Como conheceram o box em ${t.slice(0, 4)}</div><div class="trial-src-row">${src.map(([e, l, n]) => `<span><b>${e} ${n}</b> ${l}</span>`).join('')}</div>${top.length ? `<div class="small" style="margin-top:6px">🤝 Quem mais indicou: ${top.map(([id, n]) => `<b>${esc(fName(memById(id).name))}</b> (${n})`).join(' · ')}</div>` : ''}</div>` : ''; })()}
+      return src.length ? `<div class="trial-src"><div class="small muted">Como conheceram o box em ${t.slice(0, 4)}</div><div class="trial-src-row">${src.map(([e, l, n]) => `<span><b>${e} ${n}</b> ${l}</span>`).join('')}</div></div>` : ''; })()}${refView()}
     <div class="row" style="gap:8px;margin-bottom:10px"><button class="btn sm" data-act="trial-new">+ Aula experimental</button><button class="btn sm ghost" data-act="trial-msg">✏️ Mensagem</button></div>
     <p class="sub">🔒 Só os coaches veem. Guarde nome e telefone de quem veio conhecer o box para chamar depois. Quem se cadastrar com o mesmo telefone vira aluno sozinho.</p>
     ${xs.length ? Object.keys(by).map(m => `<div class="group">${MESES_LONGOS[+m.slice(5) - 1][0].toUpperCase() + MESES_LONGOS[+m.slice(5) - 1].slice(1)} ${m.slice(0, 4)} (${by[m].length})</div><div class="list">${by[m].map(x => { const cv = trialConv(x);
@@ -3959,6 +3983,10 @@ const ACT = {
   'trial-wa': el => { const x = (S.trials || []).find(y => y.id === el.dataset.id); if (x) DB.update('trials', x.id, { last_contact: todayStr() }).then(() => { x.last_contact = todayStr(); }).catch(() => {}); },
   'trial-del': el => guard(async () => { if (!confirm('Apagar esta aula experimental? Apagado não volta.')) return; await DB.remove('trials', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
   'trial-msg': () => sheetTrialMsg(),
+  'ref-open': el => sheetRef(el.dataset.id),
+  'ref-gift': el => guard(async () => { const r = refStats().find(x => x.m.id === el.dataset.id); if (!r) return; const xs = r.xs.filter(x => !x.gift_at && x.trial_date <= todayStr());
+    if (!xs.length) throw new Error('Nenhuma indicação nova que já veio'); if (!confirm(`Marcar presente entregue para ${fName(r.m.name)}? As ${xs.length} indicações de agora contam nesse presente.`)) return;
+    for (const x of xs) await DB.update('trials', x.id, { gift_at: todayStr() }); await refresh(); sheetRef(r.m.id); toast(`🎁 Presente de ${fName(r.m.name)} registrado`); }),
   'trial-msg-reset': () => guard(async () => { await DB.update('app_settings', 1, { trial_msg: null }); await refresh(); sheetTrialMsg(); toast('Mensagem padrão de volta'); }),
   'ch-cycle': el => sheetChCycle(el.dataset.s),
   'fiz-fill': el => { const i = document.querySelector('form[data-form=chentry] [name=amount]'); if (i) { i.value = el.dataset.v; i.focus(); } },
