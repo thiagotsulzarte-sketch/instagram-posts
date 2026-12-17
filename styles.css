@@ -704,3 +704,10 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .list>.due-sep:first-child{margin-top:0}
 
 .tile-brl{font-weight:800;font-size:17px;margin-top:4px}
+
+.sc-acts{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+.rank .sc-act{font-size:11px;font-weight:600;padding:4px 8px;border-radius:8px;background:rgba(255,255,255,.07);color:var(--ink)}
+.rank .sc-act.del{color:#ff6b5e}
+
+.seg.stack.emp5{flex-wrap:wrap}
+.seg.stack.emp5 button{flex:1 1 30%}

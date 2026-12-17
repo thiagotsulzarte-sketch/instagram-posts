@@ -1847,3 +1847,83 @@ begin
   end if;
   return new;
 end $$;
+
+-- Check-in fecha 9 minutos antes da aula (para o aluno continua divulgado 10 minutos: 1 min de tolerância).
+CREATE OR REPLACE FUNCTION public.do_checkin(p_date date, p_time text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_member uuid := my_member_id(); v_now timestamp := now() at time zone 'America/Sao_Paulo'; v_cap int; v_note text;
+begin
+  if v_member is null then raise exception 'Faça login primeiro'; end if;
+  if exists (select 1 from members where id = v_member and checkin_blocked) then
+    raise exception 'Seu check-in está bloqueado. Entre em contato com o administrador.';
+  end if;
+  if not member_ok() then
+    raise exception 'Sua mensalidade está vencida. Entre em contato com a administração.';
+  end if;
+  if p_date <> v_now::date then raise exception 'O check-in só pode ser feito no dia da aula'; end if;
+  if p_date + p_time::time - interval '9 minutes' <= v_now then raise exception 'O check-in fecha 10 minutos antes da aula (até %).', to_char(p_time::time - interval '10 minutes', 'HH24:MI'); end if;
+  select x.note into v_note from class_exceptions x where x.date = p_date and x.kind = 'closed' and (x.time is null or x.time = p_time) limit 1;
+  if found then raise exception '%', 'Não tem aula nesse horário' || coalesce(': ' || nullif(v_note, ''), ''); end if;
+  select t.capacity into v_cap from class_times(p_date) t where t.time = p_time;
+  if not found then raise exception 'Não há aula nesse horário'; end if;
+  if exists (select 1 from checkins c where c.member_id = v_member and c.date = p_date and c.time <> p_time) then
+    raise exception 'Só pode 1 check-in por dia: você já marcou a aula das %. Para trocar, cancele antes da aula começar.', (select c.time from checkins c where c.member_id = v_member and c.date = p_date limit 1);
+  end if;
+  if v_cap is not null and (select count(*) from checkins c where c.date = p_date and c.time = p_time) >= v_cap then
+    raise exception 'Aula lotada';
+  end if;
+  insert into checkins (member_id, date, time) values (v_member, p_date, p_time) on conflict do nothing;
+end $function$
+
+;
+CREATE OR REPLACE FUNCTION public.guard_checkin_cancel()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not coalesce(is_admin(), false)
+     and old.date + old.time::time - interval '9 minutes' <= now() at time zone 'America/Sao_Paulo' then
+    raise exception 'O check-in fecha 10 minutos antes da aula. Não dá mais para desfazer: avise o coach.';
+  end if;
+  return old;
+end $function$
+
+;
+
+-- Murph com colete (tempo), para as conquistas de Murph com colete.
+insert into movements (name, category, unit)
+select 'Murph com colete', 'Hero WOD', 'tempo'
+where not exists (select 1 from movements where lower(name) = 'murph com colete');
+
+-- Ranking oficial de participação: 1 ponto por check-in, por score lançado, por desafio completo
+-- e por PR lançado num dia de PR marcado pelo coach. Mostra todos os alunos ativos (nome e pontos).
+create or replace function public.participation_ranking(p_from date default null, p_sex text default null)
+returns table (member_id uuid, name text, ci int, sc int, ch int, pr int, pts int, pos int)
+language sql stable security definer set search_path = public as $$
+  with today as (select (now() at time zone 'America/Sao_Paulo')::date d),
+  m as (select id, name from members where active and not is_admin and (p_sex is null or sex = p_sex)),
+  c as (select member_id, count(*)::int n from checkins, today
+         where date <= today.d and (p_from is null or date >= p_from) group by 1),
+  s as (select r.member_id, count(*)::int n from wod_results r join wods w on w.id = r.wod_id
+         where p_from is null or w.date >= p_from group by 1),
+  days as (select e.challenge_id, e.member_id, e.date, sum(e.amount) tot
+             from challenge_entries e where e.status = 'ok' group by 1, 2, 3),
+  done as (select d.member_id, d.challenge_id, min(d.date) dt from days d join challenges x on x.id = d.challenge_id
+            where d.tot >= x.goal group by 1, 2),
+  h as (select member_id, count(*)::int n from done where p_from is null or dt >= p_from group by 1),
+  p as (select r.member_id, count(*)::int n from pr_results r join pr_events e on e.id = r.event_id
+         where p_from is null or e.date >= p_from group by 1),
+  t as (select m.id, m.name, coalesce(c.n, 0) ci, coalesce(s.n, 0) sc, coalesce(h.n, 0) ch, coalesce(p.n, 0) pr
+          from m left join c on c.member_id = m.id left join s on s.member_id = m.id
+                 left join h on h.member_id = m.id left join p on p.member_id = m.id)
+  select id, name, ci, sc, ch, pr, (ci + sc + ch + pr) pts, rank() over (order by ci + sc + ch + pr desc)::int
+    from t where auth.uid() is not null
+   order by ci + sc + ch + pr desc, name;
+$$;
+grant execute on function public.participation_ranking(date, text) to authenticated;

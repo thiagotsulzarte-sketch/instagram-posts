@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 151;
+const APP_VERSION = 152;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -166,7 +166,7 @@ function supaBackend() {
 }
 
 /* ================= banco: demonstração ================= */
-const MOVES = `Back Squat|Levantamento|kg;Front Squat|Levantamento|kg;Overhead Squat|Levantamento|kg;Deadlift|Levantamento|kg;Sumo Deadlift|Levantamento|kg;Clean|Levantamento|kg;Power Clean|Levantamento|kg;Squat Clean|Levantamento|kg;Hang Clean|Levantamento|kg;Hang Power Clean|Levantamento|kg;Clean and Jerk|Levantamento|kg;Snatch|Levantamento|kg;Power Snatch|Levantamento|kg;Squat Snatch|Levantamento|kg;Hang Snatch|Levantamento|kg;Hang Power Snatch|Levantamento|kg;Shoulder Press|Levantamento|kg;Push Press|Levantamento|kg;Push Jerk|Levantamento|kg;Split Jerk|Levantamento|kg;Bench Press|Levantamento|kg;Thruster|Levantamento|kg;Cluster|Levantamento|kg;Sumo Deadlift High Pull (SDHP)|Levantamento|kg;Deadlift + Front Squat + Clean and Jerk|Complex de LPO|kg;Hang Power Clean + Power Clean|Complex de LPO|kg;Power Snatch + Overhead Squat|Complex de LPO|kg;Bear Complex|Complex de LPO|kg;2 Toes to Bar + 1 Pull-up (máx. rounds unbroken)|Complex de ginástica|rounds;2 Pull-ups + 1 Bar Muscle-up (máx. rounds unbroken)|Complex de ginástica|rounds;3 Butterfly + 3 Toes to Bar (máx. rounds unbroken)|Complex de ginástica|rounds;2 Toes to Bar + 2 Butterfly (máx. rounds unbroken)|Complex de ginástica|rounds;3 Butterfly + 1 Bar Muscle-up (máx. rounds unbroken)|Complex de ginástica|rounds;Pull-up (máx. reps)|Ginástica|reps;Butterfly Pull-up (máx. reps unbroken)|Ginástica|reps;Strict Pull-up (máx. reps)|Ginástica|reps;Chest to Bar (máx. reps)|Ginástica|reps;Bar Muscle-up (máx. reps)|Ginástica|reps;Ring Muscle-up (máx. reps)|Ginástica|reps;Toes to Bar (máx. reps)|Ginástica|reps;Handstand Push-up (máx. reps)|Ginástica|reps;Strict HSPU (máx. reps)|Ginástica|reps;Double Under (máx. reps)|Ginástica|reps;Handstand Walk|Ginástica|metros;Wall Ball (máx. reps)|Ginástica|reps;Burpee (máx. reps)|Ginástica|reps;Box Jump (máx. reps)|Ginástica|reps;Burpee Box Jump Over (máx. reps)|Ginástica|reps;Pistol (máx. reps)|Ginástica|reps;Prancha|Ginástica|hold;Flexão (máx. reps)|Ginástica|reps;Wall Walk (máx. reps)|Ginástica|reps;Rope Climb (máx. subidas)|Ginástica|reps;Devil Press (máx. reps)|Halteres e Kettlebell|reps;Devil Press|Halteres e Kettlebell|kg;Dumbbell Snatch (máx. reps)|Halteres e Kettlebell|reps;Dumbbell Clean and Jerk|Halteres e Kettlebell|kg;Dumbbell Thruster (máx. reps)|Halteres e Kettlebell|reps;Kettlebell Swing (máx. reps)|Halteres e Kettlebell|reps;Turkish Get-up|Halteres e Kettlebell|kg;Remo 500 m|Cardio|tempo;Remo 1000 m|Cardio|tempo;Remo 2000 m|Cardio|tempo;Corrida 400 m|Cardio|tempo;Corrida 1 km|Cardio|tempo;Corrida 5 km|Cardio|tempo;Fran|Benchmark (Girls)|tempo;Grace|Benchmark (Girls)|tempo;Isabel|Benchmark (Girls)|tempo;Diane|Benchmark (Girls)|tempo;Elizabeth|Benchmark (Girls)|tempo;Helen|Benchmark (Girls)|tempo;Karen|Benchmark (Girls)|tempo;Annie|Benchmark (Girls)|tempo;Jackie|Benchmark (Girls)|tempo;Nancy|Benchmark (Girls)|tempo;Amanda|Benchmark (Girls)|tempo;Linda|Benchmark (Girls)|tempo;Eva|Benchmark (Girls)|tempo;Kelly|Benchmark (Girls)|tempo;Cindy|Benchmark (Girls)|rounds;Mary|Benchmark (Girls)|rounds;Chelsea|Benchmark (Girls)|rounds;Murph|Hero WOD|tempo;DT|Hero WOD|tempo;JT|Hero WOD|tempo;Michael|Hero WOD|tempo;Randy|Hero WOD|tempo;Kalsu|Hero WOD|tempo;Bull|Hero WOD|tempo;Loredo|Hero WOD|tempo;Nate|Hero WOD|rounds;Badger|Hero WOD|tempo`
+const MOVES = `Back Squat|Levantamento|kg;Front Squat|Levantamento|kg;Overhead Squat|Levantamento|kg;Deadlift|Levantamento|kg;Sumo Deadlift|Levantamento|kg;Clean|Levantamento|kg;Power Clean|Levantamento|kg;Squat Clean|Levantamento|kg;Hang Clean|Levantamento|kg;Hang Power Clean|Levantamento|kg;Clean and Jerk|Levantamento|kg;Snatch|Levantamento|kg;Power Snatch|Levantamento|kg;Squat Snatch|Levantamento|kg;Hang Snatch|Levantamento|kg;Hang Power Snatch|Levantamento|kg;Shoulder Press|Levantamento|kg;Push Press|Levantamento|kg;Push Jerk|Levantamento|kg;Split Jerk|Levantamento|kg;Bench Press|Levantamento|kg;Thruster|Levantamento|kg;Cluster|Levantamento|kg;Sumo Deadlift High Pull (SDHP)|Levantamento|kg;Deadlift + Front Squat + Clean and Jerk|Complex de LPO|kg;Hang Power Clean + Power Clean|Complex de LPO|kg;Power Snatch + Overhead Squat|Complex de LPO|kg;Bear Complex|Complex de LPO|kg;2 Toes to Bar + 1 Pull-up (máx. rounds unbroken)|Complex de ginástica|rounds;2 Pull-ups + 1 Bar Muscle-up (máx. rounds unbroken)|Complex de ginástica|rounds;3 Butterfly + 3 Toes to Bar (máx. rounds unbroken)|Complex de ginástica|rounds;2 Toes to Bar + 2 Butterfly (máx. rounds unbroken)|Complex de ginástica|rounds;3 Butterfly + 1 Bar Muscle-up (máx. rounds unbroken)|Complex de ginástica|rounds;Pull-up (máx. reps)|Ginástica|reps;Butterfly Pull-up (máx. reps unbroken)|Ginástica|reps;Strict Pull-up (máx. reps)|Ginástica|reps;Chest to Bar (máx. reps)|Ginástica|reps;Bar Muscle-up (máx. reps)|Ginástica|reps;Ring Muscle-up (máx. reps)|Ginástica|reps;Toes to Bar (máx. reps)|Ginástica|reps;Handstand Push-up (máx. reps)|Ginástica|reps;Strict HSPU (máx. reps)|Ginástica|reps;Double Under (máx. reps)|Ginástica|reps;Handstand Walk|Ginástica|metros;Wall Ball (máx. reps)|Ginástica|reps;Burpee (máx. reps)|Ginástica|reps;Box Jump (máx. reps)|Ginástica|reps;Burpee Box Jump Over (máx. reps)|Ginástica|reps;Pistol (máx. reps)|Ginástica|reps;Prancha|Ginástica|hold;Flexão (máx. reps)|Ginástica|reps;Wall Walk (máx. reps)|Ginástica|reps;Rope Climb (máx. subidas)|Ginástica|reps;Devil Press (máx. reps)|Halteres e Kettlebell|reps;Devil Press|Halteres e Kettlebell|kg;Dumbbell Snatch (máx. reps)|Halteres e Kettlebell|reps;Dumbbell Clean and Jerk|Halteres e Kettlebell|kg;Dumbbell Thruster (máx. reps)|Halteres e Kettlebell|reps;Kettlebell Swing (máx. reps)|Halteres e Kettlebell|reps;Turkish Get-up|Halteres e Kettlebell|kg;Remo 500 m|Cardio|tempo;Remo 1000 m|Cardio|tempo;Remo 2000 m|Cardio|tempo;Corrida 400 m|Cardio|tempo;Corrida 1 km|Cardio|tempo;Corrida 5 km|Cardio|tempo;Fran|Benchmark (Girls)|tempo;Grace|Benchmark (Girls)|tempo;Isabel|Benchmark (Girls)|tempo;Diane|Benchmark (Girls)|tempo;Elizabeth|Benchmark (Girls)|tempo;Helen|Benchmark (Girls)|tempo;Karen|Benchmark (Girls)|tempo;Annie|Benchmark (Girls)|tempo;Jackie|Benchmark (Girls)|tempo;Nancy|Benchmark (Girls)|tempo;Amanda|Benchmark (Girls)|tempo;Linda|Benchmark (Girls)|tempo;Eva|Benchmark (Girls)|tempo;Kelly|Benchmark (Girls)|tempo;Cindy|Benchmark (Girls)|rounds;Mary|Benchmark (Girls)|rounds;Chelsea|Benchmark (Girls)|rounds;Murph|Hero WOD|tempo;Murph com colete|Hero WOD|tempo;DT|Hero WOD|tempo;JT|Hero WOD|tempo;Michael|Hero WOD|tempo;Randy|Hero WOD|tempo;Kalsu|Hero WOD|tempo;Bull|Hero WOD|tempo;Loredo|Hero WOD|tempo;Nate|Hero WOD|rounds;Badger|Hero WOD|tempo`
   .split(';').map(s => s.split('|'));
 
 const newCode = () => Math.random().toString(16).slice(2, 8).toUpperCase();
@@ -354,6 +354,15 @@ function demoBackend() {
       if (fn === 'set_ach_counts') { const me = D.members.find(x => x.id === meId); Object.entries(a.p).forEach(([id, n]) => { const m = D.members.find(x => x.id === id); if (m && (me?.is_admin || id === meId)) m.ach_count = n; }); return null; }
       if (fn === 'ach_ranking') { const xs = D.members.filter(m => m.active && m.ach_count > 0 && (!a.p_sex || m.sex === a.p_sex)).sort((x, y) => y.ach_count - x.ach_count || x.name.localeCompare(y.name));
         return xs.map((m, i) => ({ member_id: m.id, name: m.name, n: m.ach_count, pos: xs.findIndex(q => q.ach_count === m.ach_count) + 1, rn: i })).filter(r => r.rn < 10 || r.member_id === meId); }
+      if (fn === 'participation_ranking') { const f = a.p_from || '', t = todayStr(), ok = d => d && d >= f;
+        const rows = D.members.filter(m => m.active && !m.is_admin && (!a.p_sex || m.sex === a.p_sex)).map(m => {
+          const ci = D.checkins.filter(c => c.member_id === m.id && c.date <= t && ok(c.date)).length;
+          const sc = D.wod_results.filter(r => r.member_id === m.id && ok(D.wods.find(w => w.id === r.wod_id)?.date)).length;
+          const ch = D.challenges.filter(c => { const by = {}; D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === m.id && e.status !== 'rejected' && e.status !== 'pending').forEach(e => { by[e.date] = (by[e.date] || 0) + Number(e.amount); });
+            return Object.entries(by).some(([d, v]) => v >= c.goal && ok(d)); }).length;
+          const pr = D.pr_results.filter(r => r.member_id === m.id && r.event_id && ok(D.pr_events.find(e => e.id === r.event_id)?.date)).length;
+          return { member_id: m.id, name: m.name, ci, sc, ch, pr, pts: ci + sc + ch + pr }; }).sort((x, y) => y.pts - x.pts || x.name.localeCompare(y.name));
+        return rows.map(r => ({ ...r, pos: rows.findIndex(q => q.pts === r.pts) + 1 })); }
       if (fn === 'mark_ach_seen') { const m = D.members.find(x => x.id === meId); if (m) m.ach_seen = [...new Set([...(m.ach_seen || []), ...a.p_keys])]; return null; }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
       if (fn === 'coach_contact') { const c = D.members.find(m => m.is_admin && m.phone); return { name: c?.name || 'Coach', phone: c?.phone || '11999990000' }; }
@@ -484,7 +493,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay', 'ptPer', 'ptSex'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -797,7 +806,8 @@ function evoView() {
   h += seg('evoMode', [['', '<i>📈</i>PRs'], ['skills', '<i>🏅</i>Conquistas'], ['comp', '<i>🏆</i>Competições'], ['corpo', '<i>⚖️</i>Corpo e movimento']]).replace('class="seg"', 'class="seg stack"');
   if (S.evoMode === 'corpo') return h + bodyView(admin);
   if (comp) return h + (admin ? compBoxView() : compMeView(S.me.id));
-  if (S.evoMode === 'skills' && !admin) { h += seg('achTab', [['', '🏅 Minhas'], ['rk', '🏆 Ranking']]); if (S.achTab === 'rk') return h + achRankView(); }
+  if (S.evoMode === 'skills' && !admin) { h += seg('achTab', [['', '🏅 Minhas'], ['rk', '🏆 Conquistas'], ['part', '⭐ Oficial']]); if (S.achTab === 'rk') return h + achRankView(); if (S.achTab === 'part') return h + partRankView(); }
+  if (S.evoMode === 'skills' && admin) { h += seg('achTab', [['', '🏅 Conquistas'], ['part', '⭐ Ranking oficial']]); if (S.achTab === 'part') return h + partRankView(); }
   if (S.evoMode === 'skills') return h + (admin ? `${achRanking()}${achBoxRecent()}<div class="group" id="ach-panel">Painel do aluno</div><label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>` : '') + achPanel(mid);
   if (admin) h += `<label class="f">Aluno<input class="ath-find" placeholder="🔎 Digite para buscar o aluno" autocomplete="off" data-input="evofind"><select data-change="evoMember">${evoOptions('', mid)}</select></label>${mid !== S.me.id ? `<div class="row" style="gap:8px;margin:-6px 0 12px"><button class="btn sm ghost" data-act="ficha" data-id="${esc(mid)}">👤 Ver ficha</button><button class="btn sm ghost" data-act="freq-member" data-id="${esc(mid)}">📅 Frequência</button></div>` : ''}`;
   else h += '<p class="sub">Seus recordes e como você está evoluindo. Já tem PRs de antes? Toque em “+ Adicionar PR” e coloque a data em que fez. Sua melhor marca entra no ranking; o histórico completo só você vê.</p>';
@@ -1061,7 +1071,7 @@ const SKILLS = [
   ...LIFT_CATS.map(([cat, ids]) => [cat, ids.flatMap(id => { const l = LIFTS[id]; return l.kg.map(k => [l.key + k, l.emoji, `${l.name} ${k} kg`]); })]),
   ['📋 Benchmarks (Girls)', [['fran', '💀', 'Fran'], ['fran5', '⏱️', 'Fran abaixo de 5 min'], ['grace', '🦢', 'Grace'], ['helen', '🌪️', 'Helen'], ['cindy', '🔄', 'Cindy'], ['cindy20', '🎯', 'Cindy 20+ rounds'],
     ['diane', '🩸', 'Diane'], ['isabel', '⚡', 'Isabel'], ['karen', '🏐', 'Karen'], ['annie', '🧸', 'Annie'], ['jackie', '🚣‍♀️', 'Jackie'], ['elizabeth', '👑', 'Elizabeth'], ['nancy', '🏃‍♀️', 'Nancy'], ['kelly', '📦', 'Kelly'], ['mary', '🌸', 'Mary'], ['linda', '🧮', 'Linda'], ['amanda', '🌹', 'Amanda'], ['eva', '🍎', 'Eva'], ['chelsea', '⌚', 'Chelsea']]],
-  ['🎖️ Heroes', [['murph', '🎖️', 'Primeiro Murph'], ['murph60', '🇺🇸', 'Murph abaixo de 1 hora'], ['dt', '🪖', 'DT'], ['michael', '🏃‍♂️', 'Michael'], ['jt', '🦾', 'JT'], ['randy', '⚔️', 'Randy'], ['nate', '🎗️', 'Nate'],
+  ['🎖️ Heroes', [['murph', '🎖️', 'Primeiro Murph'], ['murph100', '⏱️', 'Murph em 1h40'], ['murph90', '⏱️', 'Murph em 1h30'], ['murph80', '⏱️', 'Murph em 1h20'], ['murph60', '🇺🇸', 'Murph abaixo de 1 hora'], ['murphv', '🦺', 'Primeiro Murph com colete'], ['murphv90', '🦺', 'Murph com colete em 1h30'], ['murphv80', '🦺', 'Murph com colete em 1h20'], ['murphv70', '🦺', 'Murph com colete em 1h10'], ['murphv60', '🦅', 'Murph com colete em 1 hora'], ['dt', '🪖', 'DT'], ['michael', '🏃‍♂️', 'Michael'], ['jt', '🦾', 'JT'], ['randy', '⚔️', 'Randy'], ['nate', '🎗️', 'Nate'],
     ['badger', '🦡', 'Badger'], ['bull', '🐂', 'Bull'], ['kalsu', '😵', 'Kalsu'], ['loredo', '🛡️', 'Loredo']]],
   ['🏆 Competições', [['first_comp', '🏆', 'Primeira competição'], ['open', '🌎', 'Fazer o CrossFit Open'], ['open_rx', '🔥', 'Open no RX'], ['comp_team', '🤝', 'Competir em dupla ou time'], ['comp_rx', '💯', 'Competir na categoria RX'],
     ['comp_podium', '🥇', 'Primeiro pódio'], ['comp_win', '👑', 'Campeão(ã) de uma competição'], ['comp5', '🎪', '5 competições']]],
@@ -1110,11 +1120,11 @@ const PR_SKILL = { 'pull-up': [['pullup'], ['pullup10', 10], ['pullup20', 20]], 
   '3 butterfly + 3 toes to bar': [['gx_bf_t2b', 3000], ['butterfly'], ['t2b']], '2 toes to bar + 2 butterfly': [['gx_t2b_bf', 5000], ['butterfly'], ['t2b']], '3 butterfly + 1 bar muscle-up': [['gx_bf_bmu', 3000], ['butterfly'], ['bmu']],
   'fran': [['fran'], ['fran5', 0, 300]], 'grace': [['grace']], 'helen': [['helen']], 'cindy': [['cindy'], ['cindy20', 20000]], 'amanda': [['amanda']], 'eva': [['eva']], 'chelsea': [['chelsea']], 'diane': [['diane']], 'isabel': [['isabel']], 'karen': [['karen']], 'annie': [['annie']],
   'jackie': [['jackie']], 'elizabeth': [['elizabeth']], 'nancy': [['nancy']], 'kelly': [['kelly']], 'mary': [['mary']], 'linda': [['linda']],
-  'murph': [['murph'], ['murph60', 0, 3600]], 'dt': [['dt']], 'michael': [['michael']], 'jt': [['jt']], 'randy': [['randy']], 'nate': [['nate']], 'badger': [['badger']], 'bull': [['bull']], 'kalsu': [['kalsu']], 'loredo': [['loredo']] };
+  'murph': [['murph'], ['murph100', 0, 6000], ['murph90', 0, 5400], ['murph80', 0, 4800], ['murph60', 0, 3600]], 'murph com colete': [['murphv'], ['murph'], ['murphv90', 0, 5400], ['murphv80', 0, 4800], ['murphv70', 0, 4200], ['murphv60', 0, 3600]], 'dt': [['dt']], 'michael': [['michael']], 'jt': [['jt']], 'randy': [['randy']], 'nate': [['nate']], 'badger': [['badger']], 'bull': [['bull']], 'kalsu': [['kalsu']], 'loredo': [['loredo']] };
 CARDIO.forEach(c => { PR_SKILL[c.mv] = [...(PR_SKILL[c.mv] || []), ...(c.t ? c.t.map(x => [`${c.key}_${x}`, 0, x]) : c.d.map(x => [`${c.key}_${x}`, x]))]; });
 /** Escadas: ter um degrau libera os de baixo (ex.: Overhead Squat 80 kg libera 30…70 kg). */
 const LADDERS = [...Object.values(LIFTS).map(l => l.kg.map(k => l.key + k)), ...CARDIO.map(cardioKeys),
-  ['du', 'du10', 'du50', 'du100'], ['pullup', 'pullup10', 'pullup20'], ['pullup', 'strict_pullup', 'strict10'], ['pullup', 'c2b', 'c2b10'], ['t2b', 't2b10', 't2b20'], ['rmu', 'rmu3'], ['ring_dip', 'ring_dip10'], ['hs_hold', 'hs_hold60'], ['hs_walk', 'hs_walk15'], ['wall_walk', 'wall_walk5'], ['rope', 'rope3'], ['pistol', 'pistol10'], ['strict_hspu', 'strict_hspu5'], ['pullup', 'butterfly', 'butterfly5', 'butterfly10'], ['gx_t2b_pu', 'gx_t2b_pu10'], ['bmu', 'bmu5'], ['hspu', 'hspu10'], ['hspu', 'strict_hspu'], ['pushup', 'pushup20'], ['run1k', 'run5k', 'run10k']];
+  ['du', 'du10', 'du50', 'du100'], ['pullup', 'pullup10', 'pullup20'], ['pullup', 'strict_pullup', 'strict10'], ['pullup', 'c2b', 'c2b10'], ['t2b', 't2b10', 't2b20'], ['rmu', 'rmu3'], ['ring_dip', 'ring_dip10'], ['hs_hold', 'hs_hold60'], ['hs_walk', 'hs_walk15'], ['wall_walk', 'wall_walk5'], ['rope', 'rope3'], ['pistol', 'pistol10'], ['strict_hspu', 'strict_hspu5'], ['pullup', 'butterfly', 'butterfly5', 'butterfly10'], ['gx_t2b_pu', 'gx_t2b_pu10'], ['bmu', 'bmu5'], ['hspu', 'hspu10'], ['hspu', 'strict_hspu'], ['pushup', 'pushup20'], ['murph', 'murph100', 'murph90', 'murph80', 'murph60'], ['murphv', 'murphv90', 'murphv80', 'murphv70', 'murphv60'], ['murph', 'murphv'], ['run1k', 'run5k', 'run10k']];
 const BELOW = {}; LADDERS.forEach(xs => xs.forEach((k, i) => { BELOW[k] = [...new Set([...(BELOW[k] || []), ...xs.slice(0, i)])]; }));
 Object.values(LIFTS).forEach(l => l.mv.forEach(m => { PR_SKILL[m] = [...(PR_SKILL[m] || []), ...l.kg.map(k => [l.key + k, k])]; }));
 const prKey = n => String(n || '').replace(/\s*\(.*\)\s*$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -1280,6 +1290,26 @@ async function achRankLoad() {
   S.achRank = r;
 }
 const SEX_SEG = [['', 'Geral'], ['M', '♂ Masculino'], ['F', '♀ Feminino']];
+/** Ranking oficial de participação: check-in, score, desafio completo e PR no dia de PR do coach (1 ponto cada). */
+const PT_PER = [['mes', 'Este mês'], ['ano', 'No ano'], ['tudo', 'Geral']];
+const ptFrom = per => { const t = todayStr(); return per === 'mes' ? t.slice(0, 8) + '01' : per === 'ano' ? t.slice(0, 5) + '01-01' : null; };
+async function ptLoad(force) {
+  const k = `${S.ptPer}|${S.ptSex}`; if (!force && S.ptRank?.[k]) return;
+  try { const r = (await DB.rpc('participation_ranking', { p_from: ptFrom(S.ptPer), p_sex: S.ptSex || null })) || []; S.ptRank = { ...(S.ptRank || {}), [k]: r }; } catch { S.ptRank = { ...(S.ptRank || {}), [k]: [] }; }
+  if (S.tab === 'evo' && S.evoMode === 'skills' && S.achTab === 'part') render();
+}
+function partRankView() {
+  S.ptPer ||= 'mes'; if (S.ptSex == null) S.ptSex = '';
+  const k = `${S.ptPer}|${S.ptSex}`, xs = S.ptRank?.[k];
+  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR.</p>${seg('ptPer', PT_PER)}${seg('ptSex', SEX_SEG)}`;
+  if (!xs) { ptLoad(); return h + '<div class="empty">Carregando…</div>'; }
+  if (!xs.length) return h + '<div class="empty">Ninguém pontuou ainda neste período.</div>';
+  const me = S.me.id, my = xs.find(r => r.member_id === me), admin = coach();
+  if (my) h += `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você tem ${plural(my.pts, 'ponto')}</b><div class="small">✅ ${my.ci} · 📝 ${my.sc} · 🎯 ${my.ch} · 💪 ${my.pr}</div></div></div>`;
+  const row = r => { const you = r.member_id === me;
+    return `<div class="ch-rk-row${you ? ' me' : ''}"${admin ? ` data-act="open-member" data-id="${esc(r.member_id)}" style="cursor:pointer"` : ''}><span class="idx">${r.pos <= 3 && r.pts ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : admin ? r.name : shortName(nameKey(r.name)))}${admin ? `<span class="small muted" style="display:block">✅ ${r.ci} · 📝 ${r.sc} · 🎯 ${r.ch} · 💪 ${r.pr}</span>` : ''}</span><b>${r.pts}</b></div>`; };
+  return h + `<div class="ch-rank">${xs.map(row).join('')}</div><p class="small muted center">Todos os alunos ativos. Quanto mais você participa, mais pontos. 💪</p>`;
+}
 function achRankView() {
   if (S.achSex == null) S.achSex = '';
   const me = S.me.id, xs = (S.achRank?.[S.achSex] || []).map(r => ({ ...r, n: Number(r.n) || 0, pos: Number(r.pos) || 0 }));
@@ -1796,8 +1826,8 @@ const WD_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const weekdayOf = ds => { const [y, m, d] = ds.split('-').map(Number); return new Date(y, m - 1, d).getDay(); };
 const nowHM = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
 const hmAdd = (hm, n) => { const [h, m] = hm.split(':').map(Number), t = h * 60 + m + n; return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; };
-/** O check-in (e o cancelamento) fecha 10 minutos antes da aula. */
-const closed = (date, time) => date < todayStr() || (date === todayStr() && hmAdd(time, -10) <= nowHM());
+/** O check-in (e o cancelamento) fecha 9 minutos antes da aula; para os alunos, divulgamos 10 minutos (1 min de tolerância). */
+const closed = (date, time) => date < todayStr() || (date === todayStr() && hmAdd(time, -9) <= nowHM());
 const xcpOf = ds => S.class_exceptions.filter(x => x.date === ds);
 const dayOff = ds => xcpOf(ds).find(x => x.kind === 'closed' && !x.time);
 /** Aulas do dia: semana normal - canceladas + extras (dias especiais do coach). */
@@ -1974,7 +2004,7 @@ function fqDetail(k) {
   const miss = m => `Oi, ${firstName(m.name)}! Sentimos sua falta no ${GYM} 💪 Bora treinar essa semana?`;
   if (k === 'all') return S2('Alunos ativos', plural(P.st.length, 'pessoa'), list(byName(P.st), m => `${c.has(m.id) ? '✅ Veio ' + dayTxt : '— Não veio ' + dayTxt} · ${lastTxt(m)}`));
   if (k === 'came') return S2(`Vieram ${dayTxt}`, plural(c.size, 'pessoa'), list(byName(P.st.filter(m => c.has(m.id))), m => `Aula das ${ciOf(m)}`));
-  if (k === 'not') return S2(`Não vieram ${dayTxt}`, plural(P.st.length - c.size, 'pessoa'), list(P.st.filter(m => !c.has(m.id)).sort((a, b) => (lastCheckin(b.id) || '').localeCompare(lastCheckin(a.id) || '') || nameCmp(a, b)), lastTxt));
+  if (k === 'not') return S2(`Não vieram ${dayTxt}`, plural(P.st.length - c.size, 'pessoa'), list(P.st.filter(m => !c.has(m.id)).sort((a, b) => (lastCheckin(b.id) || '').localeCompare(lastCheckin(a.id) || '') || nameCmp(a, b)), lastTxt, m => waBtn(m, ciRemindText(m, d), 'Veio sem check-in?')) + '<p class="small muted" style="margin-top:10px">Veio e não fez check-in? Toque no botão para avisar no WhatsApp.</p>');
   if (k === 'reg') { const xs = regularsMissing(P, d, c); return S2(`Costumam vir ${weekdayOf(d) === 0 || weekdayOf(d) === 6 ? 'aos' : 'às'} ${WEEKDAYS[weekdayOf(d)].toLowerCase()}s`, `${plural(xs.length, 'pessoa')} sem check-in ${dayTxt}`, list(xs, lastTxt, m => waBtn(m, `Oi, ${firstName(m.name)}! Hoje tem treino no ${GYM}, bora? 💪 Faz o check-in no app pra garantir sua vaga.`, 'Chamar'))); }
   if (k === 'month0') { const xs = byName(P.st.filter(m => !P.monthCame.has(m.id))); return S2('Não vieram nenhuma vez no mês', plural(xs.length, 'pessoa'), list(xs, lastTxt, m => waBtn(m, miss(m), 'Chamar'))); }
   if (k === 'avg') { const rows = P.base.slice().reverse();
@@ -2175,7 +2205,7 @@ function wodView(id) {
     ${rs.length ? rs.map((r, i) => { const sc = wodScore(w, r); return `<div class="rank"><div class="pos">${i + 1}</div>
       <button data-act="edit-wod-result" data-id="${esc(r.id)}"><div class="card-t">${esc(memById(r.member_id)?.name || '—')}${tm(r.member_id)}</div>
       <div class="row" style="gap:6px;margin-top:3px">${w.score_type === 'feito' ? '' : pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}${askFin(w) ? pill(r.finished ? 'up' : 'down', r.finished ? (w.score_type === 'tempo' ? 'Fechou no cap' : 'Fechou') : 'Não fechou') : ''}${r.partners ? `<span class="small">👥 com ${esc(r.partners)}</span>` : ''}</div></button>
-      <div class="num">${esc(sc.v)} <span class="small">${esc(sc.u)}</span></div></div>`; }).join('') : '<div class="empty">Ninguém lançou score ainda.</div>'}
+      <div class="num">${esc(sc.v)} <span class="small">${esc(sc.u)}</span>${coach() ? `<div class="sc-acts"><button class="sc-act" data-act="edit-wod-result" data-id="${esc(r.id)}">✏️ Editar</button><button class="sc-act del" data-act="del-wod-score" data-id="${esc(r.id)}">🗑 Excluir</button></div>` : ''}</div></div>`; }).join('') : '<div class="empty">Ninguém lançou score ainda.</div>'}
     ${(() => { const sk = S.wod_skips.filter(x => x.wod_id === id && sexOk(x.member_id)); return sk.length ? `<div class="group">🙅 Não fizeram este treino (${sk.length})</div><div class="list">${sk.map(x => `<div class="card"><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(x.member_id)}" style="padding:0;text-align:left">${esc(memById(x.member_id)?.name || '—')}</button><div class="card-s">${esc(skipTxt(x.reason))}${x.note ? ' · “' + esc(x.note) + '”' : ''}</div></div></div>`).join('')}</div>` : ''; })()}`;
 }
 
@@ -2891,14 +2921,33 @@ function oppView() {
     ${o.upsell.length ? `<div class="group">Oferecer plano maior</div><div class="list">${o.upsell.map(m => `<div class="card"><div class="card-main"><div class="card-t">${esc(m.name)}</div><div class="card-s">Mensal há 3+ meses · ${brl(o.d.valOf(m))}/mês</div></div>${waBtn(m, offer(m), 'Oferecer')}</div>`).join('')}</div>` : ''}`;
 }
 
+/** Pontualidade: quem paga em dia e quem costuma atrasar (vencimento no fim de semana/feriado vale até o próximo dia útil). */
+function punctView() {
+  const by = {};
+  S.member_payments.filter(p => p.prev_until && p.paid_at).forEach(p => { const m = memById(p.member_id); if (!m || !m.active || m.is_admin) return;
+    const paid = String(p.paid_at).slice(0, 10), lim = graceUntil(p.prev_until), late = paid > lim, days = late ? dDiff(lim, paid) : 0;
+    const x = by[m.id] ||= { m, n: 0, late: 0, days: 0, max: 0 }; x.n++; if (late) { x.late++; x.days += days; x.max = Math.max(x.max, days); } });
+  const xs = Object.values(by);
+  if (!xs.length) return '<div class="empty">Ainda não tem pagamentos com vencimento anterior registrados. Os números aparecem conforme você registra os pagamentos.</div>';
+  const lateL = xs.filter(x => x.late).sort((a, b) => b.late - a.late || b.days / b.late - a.days / a.late || nameCmp(a.m, b.m));
+  const okL = xs.filter(x => !x.late).sort((a, b) => b.n - a.n || nameCmp(a.m, b.m));
+  const tot = xs.reduce((a, x) => a + x.n, 0), totLate = xs.reduce((a, x) => a + x.late, 0);
+  const row = (x, right) => `<div class="card"><div class="card-main"><button class="lnk card-t" data-act="open-member" data-id="${esc(x.m.id)}" style="padding:0;text-align:left">${esc(x.m.name)}</button><div class="card-s">${plural(x.n, 'pagamento')}${x.late ? ` · ${x.late} atrasado${x.late > 1 ? 's' : ''} · média de ${plural(Math.round(x.days / x.late), 'dia')}` : ''}</div></div><div class="card-v" style="text-align:right">${right}</div></div>`;
+  return `<p class="sub">🔒 Só você vê. Conta cada pagamento registrado: em dia = pagou até o vencimento (se venceu no fim de semana ou feriado, vale até o próximo dia útil).</p>
+    <div class="stats"><div class="stat"><div class="num" style="color:${C_IN}">${tot ? Math.round((tot - totLate) / tot * 100) : 0}%</div><div class="small">dos pagamentos feitos em dia</div></div>
+      <div class="stat"><div class="num">${okL.length}</div><div class="small">${okL.length === 1 ? 'aluno sempre pagou' : 'alunos sempre pagaram'} em dia</div></div></div>
+    <div class="group">⚠️ Mais pagam atrasado (${lateL.length})</div>${lateL.length ? `<div class="list">${lateL.map(x => row(x, `<b style="color:${C_OUT}">${x.late}×</b><div class="small">até ${plural(x.max, 'dia')}</div>`)).join('')}</div>` : '<div class="empty">Ninguém atrasou. 👏</div>'}
+    <div class="group">✅ Sempre pagam em dia (${okL.length})</div>${okL.length ? `<div class="list">${okL.map(x => row(x, `<b style="color:${C_IN}">${x.n}/${x.n}</b><div class="small">em dia</div>`)).join('')}</div>` : '<div class="empty">Ainda ninguém.</div>'}`;
+}
 function empView() {
   if (!coach() || !S.me.is_owner) { S.tab = 'wod'; return wodsView(); }
   const mode = S.empMode || 'opp';
   const head = `<div class="row"><h1 class="h1">Empresa</h1></div>
-    <div class="seg stack">${[['opp', '<i>💡</i>Oportunidades'], ['fin', '<i>💵</i>Faturamento'], ['aulas', '<i>⏰</i>Aulas'], ['rs', '<i>💰</i>R$ por aula']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="empMode" data-v="${v}">${l}</button>`).join('')}</div>`;
+    <div class="seg stack emp5">${[['opp', '<i>💡</i>Oportunidades'], ['fin', '<i>💵</i>Faturamento'], ['pont', '<i>📆</i>Pontualidade'], ['aulas', '<i>⏰</i>Aulas'], ['rs', '<i>💰</i>R$ por aula']].map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="empMode" data-v="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'opp') return head + oppView();
   if (mode === 'aulas') return head + classView();
   if (mode === 'rs') return head + slotMoneyView();
+  if (mode === 'pont') return head + punctView();
   return head + finView();
 }
 
@@ -3615,7 +3664,7 @@ function sheetMember(m) {
 }
 
 /* ================= ações ================= */
-async function refresh() { await loadAll(); if (S.me) { const seen = S.me.ach_seen; S.me = S.members.find(m => m.id === S.me.id) || S.me; if (seen && (S.me.ach_seen || []).length < seen.length) S.me.ach_seen = seen; } await loadCoachPhone(); S.rk = null; render(); setTimeout(achNotify, 400); }
+async function refresh() { S.ptRank = null; await loadAll(); if (S.me) { const seen = S.me.ach_seen; S.me = S.members.find(m => m.id === S.me.id) || S.me; if (seen && (S.me.ach_seen || []).length < seen.length) S.me.ach_seen = seen; } await loadCoachPhone(); S.rk = null; render(); setTimeout(achNotify, 400); }
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {
@@ -3863,6 +3912,9 @@ const ACT = {
     if (!confirm('Excluir este treino e todos os scores?')) return;
     await DB.remove('wods', S.ctx.wod.id); closeSheet(); S.view = null; await refresh(); toast('Treino excluído');
   }),
+  'del-wod-score': el => guard(async () => { const r = S.wod_results.find(x => x.id === el.dataset.id); if (!r) return;
+    if (!confirm(`Excluir o score de ${memById(r.member_id)?.name || 'aluno'}?`)) return;
+    await DB.remove('wod_results', r.id); await refresh(); toast('Score excluído'); }),
   'del-wod-result': () => guard(async () => {
     if (!confirm('Apagar este score?')) return;
     await DB.remove('wod_results', S.ctx.existing.id); closeSheet(); await refresh(); toast('Score apagado');
