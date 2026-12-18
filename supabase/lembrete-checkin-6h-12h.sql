@@ -1,4 +1,4 @@
--- Lembrete de check-in por notificação às 7h e ao meio-dia (push_outbox completa com a regra nova)
+-- Lembrete de check-in por notificação às 6h e ao meio-dia (push_outbox completa com a regra nova)
 CREATE OR REPLACE FUNCTION public.push_outbox()
  RETURNS TABLE(member_id uuid, title text, body text, url text)
  LANGUAGE plpgsql
@@ -124,12 +124,12 @@ begin
       and m.active and not m.is_admin;
   end if;
 
-  -- Alunos: lembrete de check-in às 7h e ao meio-dia (só em dia com aula pela frente e para quem ainda não fez check-in hoje)
-  if v_h in (7, 12) then
+  -- Alunos: lembrete de check-in às 6h e ao meio-dia (só em dia com aula pela frente e para quem ainda não fez check-in hoje)
+  if v_h in (6, 12) then
     insert into _o
     select m.id, 'ci' || v_h, v_today::text,
-           case when v_h = 7 then '☀️ Bom dia! Já fez seu check-in?' else '⏰ Não esquece do check-in!' end,
-           case when v_h = 7 then 'Garanta sua vaga no treino de hoje: faça o check-in no app até 10 minutos antes da aula. 💪'
+           case when v_h = 6 then '☀️ Bom dia! Já fez seu check-in?' else '⏰ Não esquece do check-in!' end,
+           case when v_h = 6 then 'Garanta sua vaga no treino de hoje: faça o check-in no app até 10 minutos antes da aula. 💪'
                 else 'Vai treinar hoje? Faça o check-in no app até 10 minutos antes da aula. 💪' end, './#checkin'
     from members m
     where m.active and not m.is_admin and not m.checkin_blocked
