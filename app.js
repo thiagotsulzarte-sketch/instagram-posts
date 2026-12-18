@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 172;
+const APP_VERSION = 173;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -71,8 +71,8 @@ const pill = (k, t) => `<span class="pill ${k}">${esc(t)}</span>`;
 function valueFields(unit, v) {
   if (unit === 'feito') return '';
   if (isTime(unit)) {
-    const m = v != null ? Math.floor(v / 60) : '', s = v != null ? Math.round(v % 60) : '';
-    return `<div class="two"><label class="f">Minutos<input name="vm" inputmode="numeric" value="${m}"${unit === 'hold' ? ' placeholder="0"' : ' required'}></label>
+    const hh = v != null ? Math.floor(v / 3600) : 0, m = v != null ? Math.floor((hh ? v % 3600 : v) / 60) : '', s = v != null ? Math.round(v % 60) : '';
+    return `<div class="three"><label class="f">Horas<input name="vh" inputmode="numeric" value="${hh || ''}" placeholder="0"></label><label class="f">Minutos<input name="vm" inputmode="numeric" value="${m}" placeholder="0"></label>
       <label class="f">Segundos<input name="vs" inputmode="numeric" value="${s}" placeholder="0"></label></div>`;
   }
   if (unit === 'rounds') {
@@ -89,8 +89,10 @@ function readValue(unit, fd) {
   let v;
   if (isTime(unit)) {
     const raw = String(fd.get('vm') ?? '').trim(), mm = raw.match(/^(\d+)\s*[:'’]\s*(\d{1,2})$/);
-    if (mm) v = Number(mm[1]) * 60 + Number(mm[2]);
-    else { if (n('vs') >= 60) throw new Error('Segundos vão de 0 a 59'); v = n('vm') * 60 + n('vs'); }
+    const hms = raw.match(/^(\d+)\s*:\s*(\d{1,2})\s*:\s*(\d{1,2})$/);
+    if (hms) v = Number(hms[1]) * 3600 + Number(hms[2]) * 60 + Number(hms[3]);
+    else if (mm) v = n('vh') * 3600 + Number(mm[1]) * 60 + Number(mm[2]);
+    else { if (n('vs') >= 60) throw new Error('Segundos vão de 0 a 59'); if (n('vh') && n('vm') >= 60) throw new Error('Com horas, os minutos vão de 0 a 59'); v = n('vh') * 3600 + n('vm') * 60 + n('vs'); }
   }
   else if (unit === 'rounds') { if (n('vx') >= 1000) throw new Error('Reps a mais inválidas'); v = n('vr') * 1000 + n('vx'); }
   else v = n('v');

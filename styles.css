@@ -751,3 +751,4 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .tr-pie-leg{display:flex;flex-direction:column;gap:8px;font-size:14px;flex:1;min-width:0}
 .tr-pie-leg>div:not(.small){display:flex;align-items:center;gap:6px}.tr-pie-leg i{width:10px;height:10px;border-radius:3px;flex:0 0 10px}.tr-pie-leg b{margin-left:auto}
 .tr-kinds{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:10px 0}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.three>*{min-width:0}
