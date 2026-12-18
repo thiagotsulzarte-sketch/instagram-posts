@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 173;
+const APP_VERSION = 174;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1511,9 +1511,20 @@ function ciAdminList(date, time, names) {
   const ns = (S.ciNoShow || []).filter(c => c.date === date && c.time === time);
   const trs = (S.trials || []).filter(x => x.trial_date === date && x.time === time).sort(nameCmp);
   const add = `${trs.map(x => `<button class="ci-trial" data-act="trial-open" data-id="${esc(x.id)}"><span>🆕 ${esc(x.name)}</span><span class="pill gold">Aula experimental</span></button>`).join('')}<div class="ci-adds"><button class="ci-add" data-act="ci-add" data-d="${esc(date)}" data-time="${esc(time)}">+ Check-in para aluno</button><button class="ci-add" data-act="trial-new" data-d="${esc(date)}" data-time="${esc(time)}">🆕 Aula experimental</button></div>`;
-  if (!started) return `<div class="names">${names.length ? ciNames(names, true) : trs.length ? '' : '<span class="small">Ninguém fez check-in.</span>'}${add}</div>`;
-  return `<div class="names ci-adm">${cs.length ? cs.map(c => `<div class="ci-adm-row"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns" data-act="ci-noshow" data-id="${esc(c.id)}">🚫 Não veio</button></div>`).join('') : '<span class="small">Ninguém fez check-in.</span>'}
+  const alt = c => `<button class="ci-ns alt" data-act="ci-manage" data-id="${esc(c.id)}">⇄ Alterar</button>`;
+  if (!started) return `<div class="names ci-adm">${cs.length ? cs.map(c => `<div class="ci-adm-row"><span>${esc(memById(c.member_id)?.name || '—')}</span>${alt(c)}</div>`).join('') : trs.length ? '' : '<span class="small">Ninguém fez check-in.</span>'}${add}</div>`;
+  return `<div class="names ci-adm">${cs.length ? cs.map(c => `<div class="ci-adm-row"><span>${esc(memById(c.member_id)?.name || '—')}</span>${alt(c)}<button class="ci-ns" data-act="ci-noshow" data-id="${esc(c.id)}">🚫 Não veio</button></div>`).join('') : '<span class="small">Ninguém fez check-in.</span>'}
     ${ns.length ? `<div class="small muted" style="margin-top:8px">Marcados como não veio:</div>${ns.map(c => `<div class="ci-adm-row off"><span>${esc(memById(c.member_id)?.name || '—')}</span><button class="ci-ns undo" data-act="ci-noshow-undo" data-id="${esc(c.id)}">Desfazer</button></div>`).join('')}` : ''}${add}</div>`;
+}
+/** Coach muda o aluno de horário ou desmarca o check-in dele. */
+function sheetCiManage(c) {
+  const m = memById(c.member_id), others = slotsFor(c.date).map(s => s.time).filter(h => h !== c.time);
+  const taken = new Set(S.checkins.filter(x => x.member_id === c.member_id && x.date === c.date).map(x => x.time));
+  openSheet(`${sheetHead(esc(m?.name || 'Aluno'), `Check-in na aula das ${esc(c.time)} · ${fmtShort(c.date).slice(0, 5)}`)}
+    ${others.length ? `<div class="group">⇄ Mudar para outro horário</div><div class="chips">${others.map(h => `<button class="chip" data-act="ci-move" data-id="${esc(c.id)}" data-time="${esc(h)}"${taken.has(h) ? ' disabled' : ''}>${esc(h)}</button>`).join('')}</div>
+      <p class="small muted">A presença continua contando normalmente, só muda a aula.</p>` : ''}
+    <button class="btn danger wide" style="margin-top:16px" data-act="ci-unmark" data-id="${esc(c.id)}">✕ Desmarcar check-in</button>
+    <p class="small muted" style="margin-top:6px">Tira ${esc(fName(m?.name || ''))} da lista dessa aula e libera a vaga.</p>`, {});
 }
 /** Coach faz o check-in por um aluno que esqueceu. */
 function sheetCiAdd(date, time) {
@@ -3982,6 +3993,12 @@ const ACT = {
   'ci-add-go': el => guard(async () => { const { date, time } = S.ctx, member_id = el.dataset.id, nm = fName(memById(member_id)?.name);
     if (!confirm(`Fazer check-in para ${nm} na aula das ${time} (${fmtShort(date).slice(0, 5)})?`)) return;
     await DB.insert('checkins', { member_id, date, time }); closeSheet(); await refresh(); toast(`Check-in feito para ${nm} ✓`); }),
+  'ci-manage': el => { const c = S.checkins.find(x => x.id === el.dataset.id); if (c) sheetCiManage(c); },
+  'ci-move': el => guard(async () => { const c = S.checkins.find(x => x.id === el.dataset.id); if (!c) return; const m = memById(c.member_id);
+    await DB.update('checkins', c.id, { time: el.dataset.time }); closeSheet(); await refresh(); toast(`⇄ ${fName(m?.name || '')} agora na aula das ${el.dataset.time}`); }),
+  'ci-unmark': el => guard(async () => { const c = S.checkins.find(x => x.id === el.dataset.id); if (!c) return; const m = memById(c.member_id);
+    if (!confirm(`Desmarcar o check-in de ${fName(m?.name || '')} na aula das ${c.time}?`)) return;
+    await DB.remove('checkins', c.id); closeSheet(); await refresh(); toast(`✕ Check-in de ${fName(m?.name || '')} desmarcado`); }),
   'ci-noshow': el => guard(async () => { const c = S.checkins.find(x => x.id === el.dataset.id); if (!c) return;
     if (!confirm(`${memById(c.member_id)?.name || 'Aluno'} fez check-in e não veio?\n\nO check-in deixa de contar presença e ponto no ranking oficial.`)) return;
     await DB.update('checkins', c.id, { no_show: true }); await refresh(); toast('Marcado: não veio'); }),
