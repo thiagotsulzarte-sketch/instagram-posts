@@ -74,7 +74,7 @@ Postar: commit + push do mp4 e uma capa jpg, `createScheduledPost` com `instagra
 **DECISÃO DO THIAGO (14/12), VALE ACIMA DE TUDO NESTE ARQUIVO:** POR ENQUANTO, TUDO É MANUAL. Não agende NADA no Metricool (nem em janeiro) até ele mandar voltar. Ele não vai pagar o plano.
 - Todo dia, prepare normalmente e mande pro Thiago com SendUserFile (status proactive), cada um com a legenda em .txt e o horário sugerido:
   - carrossel do dia (próximo tema da série "Meça pra evoluir", na ordem abaixo; depois as ideias listadas), sugerir 12:00;
-  - MyCross News (slides + legenda da página do resumo), sugerir 18:00;
+  - MyCross News: AGORA SEMANAL (Thiago 19/12), só na SEXTA (MyCross News da semana, 11 a 15 slides, mais notícias e mais completo; quem monta é a rotina do Resumo do dia). Na sexta, pegue slides + legenda da página do resumo e mande, sugerir 18:00. Nos outros dias, não mande News;
   - a cada 3 dias, o jogo Prova de CrossFit (vídeo .mp4), sugerir 19:00.
 - Não faça Trial Reel (o animado teve 48 de alcance e 100% skip), a não ser que ele peça.
 - Pule as etapas de subir pro GitHub e agendar; os arquivos ficam em /home/user/posts-<dd>-<mm>/.

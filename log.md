@@ -48,3 +48,4 @@
 - 14/12: Thiago decidiu não pagar o Metricool. Posts automáticos cancelados até o limite voltar (nada pendente no planner). News: só envio dos arquivos, ele posta. Quando o limite voltar: 1 carrossel/dia da série Meça pra evoluir, máx. 20/mês.
 - 14/12 (tarde): Thiago: por enquanto TUDO manual (carrossel, News, jogo). Mando os arquivos, ele posta. Nada no Metricool.
 - 16/12: a rotina das 9:23 só chegou às 22:02 (BRT), por reinício da sessão. Nada foi feito pro dia 16 (horários já tinham passado). Toes to bar e a Prova dos benchmarks ficam pro 17/12; a News de 16/12 se perdeu.
+- 19/12: Thiago pediu MyCross News SEMANAL, mais completo (7 a 9 notícias, 11 a 15 slides), só na sexta 18:00. Rotina do Resumo do dia ajustada (página continua diária, carrossel só sexta). 1ª edição semanal: 25/12.
