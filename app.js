@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 174;
+const APP_VERSION = 175;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -367,7 +367,8 @@ function demoBackend() {
           const ch = D.challenges.filter(c => { const by = {}; D.challenge_entries.filter(e => e.challenge_id === c.id && e.member_id === m.id && e.status !== 'rejected' && e.status !== 'pending').forEach(e => { by[e.date] = (by[e.date] || 0) + Number(e.amount); });
             return Object.entries(by).some(([d, v]) => v >= c.goal && ok(d)); }).length;
           const pr = D.pr_results.filter(r => r.member_id === m.id && r.event_id && ok(D.pr_events.find(e => e.id === r.event_id)?.date)).length;
-          return { member_id: m.id, name: m.name, ci, ev, sc, ch, pr, pts: ci + 2 * ev + sc + ch + pr }; }).sort((x, y) => y.pts - x.pts || x.name.localeCompare(y.name));
+          const nt = m.id === 'm1' || m.id === 'm2' ? 1 : 0;
+          return { member_id: m.id, name: m.name, ci, ev, sc, ch, pr, nt, pts: ci + 2 * ev + sc + ch + pr + nt }; }).sort((x, y) => y.pts - x.pts || x.name.localeCompare(y.name));
         const ps = [...new Set(rows.map(r => r.pts))]; return rows.map(r => ({ ...r, pos: ps.indexOf(r.pts) + 1 })); }
       if (fn === 'mark_ach_seen') { const m = D.members.find(x => x.id === meId); if (m) m.ach_seen = [...new Set([...(m.ach_seen || []), ...a.p_keys])]; return null; }
       if (fn === 'touch_seen') { const m = D.members.find(x => x.id === meId); if (m) m.last_seen_at = new Date().toISOString(); return null; }
@@ -1324,16 +1325,16 @@ function partRankView() {
   const st = ptSet(), hasP = !!(st.pt_from && st.pt_to), admin0 = coach();
   if (S.ptPer === 'periodo' && !hasP && !admin0) S.ptPer = 'mes';
   const k = `${S.ptPer}|${S.ptSex}|${st.pt_from || ''}|${st.pt_to || ''}`, xs = S.ptRank?.[k];
-  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR. 📣 Check-in em dia de evento vale 2 pontos.</p>${seg('ptPer', hasP || admin0 ? [...PT_PER, ['periodo', hasP ? '🏁 Desafio' : '📅 Período']] : PT_PER).replace('data-v="periodo"', `data-v="periodo"${hasP ? ' data-hl="1"' : ''}`)}${seg('ptSex', SEX_SEG)}`;
+  let h = `<p class="sub">⭐ <b>Ranking oficial do box.</b> Cada participação vale 1 ponto: ✅ check-in (de segunda a sexta) · 📝 score do treino · 🎯 desafio completo · 💪 PR no dia de PR · 🔔 notificações ligadas. 📣 Check-in em dia de evento vale 2 pontos.</p>${seg('ptPer', hasP || admin0 ? [...PT_PER, ['periodo', hasP ? '🏁 Desafio' : '📅 Período']] : PT_PER).replace('data-v="periodo"', `data-v="periodo"${hasP ? ' data-hl="1"' : ''}`)}${seg('ptSex', SEX_SEG)}`;
   if (S.ptPer === 'periodo') { const t = todayStr(), left = hasP ? dDiff(t, st.pt_to) : 0, ini = hasP ? dDiff(t, st.pt_from) : 0;
     h += hasP ? `<div class="pt-per"><b>🏁 ${esc(st.pt_name || 'Desafio')}</b><span>${fmtShort(st.pt_from).slice(0, 5)} a ${fmtShort(st.pt_to).slice(0, 5)} · ${ini > 0 ? `começa em ${plural(ini, 'dia')}` : left >= 0 ? (left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`) : 'encerrado'}</span>${admin0 ? '<button class="link" data-act="pt-per-edit">Alterar</button>' : ''}</div>` : '';
     if (!hasP) return h + `<div class="empty">Escolha o período do desafio (ex.: 15/02 a 15/04). Os alunos passam a ver esse ranking como uma aba nova.<br><button class="btn sm" style="margin-top:10px" data-act="pt-per-edit">📅 Definir período</button></div>`; }
   if (!xs) { ptLoad(); return h + '<div class="empty">Carregando…</div>'; }
   if (!xs.length) return h + '<div class="empty">Ninguém pontuou ainda neste período.</div>';
   const me = S.me.id, my = xs.find(r => r.member_id === me), admin = coach();
-  if (my) h += `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você tem ${plural(my.pts, 'ponto')}</b><div class="small">✅ ${my.ci} · 📣 ${my.ev} · 📝 ${my.sc} · 🎯 ${my.ch} · 💪 ${my.pr}</div></div></div>`;
+  if (my) h += `<div class="ach-rk-me"><div class="num">${my.pos}º</div><div><b>Você tem ${plural(my.pts, 'ponto')}</b><div class="small">✅ ${my.ci} · 📣 ${my.ev} · 📝 ${my.sc} · 🎯 ${my.ch} · 💪 ${my.pr} · 🔔 ${my.nt ?? 0}</div>${my.nt ? '' : '<button class="link small" data-act="push-on" style="padding:0;margin-top:4px">🔔 Ligue as notificações e ganhe 1 ponto ›</button>'}</div></div>`;
   const row = r => { const you = r.member_id === me;
-    return `<div class="ch-rk-row${you ? ' me' : ''}"${admin ? ` data-act="open-member" data-id="${esc(r.member_id)}" style="cursor:pointer"` : ''}><span class="idx">${r.pos <= 3 && r.pts ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : admin ? r.name : shortName(nameKey(r.name)))}${admin ? `<span class="small muted" style="display:block">✅ ${r.ci} · 📣 ${r.ev} · 📝 ${r.sc} · 🎯 ${r.ch} · 💪 ${r.pr}</span>` : ''}</span><b>${r.pts}</b></div>`; };
+    return `<div class="ch-rk-row${you ? ' me' : ''}"${admin ? ` data-act="open-member" data-id="${esc(r.member_id)}" style="cursor:pointer"` : ''}><span class="idx">${r.pos <= 3 && r.pts ? MEDAL[r.pos - 1] : r.pos}</span><span class="ch-rk-n">${esc(you ? 'Você' : admin ? r.name : shortName(nameKey(r.name)))}${admin ? `<span class="small muted" style="display:block">✅ ${r.ci} · 📣 ${r.ev} · 📝 ${r.sc} · 🎯 ${r.ch} · 💪 ${r.pr} · 🔔 ${r.nt ?? 0}</span>` : ''}</span><b>${r.pts}</b></div>`; };
   const top = xs.filter(r => r.pos <= 10), out = my && !top.includes(my);
   return h + `<div class="group">🏆 Top 10</div><div class="ch-rank">${top.map(row).join('')}${out ? `<div class="rk-gap">···</div>${row(my)}` : ''}</div><p class="small muted center">Aparecem todos do 1º ao 10º lugar${my ? ' e a sua posição' : ''}. Quem empata em pontos divide a mesma posição. Quanto mais você participa, mais pontos. 💪</p>`;
 }
@@ -4222,7 +4223,7 @@ const ACT = {
     if (!confirm('Apagar este score?')) return;
     await DB.remove('wod_results', S.ctx.existing.id); closeSheet(); await refresh(); toast('Score apagado');
   }),
-  'push-on': () => guard(pushEnable),
+  'push-on': () => guard(async () => { await pushEnable(); S.ptRank = null; render(); }),
   'push-off': () => guard(pushDisable),
   'push-later': () => { try { localStorage.setItem(ASK_KEY, todayStr()); } catch { /* ok */ } render(); },
   logout: () => guard(async () => { if (S.pushOn) { const sub = await pushSub().catch(() => null); if (sub) await DB.rpc('remove_push', { p_endpoint: sub.endpoint }).catch(() => {}); S.pushOn = false; }
