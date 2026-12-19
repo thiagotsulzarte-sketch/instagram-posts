@@ -88,6 +88,7 @@ Série "Meça pra evoluir" (pedido do Thiago 10/12): a ideia central é "o que n
 - 17/12 (qui), Ensinar: "Quanto você corre em 5 km?" Números de motor: 5 km, 1 km, remo 500 m e 2.000 m; como testar sem se matar e usar pra escolher o ritmo do WOD.
 - 18/12 (sex), Ensinar: "Seu diário de treino" O que anotar em 1 minuto: data, treino, carga/tempo, como se sentiu de 1 a 10, sono. Com isso dá pra ver se a maioria dos dias foi boa. Modelo de página de diário desenhado no slide. CTA: "Comenta DIÁRIO".
 - 19/12 (sáb), Opinião de coach: "Sem registro, você vai sempre achar que está igual." Fecha a série: refazer o mesmo benchmark a cada 3 meses e comparar só com você.
+Pedido do Thiago 19/12: quando falar de registro, lembrar que se o box tem app de registro, é pra usar e agradecer, porque facilita muito; os melhores do mundo registram tudo.
 Ideias pra depois da série (use quando faltar tema): "5 números que todo aluno deveria saber de cabeça", "como montar sua planilha de PRs no celular", "o que fazer quando o PR não sobe".
 
 ## Pilares (alternar na semana)
