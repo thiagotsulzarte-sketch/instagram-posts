@@ -35,6 +35,8 @@
 | 2026-12-17 | Jogo: Prova de CrossFit, benchmarks nível avançado (nível 3): Karen, Angie, Isabel, Jackie, Chelsea, Annie, Nancy, Barbara, DT, Linda | Jogo | "A pergunta 10 é pra quem vive no box" | MANUAL: vídeo enviado (sugerido 19:00, Reel normal). Próxima prova (20/12): Certo ou errado do box |
 | 2026-12-18 | Série Meça pra evoluir 6/8: Quanto você corre em 5 km? (5 km, 1 km, remo 2.000 m e 500 m: como testar, ritmo pro WOD, anotar com damper) | Ensinar | Quanto você corre em 5 km? | MANUAL: arquivos enviados (sugerido 12:00) |
 | 2026-12-18 | MyCross News: HYROX quer Brisbane 2032, leilão da bike, pressão instável e risco, gêmeos com 10 x 20 reps | News | O HYROX bateu na porta da Olimpíada | MANUAL: arquivos enviados (sugerido 18:00) |
+| 2026-12-19 | Série Meça pra evoluir 7/8: Seu diário de treino (5 coisas em 1 minuto, modelo de página, nota 1 a 10, exemplo de 1 mês: 9 bons, 2 normais, 1 ruim) | Ensinar | Você lembra do seu treino de terça? | MANUAL: arquivos enviados (sugerido 12:00) |
+| 2026-12-19 | MyCross News: ficar parado pesa mais que comer mal (Mayo Clinic Proc.), 749 academias HYROX no Brasil, Mat Fraser no XENOM, Anvisa e canetas | News | Ficar parado pesa mais que comer mal | MANUAL: arquivos enviados (sugerido 18:00) |
 ## Aprendizados
 - 2026-12-13: NADA publicou. Metricool deu ERROR "You have reached your Metricool account limit" no carrossel 12:00, Reels 12:15 e News 18:00 (o jogo 19:00 deve cair igual). Arquivos e legendas mandados pro Thiago postar na mão. Até ele resolver o plano, confira o status dos posts e avise.
 - 2026-12-11: Thiago decidiu: jogo agora é SEMPRE Prova de CrossFit (quiz). Só ela viralizou. Sequência no CLAUDE.md.
