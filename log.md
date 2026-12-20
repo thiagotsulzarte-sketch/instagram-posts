@@ -37,6 +37,8 @@
 | 2026-12-18 | MyCross News: HYROX quer Brisbane 2032, leilão da bike, pressão instável e risco, gêmeos com 10 x 20 reps | News | O HYROX bateu na porta da Olimpíada | MANUAL: arquivos enviados (sugerido 18:00) |
 | 2026-12-19 | Série Meça pra evoluir 7/8: Seu diário de treino (5 coisas em 1 minuto, modelo de página, nota 1 a 10, exemplo de 1 mês: 9 bons, 2 normais, 1 ruim) | Ensinar | Você lembra do seu treino de terça? | MANUAL: arquivos enviados (sugerido 12:00) |
 | 2026-12-19 | MyCross News: ficar parado pesa mais que comer mal (Mayo Clinic Proc.), 749 academias HYROX no Brasil, Mat Fraser no XENOM, Anvisa e canetas | News | Ficar parado pesa mais que comer mal | MANUAL: arquivos enviados (sugerido 18:00) |
+| 2026-12-20 | Série Meça pra evoluir 8/8 (FIM): Sem registro você acha que está igual (criança crescendo x tia que visita, exemplo 1 ano depois, teste dos 3 meses, comparação justa, só com você, resumo da série, app do box) | Opinião de coach | Você está igual há 1 ano? | MANUAL: arquivos enviados (sugerido 12:00) |
+| 2026-12-20 | Jogo: Prova de CrossFit, certo ou errado (nível 4): barra 20 kg, clean, EMOM, Fran, Cindy, Grace/Isabel, Helen, Open 2011, Games 2007, Froning 4x | Jogo | "Tem pegadinha escondida" | MANUAL: vídeo enviado (sugerido 19:00). Próxima prova (23/12): levantamento olímpico e força |
 ## Aprendizados
 - 2026-12-13: NADA publicou. Metricool deu ERROR "You have reached your Metricool account limit" no carrossel 12:00, Reels 12:15 e News 18:00 (o jogo 19:00 deve cair igual). Arquivos e legendas mandados pro Thiago postar na mão. Até ele resolver o plano, confira o status dos posts e avise.
 - 2026-12-11: Thiago decidiu: jogo agora é SEMPRE Prova de CrossFit (quiz). Só ela viralizou. Sequência no CLAUDE.md.
