@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 177;
+const APP_VERSION = 178;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -501,7 +501,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay', 'ptPer', 'ptSex', 'trPer', 'calMode'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay', 'ptPer', 'ptSex', 'trPer'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -2405,117 +2405,6 @@ function trainView(mid, own) {
       <div class="card-v"><span class="cmp-d ${x.d.tone}">${x.d.tone === 'up' ? '▲' : x.d.tone === 'down' ? '•' : '='} ${esc(x.d.txt)}</span></div></button>`; }).join('')}</div>`;
   return h + `<p class="small muted" style="margin-top:14px">Tudo vem dos check-ins e dos scores lançados. ${own ? 'Quanto mais você lança, mais completa fica a sua análise.' : ''}</p>`;
 }
-/* ---- Calendário do coach: feriados, PR toda quinta, Hero/Girls na sexta, campanhas e lembretes ---- */
-const WEEK_PLAN = { 1: '💥 Treino forte', 2: '🦵 Perna', 3: '💪 Superior', 4: '🔥 Cross', 5: '🔥 Cross' };
-const nthWd = (y, m, wd, n) => { const d = new Date(y, m - 1, 1, 12); while (d.getDay() !== wd) d.setDate(d.getDate() + 1); d.setDate(d.getDate() + 7 * (n - 1)); return dstr(d); };
-const lastWd = (y, m, wd) => { const d = new Date(y, m, 0, 12); while (d.getDay() !== wd) d.setDate(d.getDate() - 1); return dstr(d); };
-/** Feriados nacionais (com nome) e dias que o box marcou como fechado. */
-function holidayName(ds) {
-  const fx = { '01-01': 'Confraternização Universal', '04-21': 'Tiradentes', '05-01': 'Dia do Trabalho', '09-07': 'Independência', '10-12': 'Nossa Senhora Aparecida', '11-02': 'Finados', '11-15': 'Proclamação da República', '11-20': 'Consciência Negra', '12-25': 'Natal' }[ds.slice(5)];
-  if (fx) return fx;
-  const e = easter(+ds.slice(0, 4)), off = { '-48': 'Carnaval', '-47': 'Carnaval', '-2': 'Sexta-feira Santa', '60': 'Corpus Christi' };
-  for (const k in off) if (shiftDay(e, +k) === ds) return off[k];
-  const x = (S.class_exceptions || []).find(x => x.date === ds && x.kind === 'closed' && !x.time); return x ? (x.note || 'Box fechado') : '';
-}
-const CAMPAIGNS = { 1: ['🤍', 'Janeiro Branco', 'saúde mental', '#e9e9e9'], 2: ['💜', 'Fevereiro Roxo e Laranja', 'Alzheimer, lúpus e leucemia', '#a06cd5'], 3: ['💜', 'Março Lilás', 'prevenção ao câncer do colo do útero', '#c39bd3'],
-  4: ['💙', 'Abril Azul', 'conscientização sobre o autismo', '#4aa3df'], 5: ['💛', 'Maio Amarelo', 'segurança no trânsito', '#f5c542'], 6: ['❤️', 'Junho Vermelho', 'doação de sangue', '#e0392b'],
-  7: ['💛', 'Julho Amarelo', 'luta contra as hepatites', '#f5c542'], 8: ['💛', 'Agosto Dourado', 'incentivo à amamentação', '#e8a317'], 9: ['💛', 'Setembro Amarelo', 'prevenção ao suicídio e valorização da vida', '#f5c542'],
-  10: ['🩷', 'Outubro Rosa', 'prevenção ao câncer de mama', '#ff7eb6'], 11: ['💙', 'Novembro Azul', 'saúde do homem e câncer de próstata', '#4aa3df'], 12: ['❤️', 'Dezembro Vermelho', 'prevenção ao HIV/AIDS', '#e0392b'] };
-/** Datas comemorativas e lembretes do ano. */
-function calSpecial(y) {
-  const o = [], add = (d, e, t, k = 'date') => o.push({ d, e, t, k });
-  add(`${y}-01-15`, '🎯', 'Começo de ano: conversar sobre metas com os alunos', 'note');
-  add(`${y}-02-01`, '📣', 'Open chegando: incentivar as inscrições', 'note');
-  add(`${y}-03-08`, '🌷', 'Dia Internacional da Mulher');
-  add(`${y}-04-07`, '🩺', 'Dia Mundial da Saúde');
-  add(easter(y), '🐰', 'Páscoa');
-  add(nthWd(y, 5, 0, 2), '💐', 'Dia das Mães');
-  add(lastWd(y, 5, 1), '🇺🇸', 'Murph Day (Memorial Day): dia de Murph no mundo todo');
-  add(`${y}-06-01`, '📝', 'Começar a organizar a festa junina', 'note');
-  add(`${y}-06-12`, '❤️', 'Dia dos Namorados: treino em dupla');
-  add(lastWd(y, 6, 6), '🌽', 'Festa junina (sugestão de data)', 'party');
-  add(`${y}-07-15`, '📸', 'Foto dos times para o destaque do Instagram', 'note');
-  add(nthWd(y, 8, 0, 2), '👔', 'Dia dos Pais');
-  add(`${y}-09-01`, '🏋️', 'Dia do Profissional de Educação Física');
-  add(`${y}-10-12`, '🧸', 'Dia das Crianças');
-  add(`${y}-10-20`, '📝', 'Preparar o treino e as fantasias do Dia das Bruxas', 'note');
-  add(`${y}-10-31`, '🎃', 'Dia das Bruxas: treino temático e fantasia', 'party');
-  add(shiftDay(nthWd(y, 11, 4, 4), 1), '🏷️', 'Black Friday: promoção de planos?', 'note');
-  add(`${y}-11-20`, '📝', 'Começar a organizar a festa de final de ano', 'note');
-  add(nthWd(y, 12, 6, 2), '🎉', 'Festa de final de ano (sugestão de data)', 'party');
-  add(`${y}-12-31`, '🥂', 'Réveillon');
-  return o;
-}
-/** PR e Hero/Girls de cada semana, girando pelo que está há mais tempo sem fazer. */
-function calPlan(from, to) {
-  const last = {}; (S.pr_events || []).forEach(e => { if (!last[e.movement_id] || e.date > last[e.movement_id]) last[e.movement_id] = e.date; });
-  const cats = ['Levantamento', 'Ginástica', 'Complex de LPO', 'Cardio', 'Halteres e Kettlebell', 'Complex de ginástica'];
-  const byCat = cats.map(c => S.movements.filter(m => m.category === c).sort((a, b) => String(last[a.id] || '').localeCompare(String(last[b.id] || '')) || nameCmp(a, b)));
-  const lastW = n => (S.wods || []).filter(w => normTxt(w.title).split(' ').includes(normTxt(n))).reduce((m, w) => w.date > m ? w.date : m, '');
-  const heroP = ['Hero WOD', 'Benchmark (Girls)'].map(c => S.movements.filter(m => m.category === c && !/colete/i.test(m.name)).sort((a, b) => lastW(a.name).localeCompare(lastW(b.name)) || nameCmp(a, b)));
-  const out = {}, put = (d, it) => (out[d] ||= []).push(it);
-  let ci = 0, idx = cats.map(() => 0), hi = 0, hidx = [0, 0];
-  const nextPr = () => { for (let k = 0; k < cats.length; k++) { const c = (ci + k) % cats.length, xs = byCat[c]; if (xs.length) { ci = c + 1; return xs[idx[c]++ % xs.length]; } } return null; };
-  const nextHero = () => { for (let k = 0; k < 2; k++) { const c = (hi + k) % 2, xs = heroP[c]; if (xs.length) { hi = c + 1; return { mv: xs[hidx[c]++ % xs.length], girl: c === 1 }; } } return null; };
-  const okDay = d => !isOffDay(d);
-  let d = new Date(from + 'T12:00'); while (d.getDay() !== 1) d.setDate(d.getDate() - 1);
-  for (let mon = dstr(d); mon <= to; mon = shiftDay(mon, 7)) {
-    const thu = shiftDay(mon, 3), fri = shiftDay(mon, 4);
-    const prDay = okDay(thu) ? thu : okDay(fri) ? fri : null, mv = prDay && nextPr();
-    if (mv) put(prDay, { k: 'pr', e: '🏋️', t: `PR: ${mv.name}`, mv, moved: prDay !== thu });
-    let hd = okDay(fri) && prDay !== fri ? fri : [7, 8].map(n => shiftDay(mon, n)).find(okDay);
-    const h = hd && nextHero(); if (h) put(hd, { k: 'hero', e: h.girl ? '👩' : '🦸', t: `${h.girl ? 'Girl' : 'Hero WOD'}: ${h.mv.name}`, mv: h.mv, moved: hd !== fri });
-  }
-  return out;
-}
-function calItems(ds, plan) {
-  const its = [], hn = holidayName(ds), wd = new Date(ds + 'T12:00').getDay();
-  if (hn) its.push({ k: 'hol', e: '🚩', t: `Feriado: ${hn}` });
-  (plan[ds] || []).forEach(x => its.push(x));
-  calSpecial(+ds.slice(0, 4)).filter(x => x.d === ds).forEach(x => its.push(x));
-  if (ds.slice(8) === '01') { const c = CAMPAIGNS[+ds.slice(5, 7)]; its.push({ k: 'camp', e: c[0], t: `${c[1]} começa: ${c[2]}` }); }
-  return its;
-}
-function calYear() {
-  const t = todayStr(), y = +t.slice(0, 4) + (t.slice(5, 7) === '12' ? 1 : 0) + (S.calY || 0);
-  const from = t.slice(0, 8) + '01' > `${y}-01-01` ? t.slice(0, 8) + '01' : `${y}-01-01`, plan = calPlan(from, `${y}-12-31`);
-  const months = Array.from({ length: 12 }, (_, i) => { const m = i + 1, mk = `${y}-${pad2(m)}`, c = CAMPAIGNS[m], n = new Date(y, m, 0).getDate();
-    const its = Array.from({ length: n }, (_, d) => `${mk}-${pad2(d + 1)}`).flatMap(ds => calItems(ds, plan).filter(x => x.k !== 'camp').map(x => ({ ...x, ds })));
-    return `<div class="cal-mo" style="--cc:${c[3]}"><button class="cal-mh" data-act="cal-go" data-m="${mk}"><b>${MESES_LONGOS[i][0].toUpperCase() + MESES_LONGOS[i].slice(1)}</b><span>${c[0]} ${c[1]}</span></button>
-      ${its.map(x => `<button class="cal-r k-${x.k}" data-act="cal-day" data-d="${x.ds}"><b>${x.ds.slice(8)}</b><i>${WEEKDAYS[new Date(x.ds + 'T12:00').getDay()].slice(0, 3).toLowerCase()}</i><span>${x.e} ${esc(x.t)}</span></button>`).join('') || '<div class="small muted">—</div>'}</div>`; }).join('');
-  return `<div class="row cal-nav"><button class="btn sm ghost" data-act="cal-y" data-d="-1">‹</button><b class="spacer" style="text-align:center">Ano ${y}</b><button class="btn sm ghost" data-act="cal-y" data-d="1">›</button></div>
-    <div class="cal-yr">${months}</div>`;
-}
-function calView() {
-  if (!S.calMode) S.calMode = 'ano';
-  const head = `<div class="row"><h1 class="h1">Calendário</h1><span class="spacer"></span><button class="btn sm ghost noprint" data-act="cal-print">🖨️ Imprimir</button></div><p class="sub">🔒 Sua folha de rotina do ano. Só os coaches veem. PR toda quinta (feriado → sexta). Hero ou Girl toda sexta (sexta ocupada → segunda). Os PRs e heróis giram pelos que estão há mais tempo sem fazer.</p>
-    <div class="noprint">${seg('calMode', [['ano', '📋 Ano inteiro'], ['mes', '📅 Mês']])}</div>`;
-  const week = `<div class="group">Semana padrão</div><div class="kcard small">${[1, 2, 3, 4, 5].map(k => `<div>${WEEKDAYS[k]} · ${WEEK_PLAN[k]}</div>`).join('')}<div class="muted" style="margin-top:6px">Feriado muda a semana: ajuste o que for preciso.</div></div>`;
-  if (S.calMode === 'ano') return head + week + calYear();
-  return head + calMonth();
-}
-function calMonth() {
-  const off = S.calM || 0, base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + off);
-  const y = base.getFullYear(), m = base.getMonth() + 1, mk = `${y}-${pad2(m)}`, first = `${mk}-01`, nDays = new Date(y, m, 0).getDate(), t = todayStr();
-  const plan = calPlan(todayStr().slice(0, 8) + '01', `${mk}-${nDays}`), c = CAMPAIGNS[m];
-  const lead = (new Date(first + 'T12:00').getDay() + 6) % 7;
-  const cells = Array.from({ length: lead }, () => '<i class="cal-x"></i>').concat(Array.from({ length: nDays }, (_, i) => { const ds = `${mk}-${pad2(i + 1)}`, its = calItems(ds, plan), hol = its.some(x => x.k === 'hol'), wd = (lead + i) % 7;
-    return `<button class="cal-d${hol ? ' hol' : ''}${wd >= 5 ? ' we' : ''}${ds === t ? ' today' : ''}" data-act="cal-day" data-d="${ds}"><b>${i + 1}</b><span>${its.filter(x => x.k !== 'camp').slice(0, 3).map(x => x.e).join('')}</span></button>`; })).join('');
-  const list = Array.from({ length: nDays }, (_, i) => `${mk}-${pad2(i + 1)}`).flatMap(ds => calItems(ds, plan).map(x => ({ ...x, ds })));
-  return `<div class="cal-camp" style="--cc:${c[3]}"><span>${c[0]}</span><div><b>${c[1]}</b><div class="small">${c[2]}</div></div></div>
-    <div class="row cal-nav"><button class="btn sm ghost" data-act="cal-m" data-d="-1">‹</button><b class="spacer" style="text-align:center">${MESES_LONGOS[m - 1][0].toUpperCase() + MESES_LONGOS[m - 1].slice(1)} ${y}</b><button class="btn sm ghost" data-act="cal-m" data-d="1">›</button></div>
-    <div class="cal-g"><b>S</b><b>T</b><b>Q</b><b>Q</b><b>S</b><b>S</b><b>D</b>${cells}</div>
-    <div class="cal-leg small muted">🏋️ PR · 🦸 Hero WOD · 👩 Girl · 🚩 Feriado · 🎉 Festa · 📝 Lembrete</div>
-    <div class="group">No mês</div><div class="list">${list.map(x => { const dd = new Date(x.ds + 'T12:00');
-      return `<button class="card cal-it k-${x.k}" data-act="cal-day" data-d="${x.ds}"><span class="cal-dt"><b>${+x.ds.slice(8)}</b>${WEEKDAYS[dd.getDay()].slice(0, 3).toLowerCase()}</span><div class="card-main"><div class="card-t">${x.e} ${esc(x.t)}</div>${x.moved ? `<div class="card-s">${x.k === 'pr' ? 'Quinta é feriado: passou pra sexta' : 'Sexta ocupada: passou pra segunda (dia forte)'}</div>` : ''}</div></button>`; }).join('') || '<div class="empty">Nada neste mês.</div>'}</div>
-    <div class="group">Semana padrão</div><div class="kcard small">${[1, 2, 3, 4, 5].map(k => `<div>${WEEKDAYS[k]} · ${WEEK_PLAN[k]}</div>`).join('')}<div class="muted" style="margin-top:6px">Feriado muda a semana: ajuste o que for preciso.</div></div>`;
-}
-function sheetCalDay(ds) {
-  const plan = calPlan(todayStr().slice(0, 8) + '01', ds), its = calItems(ds, plan), wd = new Date(ds + 'T12:00').getDay();
-  openSheet(`${sheetHead(`${WEEKDAYS[wd]}, ${fmtShort(ds).slice(0, 5)}`, isOffDay(ds) ? (holidayName(ds) ? '🚩 Feriado / box fechado' : 'Fim de semana') : `Semana padrão: ${WEEK_PLAN[wd] || '—'}`)}
-    ${its.length ? `<div class="list">${its.map(x => `<div class="card"><div class="card-main"><div class="card-t">${x.e} ${esc(x.t)}</div></div>
-      ${x.k === 'pr' ? `<button class="btn sm" data-act="cal-pr" data-d="${ds}" data-mv="${esc(x.mv.id)}">Marcar PR</button>` : x.k === 'hero' ? `<button class="btn sm" data-act="cal-wod" data-d="${ds}" data-t="${esc(x.mv.name)}">Montar treino</button>` : ''}</div>`).join('')}</div>` : '<div class="empty">Nada planejado. Dia livre para o treino da semana padrão.</div>'}`, {});
-}
 /* ---- cardio por conta do aluno ---- */
 const CDK = { corrida: ['🏃', 'Corrida'], caminhada: ['🚶', 'Caminhada'], bike: ['🚴', 'Bike'], remo: ['🚣', 'Remo'], natacao: ['🏊', 'Natação'], outro: ['💬', 'Outro'] };
 const hm = min => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h}h${m ? pad2(m) : ''}` : `${m} min`; };
@@ -3567,8 +3456,8 @@ function readLoad(fd) {
   return { kind, rm_reps: 1, pct, load, value: reps };
 }
 
-function sheetEvent(e, pre) {
-  const mv0 = movById(e?.movement_id || pre?.movement_id) || S.movements.filter(m => m.category === CAT_ORDER[0]).sort((a, b) => nameCmp(a, b))[0] || S.movements[0];
+function sheetEvent(e) {
+  const mv0 = movById(e?.movement_id) || S.movements.filter(m => m.category === CAT_ORDER[0]).sort((a, b) => nameCmp(a, b))[0] || S.movements[0];
   const kind = e?.kind || 'rm';
   openSheet(`${sheetHead(e ? 'Editar PR' : 'Marcar PR', 'Os alunos vão ver e lançar o resultado deles.')}
     <form data-form="event">
@@ -3581,7 +3470,7 @@ function sheetEvent(e, pre) {
         <div id="k-rm"${kind === 'rm' ? '' : ' hidden'}><div class="chips">${RM_OPTS.map(n => radio('rm_reps', n, (e?.rm_reps || 1) == n, n + 'RM')).join('')}</div></div>
         <div id="k-reps"${kind === 'reps' ? '' : ' hidden'}><label class="f">Porcentagem do 1RM<select name="pct"><option value="">Sem % (cada um escolhe a carga)</option>${PCTS.map(p => `<option value="${p}"${e?.pct == p ? ' selected' : ''}>${p}% do 1RM</option>`).join('')}</select></label></div>
       </div>
-      <label class="f">Data<input type="date" name="date" value="${esc(e?.date || pre?.date || todayStr())}" required></label>
+      <label class="f">Data<input type="date" name="date" value="${esc(e?.date || todayStr())}" required></label>
       <label class="f">Observação (opcional)<input name="notes" value="${esc(e?.notes || '')}" placeholder="Ex.: 3 tentativas, aquecimento às 18h40"></label>
       <button class="btn wide">${e ? 'Salvar' : 'Marcar PR'}</button>
       ${e ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-event">Excluir este dia de PR</button><p class="small muted center" style="margin-top:6px">Os resultados que os alunos já lançaram continuam salvos na Evolução de cada um.</p>' : ''}
@@ -3628,12 +3517,12 @@ function sheetOld(memberId, movId, existing, key) {
     </form>`, { member: memberId, existing });
 }
 
-function sheetWod(w, pre) {
+function sheetWod(w) {
   openSheet(`${sheetHead(w ? 'Editar treino' : 'Novo treino')}
     <form data-form="wod">
-      <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(w?.date || pre?.date || todayStr())}" required></label>
+      <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(w?.date || todayStr())}" required></label>
       <label class="f">Time cap (min)<input name="cap" inputmode="numeric" value="${esc(w?.cap_minutes ?? '')}" placeholder="Opcional"></label></div>
-      <label class="f">Nome do treino<input name="title" value="${esc(w?.title || pre?.title || '')}" placeholder="Ex.: Fran, Chipper, EMOM 20 (opcional)"></label>
+      <label class="f">Nome do treino<input name="title" value="${esc(w?.title || '')}" placeholder="Ex.: Fran, Chipper, EMOM 20 (opcional)"></label>
       <div class="two"><label class="f">Formato<select name="format" data-change="wodfmt"><option value="">Escolha…</option>${Object.entries(WOD_FORMATS).map(([k, l]) => `<option value="${k}"${(w ? wodFmt(w) : '') === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="f">Score (como mede)<select name="score_type">${Object.entries(SCORE_TYPES).map(([k, l]) => `<option value="${k}"${(w && wodFmt(w) === 'wod' ? 'feito' : w?.score_type) === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
       <label class="f">Treino em<select name="team_size">${Object.entries(TEAM).slice(0, 3).map(([k, l]) => `<option value="${k}"${String(w?.team_size || 1) === k ? ' selected' : ''}>${k === '1' ? '🙋 ' : '👥 '}${l}</option>`).join('')}</select></label>
@@ -4211,14 +4100,6 @@ const ACT = {
   'trial-del': el => guard(async () => { if (!confirm('Apagar esta aula experimental? Apagado não volta.')) return; await DB.remove('trials', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
   'trial-msg': () => sheetTrialMsg(),
   'cardio-new': () => sheetCardio(null),
-  'cal': () => { S.view = { name: 'cal' }; S.calM = 0; render(); scrollTo(0, 0); },
-  'cal-m': el => { S.calM = (S.calM || 0) + Number(el.dataset.d); render(); },
-  'cal-y': el => { S.calY = (S.calY || 0) + Number(el.dataset.d); render(); },
-  'cal-go': el => { const [y, m] = el.dataset.m.split('-').map(Number), n = new Date(); S.calM = (y - n.getFullYear()) * 12 + m - 1 - n.getMonth(); S.calMode = 'mes'; render(); },
-  'cal-print': () => window.print(),
-  'cal-day': el => sheetCalDay(el.dataset.d),
-  'cal-pr': el => sheetEvent(null, { movement_id: el.dataset.mv, date: el.dataset.d }),
-  'cal-wod': el => sheetWod(null, { date: el.dataset.d, title: el.dataset.t }),
   'cardio-kind': el => sheetCardioKind(el.dataset.k, el.dataset.m, el.dataset.f),
   'cardio-edit': el => { const c = (S.cardio_logs || []).find(x => x.id === el.dataset.id); if (c) sheetCardio(c); },
   'cardio-del': el => guard(async () => { if (!confirm('Apagar este cardio?')) return; await DB.remove('cardio_logs', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
