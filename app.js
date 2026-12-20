@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 176;
+const APP_VERSION = 177;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -493,7 +493,6 @@ function view() {
   if (v?.name === 'movement') return movementView(v.member, v.mov, v.key);
   if (v?.name === 'wod') return wodView(v.id);
   if (v?.name === 'progress') return progressView();
-  if (v?.name === 'cal' && coach()) return calView();
   if (v?.name === 'chadmin') return chAdminView();
   return ({ prs: prsView, evo: evoView, wod: wodsView, checkin: checkinView, alunos: alunosView, emp: empView, conta: contaView }[S.tab] || wodsView)();
 }
@@ -981,7 +980,7 @@ function sheetLikes(w) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + newsCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() + newsCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="cal">📅 Calendário</button><button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + newsCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() + newsCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida${fee() ? ` (${feeTxt()})` : ''}. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
   const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
