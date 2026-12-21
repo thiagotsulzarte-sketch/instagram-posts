@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 183;
+const APP_VERSION = 184;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2418,13 +2418,13 @@ function usoView() {
   const st = S.members.filter(m => m.active && !m.is_admin), by = {};
   us.filter(u => u.date >= from && u.date <= t).forEach(u => { const x = by[u.member_id] ||= { d: 0, o: 0 }; x.d++; x.o += Number(u.opens); });
   const today = new Set(us.filter(u => u.date === t).map(u => u.member_id)), wk = new Set(us.filter(u => u.date >= addDays(-6)).map(u => u.member_id));
-  const rows = st.map(m => ({ m, ...(by[m.id] || { d: 0, o: 0 }) })).sort((a, b) => b.d - a.d || b.o - a.o || nameCmp(a.m, b.m));
+  const rows = st.map(m => ({ m, ...(by[m.id] || { d: 0, o: 0 }) })).sort((a, b) => b.o - a.o || b.d - a.d || nameCmp(a.m, b.m)); // quem mais entrou primeiro
   const seen = m => { const k = seenDays(m); return k === Infinity ? 'nunca entrou' : k === 0 ? 'hoje' : k === 1 ? 'ontem' : `há ${k} dias`; };
   let h = seg('usoPer', [['1', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['90', '3 meses']]);
   h += `<div class="stats three"><div class="stat"><div class="num">${today.size}</div><div class="small">entraram hoje</div></div><div class="stat"><div class="num">${wk.size}</div><div class="small">entraram na semana</div></div><div class="stat"><div class="num">${st.length - wk.size}</div><div class="small">não entraram na semana</div></div></div>`;
-  h += `<div class="group">${n === 1 ? 'Quem entrou hoje' : 'Quem mais entra no app'}</div><div class="list">${rows.map((r, i) => `<button class="card" data-act="open-member" data-id="${esc(r.m.id)}"><span class="idx num" style="min-width:28px;text-align:center;color:var(--muted)">${r.d ? i + 1 : '–'}</span><div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="card-s">Último acesso: ${seen(r.m)}</div></div>
-    <div class="card-v" style="text-align:right">${!r.d ? '<span class="small muted">não entrou</span>' : n === 1 ? `<b>${r.o}×</b><div class="small muted">${r.o === 1 ? 'acesso' : 'acessos'} hoje</div>` : `<b>${plural(r.d, 'dia')}</b><div class="small muted">${plural(r.o, 'acesso')}</div>`}</div></button>`).join('')}</div>`;
-  return h + `<p class="small muted" style="margin-top:12px">🔒 Só os coaches veem. "Dias" = em quantos dias a pessoa abriu o app no período; "acessos" = quantas vezes entrou (conta de novo quando a pessoa volta ao app depois de 10 minutos).${first ? ` Contando desde ${fmtShort(first)}.` : ' Começa a contar a partir de hoje.'}</p>`;
+  h += `<div class="group">${n === 1 ? 'Quem mais entrou hoje' : 'Quem mais entrou no período'}</div><div class="list">${rows.map((r, i) => `<button class="card" data-act="open-member" data-id="${esc(r.m.id)}"><span class="idx num" style="min-width:28px;text-align:center;color:var(--muted)">${r.d ? i + 1 : '–'}</span><div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="card-s">Último acesso: ${seen(r.m)}</div></div>
+    <div class="card-v" style="text-align:right">${!r.d ? '<span class="small muted">não entrou</span>' : n === 1 ? `<b>${r.o}×</b><div class="small muted">${r.o === 1 ? 'acesso' : 'acessos'} hoje</div>` : `<b>${r.o}×</b><div class="small muted">em ${plural(r.d, 'dia')}</div>`}</div></button>`).join('')}</div>`;
+  return h + `<p class="small muted" style="margin-top:12px">🔒 Só os coaches veem. A lista vai de quem mais entrou para quem menos entrou. "×" = quantas vezes entrou; "em X dias" = em quantos dias diferentes abriu o app (conta de novo quando a pessoa volta ao app depois de 10 minutos).${first ? ` Contando desde ${fmtShort(first)}.` : ' Começa a contar a partir de hoje.'}</p>`;
 }
 /* ---- cardio por conta do aluno ---- */
 const CDK = { corrida: ['🏃', 'Corrida'], caminhada: ['🚶', 'Caminhada'], bike: ['🚴', 'Bike'], remo: ['🚣', 'Remo'], natacao: ['🏊', 'Natação'], outro: ['💬', 'Outro'] };
