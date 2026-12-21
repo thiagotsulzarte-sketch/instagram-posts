@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 187;
+const APP_VERSION = 188;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2880,15 +2880,19 @@ function sheetRef(mid) {
       return `<button class="card" data-act="trial-open" data-id="${esc(x.id)}"><div class="card-main"><div class="card-t">${esc(x.name)}</div><div class="card-s">📅 ${fmtShort(x.trial_date).slice(0, 5)}</div></div>
         <div class="card-v">${x.trial_date > t ? pill('gold', 'Agendada') : cv?.active ? pill('up', '✓ Aluno') : cv ? pill('down', 'Foi aluno, saiu') : pill('eq', 'Só veio')}</div></button>`; }).join('')}</div>`, { ref: mid });
 }
+const TRIAL_REM = 'Oi, {nome}! Aqui é do MyCross 💪 Passando para lembrar da sua aula experimental {hoje}. Chegue uns 10 minutinhos antes, venha com roupa confortável e traga uma garrafinha de água. Te esperamos! 😉';
 const TRIAL_THX = 'Oi, {nome}! Aqui é do MyCross 💪 Obrigado por ter vindo fazer a aula experimental! Gostou? Se quiser continuar treinando com a gente, é só me chamar aqui 😉';
 const daysAgo = d => Math.round((new Date(todayStr() + 'T12:00') - new Date(d + 'T12:00')) / 864e5);
 const sinceTxt = d => { const n = daysAgo(d); return n <= 0 ? 'hoje' : n === 1 ? 'ontem' : n < 30 ? `${n} dias` : n < 365 ? plural(Math.floor(n / 30.4), 'mês', 'meses') : plural(Math.floor(n / 365), 'ano'); };
 const agoTxt = d => { const t = sinceTxt(d); return t === 'hoje' || t === 'ontem' ? t : 'há ' + t; };
 /** Virou aluno: marcado pelo coach ou mesmo telefone de um aluno cadastrado depois da aula. */
 const trialConv = x => { if (x.member_id) return memById(x.member_id) || null; const d = phoneDigits(x.phone); return d ? S.members.find(m => !m.is_admin && phoneDigits(m.phone) === d && String(m.created_at || '9').slice(0, 10) >= x.trial_date) || null : null; };
-const trialText = (x, k) => (k === 'conf' ? TRIAL_CONF : k === 'thx' ? TRIAL_THX : S.app_settings?.[0]?.trial_msg || TRIAL_MSG)
+const trialText = (x, k) => (k === 'rem' ? TRIAL_REM : k === 'conf' ? TRIAL_CONF : k === 'thx' ? TRIAL_THX : S.app_settings?.[0]?.trial_msg || TRIAL_MSG)
   .replaceAll('{dia}', `${WEEKDAYS[new Date(x.trial_date + 'T12:00').getDay()].toLowerCase()}, ${fmtShort(x.trial_date).slice(0, 5)}${x.time ? ' às ' + x.time : ''}`)
+  .replaceAll('{hoje}', `${x.trial_date === todayStr() ? 'hoje' : x.trial_date === addDays(1) ? 'amanhã' : 'dia ' + fmtShort(x.trial_date).slice(0, 5)}${x.time ? ' às ' + x.time : ''}`)
   .replaceAll('{nome}', firstName(x.name)).replaceAll('{tempo}', sinceTxt(x.trial_date).replace('hoje', 'pouco tempo').replace('ontem', '1 dia')).replaceAll('{valor}', feeTxt() || 'com condição especial');
+/** Aula experimental que ainda vai acontecer (hoje antes do horário, ou num dia futuro). */
+const trialAhead = x => x.trial_date > todayStr() || (x.trial_date === todayStr() && (!x.time || nowHM() < x.time));
 const trialWa = (x, k, label, cls) => { const l = waLink(x, trialText(x, k)); return l ? `<a class="btn sm wa${cls ? ' ' + cls : ''}" href="${esc(l)}" target="_blank" rel="noopener" data-act="trial-wa" data-id="${esc(x.id)}">${label}</a>` : ''; };
 function trialsView() {
   const xs = [...(S.trials || [])].sort((a, b) => b.trial_date.localeCompare(a.trial_date) || nameCmp(a, b)), t = todayStr();
@@ -2902,8 +2906,8 @@ function trialsView() {
     <p class="sub">🔒 Só os coaches veem. Guarde nome e telefone de quem veio conhecer o box para chamar depois. Quem se cadastrar com o mesmo telefone vira aluno sozinho.</p>
     ${xs.length ? Object.keys(by).map(m => `<div class="group">${MESES_LONGOS[+m.slice(5) - 1][0].toUpperCase() + MESES_LONGOS[+m.slice(5) - 1].slice(1)} ${m.slice(0, 4)} (${by[m].length})</div><div class="list">${by[m].map(x => { const cv = trialConv(x);
       return `<div class="card"><button class="card-main lnk" style="padding:0;text-align:left" data-act="trial-open" data-id="${esc(x.id)}"><div class="card-t">${esc(x.name)}</div><div class="card-s">📅 ${fmtShort(x.trial_date).slice(0, 5)}${x.time ? ' · ' + esc(x.time) : ''} · ${x.trial_date > t ? WEEKDAYS[new Date(x.trial_date + 'T12:00').getDay()].toLowerCase() : agoTxt(x.trial_date)}</div>${x.source ? `<div class="card-s">${trialSrcTxt(x)}</div>` : ''}
-        <div class="tags">${x.trial_date > t ? pill('gold', '📅 Agendada') : cv ? pill('up', '✓ Virou aluno') : x.last_contact ? pill('eq', `Chamado ${fmtShort(x.last_contact).slice(0, 5)}`) : ''}${x.phone ? '' : pill('down', 'sem telefone')}</div></button>
-        <div class="card-v">${cv ? '' : x.trial_date > t ? trialWa(x, 'conf', 'Confirmar', 'remind') : trialWa(x, daysAgo(x.trial_date) < 7 ? 'thx' : 'msg', 'Chamar')}</div></div>`; }).join('')}</div>`).join('')
+        <div class="tags">${trialAhead(x) ? pill('gold', x.trial_date === t ? '⏰ Hoje' : '📅 Agendada') : cv ? pill('up', '✓ Virou aluno') : x.last_contact ? pill('eq', `Chamado ${fmtShort(x.last_contact).slice(0, 5)}`) : ''}${x.phone ? '' : pill('down', 'sem telefone')}</div></button>
+        <div class="card-v">${cv ? '' : trialAhead(x) ? trialWa(x, 'rem', '⏰ Lembrar', 'remind') : trialWa(x, daysAgo(x.trial_date) < 7 ? 'thx' : 'msg', 'Chamar')}</div></div>`; }).join('')}</div>`).join('')
       : '<div class="empty">Nenhuma aula experimental ainda.<br>Lance pelo botão acima ou direto no check-in da aula.</div>'}`;
 }
 /** Horários de aula daquele dia da semana (muda quando troca o dia). */
@@ -2913,9 +2917,9 @@ function trialTimes(d, cur) {
 }
 function sheetTrial(x, date, time) {
   const d = x?.trial_date || date || todayStr();
-  const cv = x && trialConv(x), ms = S.members.filter(m => !m.is_admin).sort(nameCmp), refs = S.members.filter(m => m.active).sort(nameCmp), fut = x && x.trial_date > todayStr();
+  const cv = x && trialConv(x), ms = S.members.filter(m => !m.is_admin).sort(nameCmp), refs = S.members.filter(m => m.active).sort(nameCmp), fut = x && trialAhead(x);
   openSheet(`${sheetHead(x ? '🆕 ' + esc(x.name) : '🆕 Aula experimental', x ? `Veio ${agoTxt(x.trial_date)} · ${fmtShort(x.trial_date)}${x.time ? ' às ' + esc(x.time) : ''}` : 'Só os coaches veem. Aparece no check-in da aula.')}
-    ${x && x.phone && !cv ? `<div class="row" style="gap:8px;margin-bottom:14px">${fut ? trialWa(x, 'conf', '📅 Confirmar a aula', 'remind') : trialWa(x, 'thx', '💬 Agradecer', 'remind') + trialWa(x, 'msg', '📣 Chamar de volta')}</div>` : ''}
+    ${x && x.phone && !cv ? `<div class="row" style="gap:8px;margin-bottom:14px">${fut ? trialWa(x, 'rem', '⏰ Lembrar da aula', 'remind') + (x.trial_date > todayStr() ? trialWa(x, 'conf', '📅 Confirmar a aula') : '') : trialWa(x, 'thx', '💬 Agradecer', 'remind') + trialWa(x, 'msg', '📣 Chamar de volta')}</div>` : ''}
     <form data-form="trial" novalidate>
       <label class="f">Nome<input name="name" value="${esc(x?.name || '')}" placeholder="Nome e sobrenome" required></label>
       <label class="f">Telefone (WhatsApp)<input name="phone" type="tel" inputmode="tel" value="${esc(x?.phone || '')}" placeholder="(19) 99999-9999"></label>
