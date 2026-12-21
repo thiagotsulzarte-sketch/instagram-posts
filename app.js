@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 184;
+const APP_VERSION = 185;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2413,12 +2413,17 @@ function trainView(mid, own) {
 /* ---- Uso do app (só coaches): quem mais entra no app ---- */
 function usoView() {
   if (!S.usoPer) S.usoPer = '30';
+  // busca os acessos de novo ao abrir (no máximo a cada 30 s), para ver quem entrou agora há pouco
+  if (!usoView.at || Date.now() - usoView.at > 3e4) { usoView.at = Date.now(); DB.all('app_usage').then(r => { S.app_usage = r; if (S.alMode === 'uso') render(); }).catch(() => {}); }
   const t = todayStr(), n = Number(S.usoPer), from = addDays(-(n - 1)), us = S.app_usage || [];
   const first = us.reduce((a, u) => !a || u.date < a ? u.date : a, '');
   const st = S.members.filter(m => m.active && !m.is_admin), by = {};
   us.filter(u => u.date >= from && u.date <= t).forEach(u => { const x = by[u.member_id] ||= { d: 0, o: 0 }; x.d++; x.o += Number(u.opens); });
   const today = new Set(us.filter(u => u.date === t).map(u => u.member_id)), wk = new Set(us.filter(u => u.date >= addDays(-6)).map(u => u.member_id));
-  const rows = st.map(m => ({ m, ...(by[m.id] || { d: 0, o: 0 }) })).sort((a, b) => b.o - a.o || b.d - a.d || nameCmp(a.m, b.m)); // quem mais entrou primeiro
+  // quem abriu o app hoje antes de começar a contagem conta como pelo menos 1 acesso
+  st.forEach(m => { if (seenDays(m) === 0 && !us.some(u => u.member_id === m.id && u.date === t)) { const x = by[m.id] ||= { d: 0, o: 0 }; x.d++; x.o++; today.add(m.id); wk.add(m.id); } });
+  const last = m => m.last_seen_at ? new Date(m.last_seen_at).getTime() : 0;
+  const rows = st.map(m => ({ m, ...(by[m.id] || { d: 0, o: 0 }) })).sort((a, b) => b.o - a.o || b.d - a.d || last(b.m) - last(a.m)); // quem mais entrou primeiro
   const seen = m => { const k = seenDays(m); return k === Infinity ? 'nunca entrou' : k === 0 ? 'hoje' : k === 1 ? 'ontem' : `há ${k} dias`; };
   let h = seg('usoPer', [['1', 'Hoje'], ['7', '7 dias'], ['30', '30 dias'], ['90', '3 meses']]);
   h += `<div class="stats three"><div class="stat"><div class="num">${today.size}</div><div class="small">entraram hoje</div></div><div class="stat"><div class="num">${wk.size}</div><div class="small">entraram na semana</div></div><div class="stat"><div class="num">${st.length - wk.size}</div><div class="small">não entraram na semana</div></div></div>`;
