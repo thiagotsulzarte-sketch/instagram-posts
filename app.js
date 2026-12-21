@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 189;
+const APP_VERSION = 190;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2906,7 +2906,7 @@ function trialsView() {
     <p class="sub">🔒 Só os coaches veem. Guarde nome e telefone de quem veio conhecer o box para chamar depois. Quem se cadastrar com o mesmo telefone vira aluno sozinho.</p>
     ${xs.length ? Object.keys(by).map(m => `<div class="group">${MESES_LONGOS[+m.slice(5) - 1][0].toUpperCase() + MESES_LONGOS[+m.slice(5) - 1].slice(1)} ${m.slice(0, 4)} (${by[m].length})</div><div class="list">${by[m].map(x => { const cv = trialConv(x);
       return `<div class="card"><button class="card-main lnk" style="padding:0;text-align:left" data-act="trial-open" data-id="${esc(x.id)}"><div class="card-t">${esc(x.name)}</div><div class="card-s">📅 ${fmtShort(x.trial_date).slice(0, 5)}${x.time ? ' · ' + esc(x.time) : ''} · ${x.trial_date > t ? WEEKDAYS[new Date(x.trial_date + 'T12:00').getDay()].toLowerCase() : agoTxt(x.trial_date)}</div>${x.source ? `<div class="card-s">${trialSrcTxt(x)}</div>` : ''}
-        <div class="tags">${x.canceled ? pill('down', '✕ Cancelou') : trialAhead(x) ? pill('gold', x.trial_date === t ? '⏰ Hoje' : '📅 Agendada') : cv ? pill('up', '✓ Virou aluno') : x.last_contact ? pill('eq', `Chamado ${fmtShort(x.last_contact).slice(0, 5)}`) : ''}${x.phone ? '' : pill('down', 'sem telefone')}</div></button>
+        <div class="tags">${x.canceled ? pill('down', '✕ Cancelou') : (x.cancels || []).length ? pill('eq', `Remarcou · cancelou ${x.cancels.length}×`) : ''}${x.canceled ? '' : trialAhead(x) ? pill('gold', x.trial_date === t ? '⏰ Hoje' : '📅 Agendada') : cv ? pill('up', '✓ Virou aluno') : x.last_contact ? pill('eq', `Chamado ${fmtShort(x.last_contact).slice(0, 5)}`) : ''}${x.phone ? '' : pill('down', 'sem telefone')}</div></button>
         <div class="card-v">${cv ? '' : x.canceled ? `<button class="btn sm ghost" data-act="trial-open" data-id="${esc(x.id)}">Remarcar</button>` : trialAhead(x) ? trialWa(x, 'rem', '⏰ Lembrar', 'remind') : trialWa(x, daysAgo(x.trial_date) < 7 ? 'thx' : 'msg', 'Chamar')}</div></div>`; }).join('')}</div>`).join('')
       : '<div class="empty">Nenhuma aula experimental ainda.<br>Lance pelo botão acima ou direto no check-in da aula.</div>'}`;
 }
@@ -2918,7 +2918,7 @@ function trialTimes(d, cur) {
 function sheetTrial(x, date, time) {
   const d = x?.trial_date || date || todayStr();
   const cv = x && trialConv(x), ms = S.members.filter(m => !m.is_admin).sort(nameCmp), refs = S.members.filter(m => m.active).sort(nameCmp), fut = x && trialAhead(x);
-  openSheet(`${x?.canceled ? '<div class="noclass info"><span class="noclass-ic">✕</span><div><b>Aula cancelada</b><div>Para remarcar, escolha o novo dia e horário e salve.</div></div></div>' : ''}${sheetHead(x ? '🆕 ' + esc(x.name) : '🆕 Aula experimental', x ? `Veio ${agoTxt(x.trial_date)} · ${fmtShort(x.trial_date)}${x.time ? ' às ' + esc(x.time) : ''}` : 'Só os coaches veem. Aparece no check-in da aula.')}
+  openSheet(`${x?.canceled ? '<div class="noclass info"><span class="noclass-ic">✕</span><div><b>Aula cancelada</b><div>Para remarcar, escolha o novo dia e horário e salve.</div></div></div>' : ''}${(x?.cancels || []).length ? `<div class="kcard small" style="margin-bottom:12px"><b>Histórico</b>${x.cancels.map(c => `<div>✕ Marcou ${fmtShort(c.date).slice(0, 5)}${c.time ? ' às ' + esc(c.time) : ''} e cancelou${c.at ? ` (avisou em ${fmtShort(c.at).slice(0, 5)})` : ''}</div>`).join('')}${x.canceled ? '' : `<div>📅 Remarcou para ${fmtShort(x.trial_date).slice(0, 5)}${x.time ? ' às ' + esc(x.time) : ''}</div>`}</div>` : ''}${sheetHead(x ? '🆕 ' + esc(x.name) : '🆕 Aula experimental', x ? `${x.canceled ? 'Estava marcada para' : trialAhead(x) ? 'Marcada para' : 'Veio ' + agoTxt(x.trial_date) + ' ·'} ${trialAhead(x) || x.canceled ? WEEKDAYS[new Date(x.trial_date + 'T12:00').getDay()].toLowerCase() + ', ' : ''}${fmtShort(x.trial_date).slice(0, 5)}${x.time ? ' às ' + esc(x.time) : ''}` : 'Só os coaches veem. Aparece no check-in da aula.')}
     ${x && x.phone && !cv ? `<div class="row" style="gap:8px;margin-bottom:14px">${fut ? trialWa(x, 'rem', '⏰ Lembrar da aula', 'remind') + (x.trial_date > todayStr() ? trialWa(x, 'conf', '📅 Confirmar a aula') : '') : trialWa(x, 'thx', '💬 Agradecer', 'remind') + trialWa(x, 'msg', '📣 Chamar de volta')}</div>` : ''}
     <form data-form="trial" novalidate>
       <label class="f">Nome<input name="name" value="${esc(x?.name || '')}" placeholder="Nome e sobrenome" required></label>
@@ -4140,7 +4140,7 @@ const ACT = {
   'trial-new': el => sheetTrial(null, el.dataset.d, el.dataset.time),
   'trial-cancel': el => guard(async () => { const x = (S.trials || []).find(y => y.id === el.dataset.id); if (!x) return;
     if (!confirm(`Cancelar a aula experimental de ${firstName(x.name)}? Ela sai do check-in. Dá para remarcar depois.`)) return;
-    await DB.update('trials', x.id, { canceled: true }); closeSheet(); await refresh(); toast(`Aula experimental de ${firstName(x.name)} cancelada`); }),
+    await DB.update('trials', x.id, { canceled: true, cancels: [...(x.cancels || []), { date: x.trial_date, time: x.time, at: todayStr() }] }); closeSheet(); await refresh(); toast(`Aula experimental de ${firstName(x.name)} cancelada`); }),
   'trial-open': el => { const x = (S.trials || []).find(y => y.id === el.dataset.id); if (x) sheetTrial(x); },
   'trial-wa': el => { const x = (S.trials || []).find(y => y.id === el.dataset.id); if (x) DB.update('trials', x.id, { last_contact: todayStr() }).then(() => { x.last_contact = todayStr(); }).catch(() => {}); },
   'trial-del': el => guard(async () => { if (!confirm('Apagar esta aula experimental? Apagado não volta.')) return; await DB.remove('trials', el.dataset.id); closeSheet(); await refresh(); toast('🗑 Apagado'); }),
