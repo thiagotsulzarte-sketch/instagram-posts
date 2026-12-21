@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 181;
+const APP_VERSION = 182;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -278,7 +278,8 @@ function buildDemo() {
   const trials = [['Rafael Moura', '(11) 94444-0101', -2, '18:00', 'Viu no Instagram'], ['Juliana Prado', '(11) 94444-0102', -9, '07:00', null], ['Marcos Vieira', '(11) 94444-0103', -40, '19:10', 'Indicação da Ana'], ['Patrícia Gomes', '(11) 94444-0104', -400, '08:00', null], ['Lucas Ferraz', '(11) 94444-0105', -20, '18:00', null], ['Carol Dias', '(11) 94444-0106', -5, '07:00', null]]
     .map(([name, phone, off, time, note], i) => ({ id: 'tr' + i, name, phone, trial_date: addDays(off), time, note, source: ['instagram', 'rua', 'indicacao', 'instagram', 'indicacao', 'indicacao'][i], referrer_id: i >= 4 || i === 2 ? 'm1' : null, member_id: null, last_contact: i === 2 ? addDays(-10) : null, created_at: addDays(off) }));
   const cardio_logs = [[-1, 30, 'corrida'], [-3, 40, 'bike'], [-4, 20, 'caminhada'], [-8, 45, 'corrida'], [-12, 30, 'remo'], [-15, 60, 'caminhada']].map(([d, minutes, kind], i) => ({ id: 'cd' + i, member_id: 'm1', date: addDays(d), minutes, kind, created_at: addDays(d) }));
-  return { trials, cardio_logs, members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
+  const app_usage = []; members.filter(m => !m.is_admin && m.user_id).forEach((m, i) => { for (let d = 0; d < 30; d++) if ((i * 7 + d * 3) % (i % 4 + 2) !== 1) app_usage.push({ member_id: m.id, date: dAgo(d), opens: 1 + (i + d) % 3 }); });
+  return { app_usage, trials, cardio_logs, members, movements, pr_events, pr_results, wods, wod_results, class_slots, checkins, member_payments, wod_skips: [], competitions, achievements, challenges, challenge_entries, challenge_results: [], body_evals, eval_requests: [], class_exceptions: [], app_settings: [{ id: 1, notify_eve: false, fee: 150 }], news: [
     { id: 'n1', emoji: '🔥', title: 'Dia da Murph', body: 'Treino especial em homenagem. Venha com colete se tiver! Escalas para todos os níveis.', event_date: addDays(8), created_at: dAgo(2) },
     { id: 'n2', emoji: '🚌', title: 'Viagem para o campeonato', body: 'Inscrições abertas até sexta. Fale com o coach.', event_date: addDays(20), created_at: dAgo(1) },
     { id: 'n3', emoji: '🌎', title: 'Open 2027 vem aí!', body: null, event_date: null, created_at: dAgo(0) }],
@@ -384,10 +385,10 @@ function demoBackend() {
 const DB = DEMO ? demoBackend() : supaBackend();
 
 /* ================= estado ================= */
-const S = { me: null, trials: [], cardio_logs: [], members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], wod_likes: [], checkin_cancels: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
+const S = { me: null, app_usage: [], trials: [], cardio_logs: [], members: [], movements: [], pr_events: [], pr_results: [], wods: [], wod_results: [], class_slots: [], checkins: [], member_payments: [], wod_skips: [], competitions: [], achievements: [], challenges: [], challenge_entries: [], challenge_results: [], body_evals: [], eval_requests: [], class_exceptions: [], app_settings: [], news: [], wod_likes: [], checkin_cancels: [], fqDir: '', fqP: '', fqAll: '', fqTab: '', bodyK: 'weight', chRk: '', chBoard: [], ciDate: '', ciCounts: {},
   tab: 'wod', view: null, prMode: 'dias', rkKind: 'mov', rkPer: 'mes', rkSex: '', rankMov: '', rankKey: '', mode: (() => { try { return localStorage.getItem('mycross-mode') || 'coach'; } catch { return 'coach'; } })(), sex: '', evoMember: '', ctx: null };
-const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials', 'cardio_logs'];
-const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials', 'cardio_logs']); // se o código do banco ainda não foi rodado, o app funciona sem
+const TABLES = ['members', 'movements', 'pr_events', 'pr_results', 'wods', 'wod_results', 'class_slots', 'checkins', 'member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials', 'cardio_logs', 'app_usage'];
+const OPTIONAL = new Set(['member_payments', 'wod_skips', 'competitions', 'achievements', 'challenges', 'challenge_entries', 'challenge_results', 'body_evals', 'eval_requests', 'class_exceptions', 'app_settings', 'news', 'wod_likes', 'checkin_cancels', 'trials', 'cardio_logs', 'app_usage']); // se o código do banco ainda não foi rodado, o app funciona sem
 const coach = () => !!S.me?.is_admin && S.mode !== 'aluno';
 const movById = id => S.movements.find(m => m.id === id);
 const memById = id => S.members.find(m => m.id === id);
@@ -501,7 +502,7 @@ const seg = (key, opts) => `<div class="seg">${opts.map(([v, l]) => `<button cla
 const sexChips = () => `<div class="chips">${[['', 'Todos'], ['M', 'Masculino'], ['F', 'Feminino']].map(([v, l]) => `<button class="chip${S.sex === v ? ' on' : ''}" data-act="set" data-k="sex" data-v="${v}">${l}</button>`).join('')}</div>`;
 const back = () => ''; // o botão Voltar agora fica fixo no topo
 /* ---- histórico de navegação: o Voltar leva para a tela anterior (aba, parte e rolagem) ---- */
-const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay', 'ptPer', 'ptSex', 'trPer'];
+const NAV = [], NAV_KEYS = ['tab', 'view', 'prMode', 'alMode', 'alFilter', 'ciMode', 'empMode', 'rankMov', 'rankKey', 'evoMode', 'chMode', 'chRk', 'fqTab', 'achTab', 'achSex', 'rkKind', 'rkPer', 'rkSex', 'finDay', 'ptPer', 'ptSex', 'trPer', 'usoPer'];
 const navSnap = () => { const o = { y: scrollY }; NAV_KEYS.forEach(k => { o[k] = S[k]; }); return o; };
 const navKey = o => JSON.stringify(NAV_KEYS.map(k => o[k] ?? null));
 function navBack() {
@@ -2409,6 +2410,22 @@ function trainView(mid, own) {
       <div class="card-v"><span class="cmp-d ${x.d.tone}">${x.d.tone === 'up' ? '▲' : x.d.tone === 'down' ? '•' : '='} ${esc(x.d.txt)}</span></div></button>`; }).join('')}</div>`;
   return h + `<p class="small muted" style="margin-top:14px">Tudo vem dos check-ins e dos scores lançados. ${own ? 'Quanto mais você lança, mais completa fica a sua análise.' : ''}</p>`;
 }
+/* ---- Uso do app (só coaches): quem mais entra no app ---- */
+function usoView() {
+  if (!S.usoPer) S.usoPer = '30';
+  const t = todayStr(), n = Number(S.usoPer), from = addDays(-(n - 1)), us = S.app_usage || [];
+  const first = us.reduce((a, u) => !a || u.date < a ? u.date : a, '');
+  const st = S.members.filter(m => m.active && !m.is_admin), by = {};
+  us.filter(u => u.date >= from && u.date <= t).forEach(u => { const x = by[u.member_id] ||= { d: 0, o: 0 }; x.d++; x.o += Number(u.opens); });
+  const today = new Set(us.filter(u => u.date === t).map(u => u.member_id)), wk = new Set(us.filter(u => u.date >= addDays(-6)).map(u => u.member_id));
+  const rows = st.map(m => ({ m, ...(by[m.id] || { d: 0, o: 0 }) })).sort((a, b) => b.d - a.d || b.o - a.o || nameCmp(a.m, b.m));
+  const seen = m => { const k = seenDays(m); return k === Infinity ? 'nunca entrou' : k === 0 ? 'hoje' : k === 1 ? 'ontem' : `há ${k} dias`; };
+  let h = seg('usoPer', [['7', '7 dias'], ['30', '30 dias'], ['90', '3 meses']]);
+  h += `<div class="stats three"><div class="stat"><div class="num">${today.size}</div><div class="small">entraram hoje</div></div><div class="stat"><div class="num">${wk.size}</div><div class="small">entraram na semana</div></div><div class="stat"><div class="num">${st.length - wk.size}</div><div class="small">não entraram na semana</div></div></div>`;
+  h += `<div class="group">Quem mais entra no app</div><div class="list">${rows.map((r, i) => `<button class="card" data-act="open-member" data-id="${esc(r.m.id)}"><span class="idx num" style="min-width:28px;text-align:center;color:var(--muted)">${r.d ? i + 1 : '–'}</span><div class="card-main"><div class="card-t">${esc(r.m.name)}</div><div class="card-s">Último acesso: ${seen(r.m)}</div></div>
+    <div class="card-v" style="text-align:right">${r.d ? `<b>${plural(r.d, 'dia')}</b><div class="small muted">${plural(r.o, 'acesso')}</div>` : '<span class="small muted">não entrou</span>'}</div></button>`).join('')}</div>`;
+  return h + `<p class="small muted" style="margin-top:12px">🔒 Só os coaches veem. "Dias" = em quantos dias a pessoa abriu o app no período; "acessos" = quantas vezes entrou (conta no máximo 1 por hora).${first ? ` Contando desde ${fmtShort(first)}.` : ' Começa a contar a partir de hoje.'}</p>`;
+}
 /* ---- cardio por conta do aluno ---- */
 const CDK = { corrida: ['🏃', 'Corrida'], caminhada: ['🚶', 'Caminhada'], bike: ['🚴', 'Bike'], remo: ['🚣', 'Remo'], natacao: ['🏊', 'Natação'], outro: ['💬', 'Outro'] };
 const hm = min => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h}h${m ? pad2(m) : ''}` : `${m} min`; };
@@ -2808,11 +2825,12 @@ function alunosView() {
   const mode = S.alMode || 'lista';
   const nb = bdayList().filter(x => x.days <= 7).length;
   let h = `<div class="row"><h1 class="h1">Alunos</h1><span class="spacer"></span><button class="btn sm" data-act="new-member">+ Adicionar</button></div>
-    <div class="seg stack emp5">${[['lista', '<i>👥</i>Alunos'], ['pag', `<i>💵</i>Pagamentos${lateList().length ? '<span class="sdot"></span>' : ''}`], ['datas', '<i>📅</i>Datas'], ['kpi', '<i>📊</i>Números'], ['exp', '<i>🆕</i>Experimentais']]
+    <div class="seg stack emp5">${[['lista', '<i>👥</i>Alunos'], ['pag', `<i>💵</i>Pagamentos${lateList().length ? '<span class="sdot"></span>' : ''}`], ['datas', '<i>📅</i>Datas'], ['kpi', '<i>📊</i>Números'], ['exp', '<i>🆕</i>Experimentais'], ['uso', '<i>📱</i>Uso do app']]
       .map(([v, l]) => `<button class="${mode === v ? 'on' : ''}" data-act="set" data-k="alMode" data-v="${v}">${l}</button>`).join('')}</div>`;
   if (mode === 'pag') return h + payView();
   if (mode === 'kpi') return h + kpiView();
   if (mode === 'exp') return h + trialsView();
+  if (mode === 'uso') return h + usoView();
   if (mode === 'datas' || mode === 'niver' || mode === 'casa') return h + datesView();
   const ms = S.members, F = S.alFilter || 'all';
   const groups = { all: ['Cadastrados', () => true], app: ['Já criaram a senha', m => m.active && !!m.user_id], pend: ['Convite pendente', m => m.active && !m.user_id],
