@@ -1,4 +1,4 @@
--- Uso do app: quantas vezes cada aluno entra por dia (no máximo 1 registro por hora, por aparelho).
+-- Uso do app: quantas vezes cada aluno entra por dia (conta de novo a cada volta ao app depois de 10 min).
 -- Uma linha por aluno por dia: ~90 alunos × 365 dias ≈ 33 mil linhas/ano (bem pouco espaço).
 create table if not exists public.app_usage (
   member_id uuid not null references public.members(id) on delete cascade,
