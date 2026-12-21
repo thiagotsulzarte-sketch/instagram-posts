@@ -1,4 +1,4 @@
--- Aviso ~15 min antes da aula: com quantas pessoas o aluno vai treinar (push_outbox completa)
+-- Aviso ~15 min antes da aula: com quantas pessoas o aluno vai treinar, só o número (push_outbox completa)
 CREATE OR REPLACE FUNCTION public.push_outbox()
  RETURNS TABLE(member_id uuid, title text, body text, url text)
  LANGUAGE plpgsql
@@ -175,10 +175,8 @@ begin
   -- Alunos: ~15 min antes da aula, quem fez check-in recebe com quantas pessoas vai treinar
   insert into _o
   select c.member_id, 'pre', v_today || ' ' || s.time, '⏰ Treino das ' || s.time || ' daqui a pouco!',
-         case when coalesce(cardinality(o.a), 0) = 0 then 'Hoje é treino exclusivo: só você e o coach. Bora! 💪'
-              else 'Hoje você treina com mais ' || cardinality(o.a) || case when cardinality(o.a) = 1 then ' pessoa: ' else ' pessoas: ' end
-                   || case when cardinality(o.a) = 1 then o.a[1] when cardinality(o.a) <= 3 then array_to_string(o.a[1:cardinality(o.a) - 1], ', ') || ' e ' || o.a[cardinality(o.a)]
-                           else array_to_string(o.a[1:3], ', ') || ' e mais ' || (cardinality(o.a) - 3) end || '. Bora! 💪' end, './#checkin'
+         case when coalesce(cardinality(o.a), 0) = 0 then 'Hoje é só você e o coach. Bora! 💪'
+              else 'Você e mais ' || cardinality(o.a) || case when cardinality(o.a) = 1 then ' pessoa' else ' pessoas' end || '. Bora! 💪' end, './#checkin'
   from class_times(v_today) s
   join checkins c on c.date = v_today and c.time = s.time and not c.no_show
   join members me on me.id = c.member_id and me.active and not me.is_admin
