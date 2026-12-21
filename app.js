@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 190;
+const APP_VERSION = 191;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3425,6 +3425,7 @@ const deniedHelp = () => `<h2 class="h2">Notificações bloqueadas</h2>
 const pushWhat = () => coach()
   ? 'Você recebe o resumo de cada aula 30 minutos antes e um aviso quando um aluno volta depois de 5 dias ou mais sem vir.'
   : 'Você recebe lembretes da mensalidade e um recado do coach quando ficar uns dias sem treinar.';
+const pushAskText = m => `Oi, ${firstName(m.name)}! Tudo bem? 😊 Vi aqui que as notificações do app do ${GYM} estão desligadas no seu celular. Liga lá, é rapidinho: abre o app e toca em “🔔 Ativar agora”, no topo da tela inicial.\n\nCom elas ligadas, o app te avisa às 21h quando abre o check-in de amanhã, lembra você de fazer o check-in, avisa quando o treino sai e manda as novidades e comunicados do box. E você ainda ganha a conquista 🔔 e +1 ponto no ranking. 💪`;
 function pushCard() {
   const st = pushState();
   if (!coach()) return ['off', 'install', 'denied'].includes(st) ? `<button class="alert gold push-big" data-act="push-on"><span class="cake">🔔</span><span><b>Ative as notificações do app</b><br><span class="small">Saiba às 21h quando abre o check-in de amanhã, receba o lembrete para não perder a aula e os avisos do box. E ainda ganha <b>+1 ponto</b> no ranking oficial.</span><br><span class="btn sm" style="margin-top:8px">🔔 Ativar agora</span></span></button>` : '';
@@ -3948,6 +3949,7 @@ function sheetMember(m) {
     </div>
     <div class="kcard hub-info">
       <div class="row"><span>📱 Último acesso</span><b>${seenTxt}</b></div>
+      ${!pending ? `<div class="row"><span>🔔 Notificações</span><b>${S.pushMembers?.[m.id] ? '<span style="color:var(--up)">✅ Ligadas</span>' : '<span style="color:var(--accent-text)">🔕 Desligadas</span>'}</b></div>` : ''}
       ${!pending ? `<div class="row" data-act="uso-go" style="cursor:pointer"><span>🔁 Entrou no app</span><b>${uT}× hoje · ${u7}× em 7 dias ›</b></div>` : ''}
       <div class="row" data-act="ach-of" data-id="${esc(m.id)}"><span>🏅 Conquistas</span><b>${S.achievements.filter(a => a.member_id === m.id).length} ›</b></div>
       ${chActive().length ? (() => { const p = monthBoard().by.get(m.id); return `<div class="row" data-act="ch-board"><span>🎯 Desafios do mês</span><b>${p ? p.done : 0}/${monthBoard().n}${p?.t ? ' ' + p.t[1] + ' ' + p.t[2] : ''} ›</b></div>`; })() : ''}
@@ -3973,6 +3975,7 @@ function sheetMember(m) {
     </form></details>
     ${!me ? `<div class="group">⚙️ Ações</div><div class="list hub-acts">
       ${!m.is_admin ? (waLink(m, '') ? `<button class="btn wa wide" data-act="ci-remind" data-id="${esc(m.id)}">📅 Veio sem check-in? Avisar no WhatsApp</button>` : `<button class="btn ghost wide" data-act="noop" disabled>📅 Lembrar do check-in: cadastre o WhatsApp em “Editar dados”</button>`) : ''}
+      ${!m.is_admin && !pending && !S.pushMembers?.[m.id] ? (waLink(m, '') ? `<a class="btn wa wide" href="${esc(waLink(m, pushAskText(m)))}" target="_blank" rel="noopener">🔔 Pedir para ligar as notificações</a>` : `<button class="btn ghost wide" data-act="noop" disabled>🔔 Pedir para ligar as notificações: cadastre o WhatsApp em “Editar dados”</button>`) : ''}
       <button class="btn ghost wide" data-act="toggle-block">${m.checkin_blocked ? '🔓 Desbloquear check-in e treino' : '🔒 Bloquear check-in e treino'}</button>
       ${!m.is_admin && !pending ? `<button class="btn ghost wide" data-act="temp-pw">🔑 Esqueceu a senha? Criar senha provisória</button>` : ''}
       ${!m.is_admin ? `<button class="btn ghost wide" data-act="reset-access">🔄 ${pending ? 'Gerar novo código' : 'Trocou de e-mail? Gerar código novo'}</button>` : ''}
