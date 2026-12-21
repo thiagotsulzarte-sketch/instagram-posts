@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 179;
+const APP_VERSION = 180;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2002,9 +2002,10 @@ function freqHTML(memberId, own) {
     ${f.last ? `<p class="small">Último treino: ${fmtDate(f.last)}</p>` : ''}`;
 }
 
+const CI_EVE = '21:00'; // hora em que abre o check-in do dia seguinte
 function checkinView() {
-  const admin = coach(), t = todayStr();
-  if (!admin || !S.ciDate || S.ciDate > t || S.ciDate < addDays(-6)) S.ciDate = t;
+  const admin = coach(), t = todayStr(), live = !admin && nowHM() >= CI_EVE ? addDays(1) : t; // aluno: depois das 21h já vê as aulas de amanhã
+  if (!admin || !S.ciDate || S.ciDate > t || S.ciDate < addDays(-6)) S.ciDate = live;
   const date = S.ciDate;
   if (!admin && !(date in S.ciCounts)) { S.ciCounts[date] = undefined; loadCounts(date); }
   let h = `<div class="row"><h1 class="h1">Check-in</h1><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="slots">Horários</button>' : ''}</div>`;
@@ -2014,7 +2015,8 @@ function checkinView() {
     h += `<div class="days">${Array.from({ length: 7 }, (_, i) => 6 - i).map(n => [addDays(-n), n]).map(([d, n]) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
       <span>${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
   } else {
-    h += `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in abre só no dia da aula.</p>`;
+    h += live === t ? `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in de amanhã abre hoje às 21h.</p>`
+      : `<p class="sub">🌙 <b>Aulas de amanhã</b>, ${WEEKDAYS[weekdayOf(live)].toLowerCase()}, ${fmtDate(live)}. O check-in já está aberto: garanta sua vaga.</p>`;
   }
   const blocked = !admin && (!!S.me.checkin_blocked || meLate());
   const slots = slotsFor(date);
@@ -2024,13 +2026,13 @@ function checkinView() {
   else if (cuts.length) h += `<div class="noclass info"><span class="noclass-ic">⏰</span><div><b>Aula das ${cuts.map(x => esc(x.time)).join(' e ')} cancelada</b>${cuts[0].note ? `<div>${esc(cuts[0].note)}</div>` : ''}</div></div>`;
   else h += `<div class="list">${slots.map(s => {
     const mine = S.checkins.find(c => c.member_id === S.me.id && c.date === date && c.time === s.time);
-    const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = date !== t || closed(date, s.time);
-    const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} ${date === t ? 'confirmado' : 'aluno'}${n === 1 ? '' : 's'}`;
+    const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = date !== live || closed(date, s.time);
+    const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} ${date === live ? 'confirmado' : 'aluno'}${n === 1 ? '' : 's'}`;
     let btn;
     const late = mine && isClosed && date === t && nowHM() < hmAdd(s.time, 30);
     if (late) btn = `<div class="ci-done">${pill('up', '✓ Confirmado')}<a class="link" href="#" target="_blank" rel="noopener" data-act="ci-miss" data-time="${esc(s.time)}">Não vai conseguir vir? Avisar o coach</a></div>`;
     else if (mine) btn = isClosed ? pill('up', '✓ Você foi') : `<div class="ci-done">${pill('up', '✓ Confirmado')}<button class="link" data-act="ci-cancel" data-id="${esc(mine.id)}">Cancelar</button></div>`;
-    else if (date !== t) btn = '';
+    else if (date !== live) btn = '';
     else if (isClosed) btn = pill('eq', 'Encerrada');
     else if (dayMine) btn = '';
     else if (full) btn = pill('down', 'Lotada');
@@ -2041,8 +2043,8 @@ function checkinView() {
     return `<div class="slot${mine ? ' mine' : ''}"><div class="slot-row"><div class="slot-time num">${esc(s.time)}</div>
       <div class="card-main">${s.extra ? `<div class="small" style="color:var(--gold)">🆕 Aula extra${s.note ? ` · ${esc(s.note)}` : ''}</div>` : ''}<div class="card-s">${esc(countTxt)}</div></div><div>${btn}</div></div>
       ${admin ? ciAdminList(date, s.time, names)
-        : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === t && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${ciNames(names)}</div>`
-        : date === t && !isClosed ? '<div class="names"><span class="small">Ninguém marcou ainda. Seja o primeiro! 💪</span></div>' : ''}</div>`;
+        : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === live && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${ciNames(names)}</div>`
+        : date === live && !isClosed ? '<div class="names"><span class="small">Ninguém marcou ainda. Seja o primeiro! 💪</span></div>' : ''}</div>`;
   }).join('')}</div>`;
   if (!admin) h += `<h2 class="h2">Sua frequência</h2>${freqHTML(S.me.id, true)}`;
   return h;
