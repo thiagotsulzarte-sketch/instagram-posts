@@ -753,3 +753,5 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .tr-kinds{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin:10px 0}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.three>*{min-width:0}
 .ci-adm-row>span{flex:1;min-width:0}.ci-ns.alt{background:rgba(255,255,255,.08);color:var(--ink)}.chips button.chip{font:inherit;cursor:pointer}.chips button.chip:disabled{opacity:.35}
+.push-big{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;border-width:2px}
+.alert .cake{flex:none}

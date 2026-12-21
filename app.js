@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 180;
+const APP_VERSION = 181;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -980,7 +980,7 @@ function sheetLikes(w) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + newsCard() + bdayLineMe() + tenureMeCard() + pushCard()}${admin ? challengeCard() + newsCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : pushCard() + soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + newsCard() + bdayLineMe() + tenureMeCard()}${admin ? challengeCard() + newsCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida${fee() ? ` (${feeTxt()})` : ''}. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
   const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
@@ -2015,6 +2015,7 @@ function checkinView() {
     h += `<div class="days">${Array.from({ length: 7 }, (_, i) => 6 - i).map(n => [addDays(-n), n]).map(([d, n]) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
       <span>${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
   } else {
+    h += pushCard();
     h += live === t ? `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in de amanhã abre hoje às 21h.</p>`
       : `<p class="sub">🌙 <b>Aulas de amanhã</b>, ${WEEKDAYS[weekdayOf(live)].toLowerCase()}, ${fmtDate(live)}. O check-in já está aberto: garanta sua vaga.</p>`;
   }
@@ -2033,6 +2034,7 @@ function checkinView() {
     if (late) btn = `<div class="ci-done">${pill('up', '✓ Confirmado')}<a class="link" href="#" target="_blank" rel="noopener" data-act="ci-miss" data-time="${esc(s.time)}">Não vai conseguir vir? Avisar o coach</a></div>`;
     else if (mine) btn = isClosed ? pill('up', '✓ Você foi') : `<div class="ci-done">${pill('up', '✓ Confirmado')}<button class="link" data-act="ci-cancel" data-id="${esc(mine.id)}">Cancelar</button></div>`;
     else if (date !== live) btn = '';
+    else if (isClosed && !admin && date === t && !dayMine && !blocked && nowHM() < hmAdd(s.time, 45)) btn = `<div class="ci-done">${pill('eq', 'Check-in encerrado')}<a class="btn sm" href="#" target="_blank" rel="noopener" data-act="ci-late" data-time="${esc(s.time)}">💬 Avisar o coach</a></div>`;
     else if (isClosed) btn = pill('eq', 'Encerrada');
     else if (dayMine) btn = '';
     else if (full) btn = pill('down', 'Lotada');
@@ -3344,6 +3346,13 @@ function finView() {
 /* ---- notificações no celular ---- */
 const PUSH_KEY = CFG.vapidPublicKey || '';
 const ASK_KEY = 'mycross-push-ask', ASK_DAYS = 7;
+/** Abre o WhatsApp do coach com a mensagem pronta (busca o número se ainda não tiver). */
+function waCoach(el, ev, msg) {
+  const l = waLink({ phone: S.coachPhone }, msg);
+  if (l) { el.href = l; return; }
+  ev?.preventDefault?.(); S.coachPhone = undefined;
+  loadCoachPhone().then(() => { const l2 = waLink({ phone: S.coachPhone }, msg); if (l2) location.href = l2; else toast('Não achei o WhatsApp do coach. Fale com ele no box 💪'); });
+}
 const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const pushCapable = () => location.protocol === 'https:' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -3389,7 +3398,9 @@ const pushWhat = () => coach()
   ? 'Você recebe o resumo de cada aula 30 minutos antes e um aviso quando um aluno volta depois de 5 dias ou mais sem vir.'
   : 'Você recebe lembretes da mensalidade e um recado do coach quando ficar uns dias sem treinar.';
 function pushCard() {
-  const st = pushState(); if (st !== 'off' && st !== 'install') return '';
+  const st = pushState();
+  if (!coach()) return ['off', 'install', 'denied'].includes(st) ? `<button class="alert gold push-big" data-act="push-on"><span class="cake">🔔</span><span><b>Ative as notificações do app</b><br><span class="small">Saiba às 21h quando abre o check-in de amanhã, receba o lembrete para não perder a aula e os avisos do box. E ainda ganha <b>+1 ponto</b> no ranking oficial.</span><br><span class="btn sm" style="margin-top:8px">🔔 Ativar agora</span></span></button>` : '';
+  if (st !== 'off' && st !== 'install') return '';
   const t = (() => { try { return localStorage.getItem(ASK_KEY); } catch { return null; } })();
   if (t && daysSince(t) < ASK_DAYS) return '';
   return `<div class="alert gold"><span class="cake">🔔</span><span><b>Ative as notificações para ficar por dentro de tudo!</b><br><span class="small">${esc(pushWhat())} Toque em Ativar aqui ou na aba Conta.</span><br>
@@ -4059,10 +4070,8 @@ const ACT = {
     await DB.insert('eval_requests', { member_id: S.me.id }); await refresh(); toast('✅ Pedido enviado! O coach vai te chamar'); }),
   'eval-reqs': () => sheetEvalReqs(),
   'eval-fail': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); toast('Pedido fechado. O aluno pode pedir de novo'); sheetEvalReqs(); }),
-  'ci-miss': (el, ev) => { const msg = `Oi, coach! Aqui é ${S.me.name}. Fiz check-in na aula das ${el.dataset.time} de hoje, mas aconteceu um imprevisto e não vou conseguir ir. 🙏`, l = waLink({ phone: S.coachPhone }, msg);
-    if (l) { el.href = l; return; }
-    ev?.preventDefault?.(); S.coachPhone = undefined;
-    loadCoachPhone().then(() => { const l2 = waLink({ phone: S.coachPhone }, msg); if (l2) location.href = l2; else toast('Não achei o WhatsApp do coach. Fale com ele no box 💪'); }); },
+  'ci-miss': (el, ev) => waCoach(el, ev, `Oi, coach! Aqui é ${S.me.name}. Fiz check-in na aula das ${el.dataset.time} de hoje, mas aconteceu um imprevisto e não vou conseguir ir. 🙏`),
+  'ci-late': (el, ev) => waCoach(el, ev, `Oi, coach! Aqui é ${S.me.name}. Perdi o horário do check-in da aula das ${el.dataset.time} de hoje. Tem problema eu entrar na aula? 🙏`),
   'personal-wa': (el, ev) => { const mv = (el.closest('.pers-card')?.querySelector('.pers-in')?.value || '').trim();
     const msg = x => `Oi! Aqui é ${S.me.name}. Quero agendar uma aula personal${x ? ` para destravar ${x}` : ''}. Qual o valor? 💪`, l = waLink({ phone: S.coachPhone }, msg(mv));
     if (l) { el.href = l; return; }
