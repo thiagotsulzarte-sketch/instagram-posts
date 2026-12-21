@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 185;
+const APP_VERSION = 186;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3926,7 +3926,9 @@ function sheetMember(m) {
   const p = payInfo(m), f = freqStats(m.id), since = f.last ? dDiff(f.last, t) : null;
   const prs = S.pr_results.filter(r => r.member_id === m.id), prDates = prs.map(r => (evById(r.event_id)?.date) || r.date || '').filter(Boolean).sort();
   const cs = S.competitions.filter(c => c.member_id === m.id), pods = cs.filter(c => c.place && c.place <= 3).length, nxt = cs.filter(c => c.date > t).sort((a, b) => a.date.localeCompare(b.date))[0];
-  const seen = seenDays(m), seenTxt = pending ? 'Ainda não entrou' : seen === Infinity ? 'Sem registro' : seen === 0 ? 'Abriu hoje' : seen === 1 ? 'Abriu ontem' : `Há ${seen} dias`;
+  const seen = seenDays(m), sAt = m.last_seen_at ? new Date(m.last_seen_at) : null, hhmm = sAt ? `${pad2(sAt.getHours())}:${pad2(sAt.getMinutes())}` : '';
+  const seenTxt = pending ? 'Ainda não entrou' : seen === Infinity ? 'Sem registro' : seen === 0 ? `Hoje às ${hhmm}` : seen === 1 ? `Ontem às ${hhmm}` : `Há ${seen} dias · ${fmtShort(dstr(sAt)).slice(0, 5)} às ${hhmm}`;
+  const uz = (S.app_usage || []).filter(u => u.member_id === m.id), uT = uz.filter(u => u.date === todayStr()).reduce((a, u) => a + Number(u.opens), 0) || (seen === 0 ? 1 : 0), u7 = uz.filter(u => u.date >= addDays(-6)).reduce((a, u) => a + Number(u.opens), 0) || uT;
   const feels = S.wod_results.filter(r => r.member_id === m.id && r.feel).map(r => ({ r, d: wodById(r.wod_id)?.date || '' })).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 5);
   const tile = (act, icon, v, label, sub, extra = '') => `<button class="stat stat-btn hub" data-act="${act}" data-id="${esc(m.id)}"${extra}><div class="small">${icon} ${label}</div><div class="num">${v}</div><div class="small">${sub}</div><div class="small tap">ver ›</div></button>`;
   const pills = [m.active ? '' : pill('down', 'Inativo'), m.is_admin ? pill('blue', 'Admin') : '', pending ? pill('gold', 'Convite pendente') : pill('up', 'Usa o app'), m.checkin_blocked ? pill('down', '🔒 Check-in bloqueado') : '', !m.is_admin ? payPill(m) : ''].filter(Boolean).join(' ');
@@ -3937,10 +3939,11 @@ function sheetMember(m) {
       ${!m.is_admin ? tile('pay', '💰', p.st === 'late' ? `<span style="color:var(--accent-text)">${p.days}d</span>` : m.paid_until ? fmtShort(m.paid_until).slice(0, 5) : '—', 'Mensalidade', p.st === 'late' ? 'atrasada · toque para registrar' : m.paid_until ? `pago até ${fmtShort(m.paid_until)}` : 'sem vencimento') : ''}
       ${tile('freq-member', '📅', f.month, 'Treinos no mês', since == null ? 'ainda sem check-in' : since === 0 ? 'treinou hoje' : `último há ${plural(since, 'dia')}`)}
       ${tile('evo-of', '📈', prs.length, 'PRs lançados', prDates.length ? `último em ${fmtShort(prDates[prDates.length - 1])}` : 'nenhum ainda')}
-      ${tile('comp-ana', '🏆', cs.filter(c => c.date <= t).length, 'Competições', nxt ? `próxima: ${esc(nxt.name)} (${fmtShort(nxt.date).slice(0, 5)})` : pods ? plural(pods, 'pódio') : 'nenhuma ainda')}
+      ${tile('comp-ana', '🏆', cs.filter(c => c.date <= t).length, 'Competições', nxt ? `próxima: ${esc(nxt.name)} (${fmtShort(nxt.date).slice(0, 5)})` : pods ? plural(pods, 'pódio') : (() => { const l = cs.filter(c => c.date <= t).sort((x, y) => y.date.localeCompare(x.date))[0]; return l ? `última: ${esc(l.name)}` : 'nenhuma ainda'; })())}
     </div>
     <div class="kcard hub-info">
-      <div class="row"><span>📱 App</span><b>${seenTxt}</b></div>
+      <div class="row"><span>📱 Último acesso</span><b>${seenTxt}</b></div>
+      ${!pending ? `<div class="row" data-act="uso-go" style="cursor:pointer"><span>🔁 Entrou no app</span><b>${uT}× hoje · ${u7}× em 7 dias ›</b></div>` : ''}
       <div class="row" data-act="ach-of" data-id="${esc(m.id)}"><span>🏅 Conquistas</span><b>${S.achievements.filter(a => a.member_id === m.id).length} ›</b></div>
       ${chActive().length ? (() => { const p = monthBoard().by.get(m.id); return `<div class="row" data-act="ch-board"><span>🎯 Desafios do mês</span><b>${p ? p.done : 0}/${monthBoard().n}${p?.t ? ' ' + p.t[1] + ' ' + p.t[2] : ''} ›</b></div>`; })() : ''}
       <div class="row" data-act="scores-of" data-id="${esc(m.id)}"><span>📝 Scores dos treinos</span><b>${S.wod_results.filter(r => r.member_id === m.id).length} ›</b></div>
@@ -4094,6 +4097,7 @@ const ACT = {
   'eval-reqs': () => sheetEvalReqs(),
   'eval-fail': el => guard(async () => { await DB.update('eval_requests', el.dataset.id, { done_at: new Date().toISOString() }); await refresh(); toast('Pedido fechado. O aluno pode pedir de novo'); sheetEvalReqs(); }),
   'ci-miss': (el, ev) => waCoach(el, ev, `Oi, coach! Aqui é ${S.me.name}. Fiz check-in na aula das ${el.dataset.time} de hoje, mas aconteceu um imprevisto e não vou conseguir ir. 🙏`),
+  'uso-go': () => { closeSheet(); S.tab = 'alunos'; S.alMode = 'uso'; S.usoPer = '7'; S.view = null; render(); },
   'ci-late': (el, ev) => waCoach(el, ev, `Oi, coach! Aqui é ${S.me.name}. Perdi o horário do check-in da aula das ${el.dataset.time} de hoje. Tem problema eu entrar na aula? 🙏`),
   'personal-wa': (el, ev) => { const mv = (el.closest('.pers-card')?.querySelector('.pers-in')?.value || '').trim();
     const msg = x => `Oi! Aqui é ${S.me.name}. Quero agendar uma aula personal${x ? ` para destravar ${x}` : ''}. Qual o valor? 💪`, l = waLink({ phone: S.coachPhone }, msg(mv));
