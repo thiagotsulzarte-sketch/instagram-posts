@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 186;
+const APP_VERSION = 187;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2799,7 +2799,7 @@ const payBase = m => m.paid_until || todayStr();
 function payBox(m) {
   const p = payInfo(m), hist = S.member_payments.filter(x => x.member_id === m.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   return `<div class="invite"><div class="row" style="justify-content:space-between"><b>💰 Mensalidade</b>${payPill(m) || pill('eq', 'Sem vencimento')}</div>
-    <div class="small" style="margin:6px 0 10px">${m.paid_until ? `Pago até <b>${fmtDate(m.paid_until)}</b>${p.st === 'late' ? ' · treino e check-in bloqueados' : ''}` : 'Sem vencimento: nunca é bloqueado. Preencha o “Vencimento” abaixo para controlar.'}</div>
+    <div class="small" style="margin:6px 0 10px">${m.paid_until ? `Pago até <b>${fmtDate(m.paid_until)}</b>${p.st === 'late' ? (p.grace ? ` · treino e check-in liberados até ${fmtShort(p.grace).slice(0, 5)}` : ' · treino e check-in bloqueados') : ''}` : 'Sem vencimento: nunca é bloqueado. Preencha o “Vencimento” abaixo para controlar.'}</div>
     <div class="row" style="gap:8px"><button class="btn sm paid" data-act="pay" data-id="${esc(m.id)}">Registrar pagamento</button>${p.st === 'late' ? waBtn(m, chargeMsg(m), 'Cobrar') : p.st === 'soon' ? waBtn(m, remindMsg(m), 'Lembrar') : ''}</div>
     ${hist.length ? `<div class="small" style="margin-top:12px">${hist.slice(0, 6).map((x, i) => `<div class="row" style="justify-content:space-between;padding:4px 0">${fmtShort(x.paid_at)} · ${plural(x.months, 'mês', 'meses')}${x.amount ? ' · ' + brl(x.amount) : ''} → até ${fmtShort(x.new_until)}${i === 0 ? `<button class="link" style="padding:0" data-act="pay-undo" data-id="${esc(x.id)}">Desfazer</button>` : ''}</div>`).join('')}</div>` : ''}</div>`;
 }
