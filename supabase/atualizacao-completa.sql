@@ -3121,3 +3121,7 @@ AS $function$
   -- guarda só o último ano
   delete from app_usage where date < (now() at time zone 'America/Sao_Paulo')::date - 400;
 $function$;
+
+-- ===== experimental-cancelar.sql =====
+-- Aula experimental cancelada pelo coach: sai do check-in, continua no histórico
+alter table public.trials add column if not exists canceled boolean not null default false;
