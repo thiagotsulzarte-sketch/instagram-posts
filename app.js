@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 192;
+const APP_VERSION = 193;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2020,7 +2020,9 @@ function checkinView() {
     h += live === t ? `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in de amanhã abre hoje às 21h.</p>`
       : `<p class="sub">🌙 <b>Aulas de amanhã</b>, ${WEEKDAYS[weekdayOf(live)].toLowerCase()}, ${fmtDate(live)}. O check-in já está aberto: garanta sua vaga.</p>`;
   }
-  const blocked = !admin && (!!S.me.checkin_blocked || meLate());
+  const payCut = !admin && !S.me.is_admin && !!S.me.paid_until && !meLate() && graceUntil(S.me.paid_until) < date; // mensalidade não cobre o dia da aula (ex.: check-in das 21h para amanhã)
+  if (payCut) h += `<div class="late-banner" role="alert"><b>🔒 Check-in de ${date === addDays(1) ? 'amanhã' : fmtShort(date).slice(0, 5)} bloqueado</b><span>Sua mensalidade ${S.me.paid_until < t ? 'venceu em' : S.me.paid_until === t ? 'vence hoje,' : 'vence em'} ${fmtShort(S.me.paid_until).slice(0, 5)}. Faça o pagamento e envie o comprovante para liberar o check-in.${fee() ? ` Valor: ${feeTxt()}.` : ''}</span></div>${receiptBox(true)}`;
+  const blocked = !admin && (!!S.me.checkin_blocked || meLate() || payCut);
   const slots = slotsFor(date);
   const dayMine = S.checkins.some(c => c.member_id === S.me.id && c.date === date);
   const cuts = xcpOf(date).filter(x => x.kind === 'closed' && x.time);
@@ -2704,9 +2706,9 @@ async function loadCoachPhone() {
   catch { try { S.coachPhone = (await DB.rpc('coach_whatsapp')) || ''; } catch { S.coachPhone = ''; } }
 }
 /** Caixinha de ajuda (mensalidade vencida ou check-in bloqueado): botão abre o WhatsApp do coach. */
-function receiptBox() {
-  if (!needsHelp()) return '';
-  const late = meLate() || !!meGrace();
+function receiptBox(pay) {
+  if (!pay && !needsHelp()) return '';
+  const late = pay || meLate() || !!meGrace();
   const msg = late ? `Oi! Aqui é ${S.me.name}. Sobre minha mensalidade do ${GYM}${fee() ? ` (${feeTxt()})` : ''}: segue o comprovante de pagamento (ou: tenho um problema).`
     : `Oi! Aqui é ${S.me.name}. Meu check-in no app do ${GYM} está bloqueado. Minha mensalidade está em dia, segue o comprovante (ou: tenho um problema).`;
   const l = waLink({ phone: S.coachPhone }, msg);
