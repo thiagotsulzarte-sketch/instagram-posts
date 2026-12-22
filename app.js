@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 191;
+const APP_VERSION = 192;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2006,15 +2006,15 @@ function freqHTML(memberId, own) {
 const CI_EVE = '21:00'; // hora em que abre o check-in do dia seguinte
 function checkinView() {
   const admin = coach(), t = todayStr(), live = !admin && nowHM() >= CI_EVE ? addDays(1) : t; // aluno: depois das 21h já vê as aulas de amanhã
-  if (!admin || !S.ciDate || S.ciDate > t || S.ciDate < addDays(-6)) S.ciDate = live;
+  if (!admin || !S.ciDate || S.ciDate > addDays(1) || S.ciDate < addDays(-5)) S.ciDate = live; // coach: últimos 5 dias, hoje e amanhã
   const date = S.ciDate;
   if (!admin && !(date in S.ciCounts)) { S.ciCounts[date] = undefined; loadCounts(date); }
   let h = `<div class="row"><h1 class="h1">Check-in</h1><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="slots">Horários</button>' : ''}</div>`;
   if (admin) {
     h += `<div class="seg">${[['aulas', 'Aulas'], ['freq', 'Frequência']].map(([v, l]) => `<button class="${(S.ciMode || 'aulas') === v ? 'on' : ''}" data-act="set" data-k="ciMode" data-v="${v}">${l}</button>`).join('')}</div>`;
     if (S.ciMode === 'freq') return h + freqRanking();
-    h += `<div class="days">${Array.from({ length: 7 }, (_, i) => 6 - i).map(n => [addDays(-n), n]).map(([d, n]) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
-      <span>${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
+    h += `<div class="days">${Array.from({ length: 7 }, (_, i) => 5 - i).map(n => [addDays(-n), n]).map(([d, n]) => `<button class="day${d === date ? ' on' : ''}" data-act="ci-day" data-d="${d}">
+      <span>${n === 0 ? 'Hoje' : n === 1 ? 'Ontem' : n === -1 ? 'Amanhã' : WD_SHORT[weekdayOf(d)]}</span><b>${+d.slice(8)}</b></button>`).join('')}</div>`;
   } else {
     h += pushCard();
     h += live === t ? `<p class="sub">Aulas de hoje, ${WEEKDAYS[weekdayOf(t)].toLowerCase()}, ${fmtDate(t)}. O check-in de amanhã abre hoje às 21h.</p>`
@@ -2028,8 +2028,8 @@ function checkinView() {
   else if (cuts.length) h += `<div class="noclass info"><span class="noclass-ic">⏰</span><div><b>Aula das ${cuts.map(x => esc(x.time)).join(' e ')} cancelada</b>${cuts[0].note ? `<div>${esc(cuts[0].note)}</div>` : ''}</div></div>`;
   else h += `<div class="list">${slots.map(s => {
     const mine = S.checkins.find(c => c.member_id === S.me.id && c.date === date && c.time === s.time);
-    const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = date !== live || closed(date, s.time);
-    const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} ${date === live ? 'confirmado' : 'aluno'}${n === 1 ? '' : 's'}`;
+    const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = (admin ? date < t : date !== live) || closed(date, s.time);
+    const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} ${date >= live ? 'confirmado' : 'aluno'}${n === 1 ? '' : 's'}`;
     let btn;
     const late = mine && isClosed && date === t && nowHM() < hmAdd(s.time, 30);
     if (late) btn = `<div class="ci-done">${pill('up', '✓ Confirmado')}<a class="link" href="#" target="_blank" rel="noopener" data-act="ci-miss" data-time="${esc(s.time)}">Não vai conseguir vir? Avisar o coach</a></div>`;
