@@ -51,7 +51,7 @@ Sequência das próximas provas (siga a ordem, veja a última no log; cada uma m
 1. 13/12: Prova de CrossFit nível intermediário (mistura: movimentos, siglas, benchmarks, regras de rep).
 2. Prova dos benchmarks, nível avançado. NÃO repita os já usados em 13/12 (Fran, Grace, Cindy, Diane, Helen, Murph, Tabata): use outros que você tenha certeza absoluta (ex.: Isabel, Karen, Annie, Jackie, Elizabeth, Nancy, Angie, Barbara, Chelsea, Linda, DT), perguntando reps/movimentos exatos.
 3. Certo ou errado do box (afirmações; resposta CERTO ou ERRADO com explicação curta). Nível avançado.
-4. Prova de levantamento olímpico e força (snatch, clean, jerk, posições, nomes). Nível avançado.
+4. Prova de levantamento olímpico e força (snatch, clean, jerk, posições, nomes). Nível avançado. FEITO 23/12 (nível 5). Respostas longas cortam na lista: no máximo ~20 caracteres por resposta.
 5. Prova de ginástica (kipping, butterfly, toes to bar, HSPU, muscle-up na barra; sem argola). Nível avançado.
 6. Prova nível Games (história, atletas, provas famosas: só fato com certeza absoluta).
 Depois recomece com temas novos (siglas do box, kettlebell, HYROX em formato de pergunta) sempre no nível mais alto.
