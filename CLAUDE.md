@@ -90,6 +90,7 @@ Série "Meça pra evoluir" (pedido do Thiago 10/12): a ideia central é "o que n
 - 19/12 (sáb), Opinião de coach: "Sem registro, você vai sempre achar que está igual." Fecha a série: refazer o mesmo benchmark a cada 3 meses e comparar só com você.
 Pedido do Thiago 19/12: quando falar de registro, lembrar que se o box tem app de registro, é pra usar e agradecer, porque facilita muito; os melhores do mundo registram tudo.
 Ideias pra depois da série (use quando faltar tema): "5 números que todo aluno deveria saber de cabeça" (FEITO 24/12), "como montar sua planilha de PRs no celular", "o que fazer quando o PR não sobe".
+Tom (pedido do Thiago 24/12): o texto tem que ser mais REFLEXIVO e de INCENTIVO, não só instrução. Exemplo que ele gostou: "toda empresa tem KPI e indicadores; por que a empresa mais importante do mundo, seu corpo, sua evolução, não tem?". Fotos do Thiago (quando ele mandar) entram na capa e num slide que combine com a foto.
 
 ## Pilares (alternar na semana)
 - Ensinar (40%): progressões, técnica, erros comuns, testes, mobilidade. Série "Destravando" um movimento por semana (pull-up feito; próximos: toes to bar, double under, handstand, agachamento, kipping, muscle-up, wall ball, snatch, clean).
