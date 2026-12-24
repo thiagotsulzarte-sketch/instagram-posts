@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 193;
+const APP_VERSION = 194;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2027,8 +2027,10 @@ function checkinView() {
   const dayMine = S.checkins.some(c => c.member_id === S.me.id && c.date === date);
   const cuts = xcpOf(date).filter(x => x.kind === 'closed' && x.time);
   if (!slots.length) h += noClassBox(date);
-  else if (cuts.length) h += `<div class="noclass info"><span class="noclass-ic">⏰</span><div><b>Aula das ${cuts.map(x => esc(x.time)).join(' e ')} cancelada</b>${cuts[0].note ? `<div>${esc(cuts[0].note)}</div>` : ''}</div></div>`;
-  else h += `<div class="list">${slots.map(s => {
+  else {
+  if (cuts.length) { const ct = cuts.map(x => esc(x.time)).sort(), cl = ct.length > 1 ? ct.slice(0, -1).join(', ') + ' e ' + ct[ct.length - 1] : ct[0];
+    h += `<div class="noclass info"><span class="noclass-ic">⏰</span><div><b>${ct.length > 1 ? `Aulas das ${cl} canceladas` : `Aula das ${cl} cancelada`}</b>${cuts[0].note ? `<div>${esc(cuts[0].note)}</div>` : ''}<div>${slots.length === 1 ? 'Só tem a aula' : 'Tem aula'} ${slots.length === 1 ? 'das ' + esc(slots[0].time) : 'às ' + slots.map(x => esc(x.time)).join(' e ')}: ${admin ? 'veja abaixo' : 'faça seu check-in abaixo'}. 👇</div></div></div>`; }
+  h += `<div class="list">${slots.map(s => {
     const mine = S.checkins.find(c => c.member_id === S.me.id && c.date === date && c.time === s.time);
     const n = countAt(date, s.time), full = s.capacity && n != null && n >= s.capacity && !mine, isClosed = (admin ? date < t : date !== live) || closed(date, s.time);
     const countTxt = n == null ? '…' : s.capacity ? `${n}/${s.capacity} vagas` : `${n} ${date >= live ? 'confirmado' : 'aluno'}${n === 1 ? '' : 's'}`;
@@ -2051,6 +2053,7 @@ function checkinView() {
         : names.length ? `<div class="names"><span class="small">${mine ? 'Quem vai treinar com você:' : date === live && !isClosed ? 'Quem já marcou:' : 'Quem treinou:'}</span><br>${ciNames(names)}</div>`
         : date === live && !isClosed ? '<div class="names"><span class="small">Ninguém marcou ainda. Seja o primeiro! 💪</span></div>' : ''}</div>`;
   }).join('')}</div>`;
+  }
   if (!admin) h += `<h2 class="h2">Sua frequência</h2>${freqHTML(S.me.id, true)}`;
   return h;
 }
