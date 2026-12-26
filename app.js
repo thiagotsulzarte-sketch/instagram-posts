@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 195;
+const APP_VERSION = 196;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -249,7 +249,7 @@ function buildDemo() {
   const md = n => addDays(n).slice(5);
   ['1994-' + md(0), '1990-03-12', '1997-' + md(3), '1988-07-21', '1995-' + md(12), '1992-01-30', '1999-09-02', null].forEach((b, i) => { members[i + 1].birth_date = b; });
   wod_results.filter(r => r.wod_id === 'w1').forEach(r => wod_results.push({ ...r, id: r.id + 'b', wod_id: 'w11', value: r.value - 1000 - 3, rx: false, rpe: 8, feel: 2 }));
-  wod_results.filter(r => r.member_id === 'm1').forEach((r, i) => { r.feel = r.feel || [4, 3, 4, 2, 3, 1][i % 6]; });
+  wod_results.filter(r => r.member_id === 'm1').forEach((r, i) => { r.feel = r.feel || [4, 3, 5, 1, 6, 7][i % 6]; });
   const dAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return dstr(d); };
   const body_evals = [['m1', -300, 68.5, 27, 23.1], ['m1', -200, 66.8, 25.2, 23.6], ['m1', -110, 65.2, 23.4, 24.2], ['m2', -40, 82, 15, 38]]
     .map(([m, d, w, f, mu], i) => ({ id: 'be' + i, member_id: m, date: addDays(d), weight: w, fat_pct: f, muscle_kg: mu, note: null, created_at: addDays(d) }));
@@ -1996,7 +1996,7 @@ function freqHTML(memberId, own) {
       <div class="spacer" style="text-align:center"><b>${MESES_LONGOS[m - 1]} ${y}</b><div class="small">${inMonth} treino${inMonth === 1 ? '' : 's'}</div></div>
       <button class="btn sm ghost" data-act="freq-month" data-d="1" aria-label="Próximo mês"${(S.freqMonth || 0) >= 0 ? ' disabled' : ''}>›</button></div>
       <div class="cal"><b>S</b><b>T</b><b>Q</b><b>Q</b><b>S</b><b>S</b><b>D</b>${cells}</div>
-      <div class="cal-leg small">${feelsMonth.length ? [4, 3, 2, 1].filter(k => feelsMonth.includes(k)).map(k => `${FEEL[k][0]} ${FEEL[k][1]}`).join(' · ') : `Marque como se sentiu ao lançar o score do treino e o ícone aparece aqui (🔥 ${FEEL[4][1]}).`}</div></div>
+      <div class="cal-leg small">${feelsMonth.length ? FEEL_ORD.filter(k => feelsMonth.includes(k)).map(k => `${FEEL[k][0]} ${FEEL[k][1]}`).join(' · ') : `Marque como se sentiu ao lançar o score do treino e o ícone aparece aqui (🔥 ${FEEL[4][1]}).`}</div></div>
     <div class="group">Treinos por mês em ${yr}</div>
     ${months.map(x => `<div class="mbar${best && x.k === best.k ? ' best' : ''}"><span>${MESES[+x.k.slice(5) - 1]}</span><div><i style="width:${x.n / max * 100}%"></i></div><b class="num">${x.n}</b></div>`).join('')}
     ${best ? `<div class="kcard month-cmp"><div>🔥 <b>Mês que ${own ? 'você' : ''} mais treinou:</b> ${mName(best.k)} (${plural(best.n, 'treino')})</div>${worst && worst.k !== best.k ? `<div>🧊 <b>Mês que menos treinou:</b> ${mName(worst.k)} (${plural(worst.n, 'treino')})</div>` : ''}</div>` : ''}
@@ -2300,13 +2300,15 @@ function wodView(id) {
 /* ---- progresso do aluno nos treinos ---- */
 /** Recado sempre positivo: cansaço é normal e faz parte da evolução. */
 function feelMsg(feels, rpeAvg) {
-  const tired = feels.filter(x => x.r.feel === 1).length, good = feels.filter(x => x.r.feel >= 3).length;
+  const tired = feels.filter(x => feelHard(x.r.feel)).length, good = feels.filter(x => feelGood(x.r.feel)).length;
   if (tired >= Math.ceil(feels.length / 2)) return '😮‍💨 Muitos treinos puxados ultimamente? É normal sentir cansaço: é o corpo se adaptando ao treino. Capriche no sono, na alimentação e na água, e conte para o coach como você está. A evolução vem com constância. 💪';
   if (rpeAvg != null && rpeAvg >= 8) return '🔥 Você está treinando forte! Lembre que o descanso também faz parte do treino.';
   if (good >= Math.ceil(feels.length / 2)) return '🔥 Você está se sentindo bem nos treinos. Bora manter a constância!';
   return 'Cansaço depois do treino é normal: é o sinal de que você está trabalhando. O que conta é a constância. 💪';
 }
-const FEEL = { 1: ['😫', 'Cansado'], 2: ['😐', 'Normal'], 3: ['🙂', 'Bem'], 4: ['🔥', 'Voando'] };
+const FEEL = { 4: ['🔥', 'Voando'], 3: ['🙂', 'Me sentindo bem'], 2: ['😐', 'Normal'], 1: ['😵', 'Hoje tô morto'], 5: ['💀', 'Me destruiu'], 6: ['🤢', 'Vontade de vomitar'], 7: ['🤮', 'Passei mal, mas amanhã eu volto'] };
+const FEEL_ORD = [4, 3, 2, 1, 5, 6, 7], FEEL_PICK = [4, 3, 1, 5, 6, 7]; // 2 (Normal) é antigo: só aparece em scores que já tinham
+const feelGood = k => k === 3 || k === 4, feelHard = k => k === 1 || k >= 5;
 const normTxt = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const GENERIC_TITLES = new Set(['', 'treino', 'treino do dia', 'wod', 'wod do dia']);
 /** Outros treinos iguais: mesma descrição escrita, ou mesmo nome (ex.: "Fran"), e mesmo tipo de score. */
@@ -2368,7 +2370,7 @@ function trainStats(mid, from, to) {
   return { n: ci.size, pres: presence(mid, from, to), scores: rs.length, rs,
     rx: rxable.filter(x => x.r.rx).length, rxN: rxable.length, rxPct: pct(rxable.filter(x => x.r.rx).length, rxable.length),
     fin: finable.filter(closed).length, finN: finable.length, finPct: pct(finable.filter(closed).length, finable.length), closed,
-    feel: [4, 3, 2, 1].map(k => [k, feels.filter(x => x.r.feel === k).length]), feelN: feels.length, goodPct: pct(feels.filter(x => x.r.feel >= 3).length, feels.length),
+    feel: FEEL_ORD.map(k => [k, feels.filter(x => x.r.feel === k).length]).filter(([k, n]) => n || k !== 2), feelN: feels.length, goodPct: pct(feels.filter(x => feelGood(x.r.feel)).length, feels.length),
     rpe: rpes.length ? rpes.reduce((a, x) => a + x.r.rpe, 0) / rpes.length : null };
 }
 function trainView(mid, own) {
@@ -2388,7 +2390,7 @@ function trainView(mid, own) {
   h += `<div class="stats st3">${tile(a.pres.pct + '%', 'presença', `${a.pres.came} de ${a.pres.days} aulas`)}${tile(a.pres.miss, a.pres.miss === 1 ? 'falta' : 'faltas', a.pres.miss ? '' : 'nenhuma 👏')}${tile(a.scores, a.scores === 1 ? 'score lançado' : 'scores lançados')}
     ${tile(a.rxPct == null ? '–' : a.rxPct + '%', 'feitos RX', a.rxN ? `${a.rx} de ${a.rxN}` : '')}${tile(a.finPct == null ? '–' : a.finPct + '%', 'treinos fechados', a.finN ? `${a.fin} de ${a.finN}` : '')}${tile(a.rpe == null ? '–' : num1(a.rpe) + '<small style="font-size:13px">/10</small>', 'esforço médio', '')}</div>`;
   // sensações
-  if (a.feelN) h += `<div class="group">Como ${own ? 'você se sentiu' : 'se sentiu'}</div><div class="kcard tr-feel">${a.feel.map(([k, n]) => `<div class="tr-fr"><span>${FEEL[k][0]} ${FEEL[k][1]}</span>${meter(n, a.feelN, k >= 3 ? C_IN : k === 2 ? '#8a8f98' : '#e8a317')}<b>${n}</b></div>`).join('')}</div>
+  if (a.feelN) h += `<div class="group">Como ${own ? 'você se sentiu' : 'se sentiu'}</div><div class="kcard tr-feel">${a.feel.map(([k, n]) => `<div class="tr-fr"><span>${FEEL[k][0]} ${FEEL[k][1]}</span>${meter(n, a.feelN, feelGood(k) ? C_IN : k === 2 ? '#8a8f98' : '#e8a317')}<b>${n}</b></div>`).join('')}</div>
     <p class="small">${feelMsg(a.rs.filter(x => x.r.feel).sort((p, q) => q.w.date.localeCompare(p.w.date)).slice(0, 10), a.rpe)}</p>`;
   else if (own) h += '<p class="small muted">Dica: ao lançar o score, marque como se sentiu (😫 cansado até 🔥 voando). Assim aparece aqui a sua evolução de energia.</p>';
   // tipos de treino
@@ -3625,7 +3627,7 @@ function sheetWodResult(w, memberId, existing) {
       <div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Esforço de 1 a 10 (opcional)</div>
       <div class="chips rpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => radio('rpe', n, existing?.rpe === n, n)).join('')}</div>
       <div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Como se sentiu? (opcional)</div>
-      <div class="chips">${[1, 2, 3, 4].map(n => radio('feel', n, existing?.feel === n, FEEL[n].join(' '))).join('')}</div>
+      <div class="chips">${(existing?.feel && !FEEL_PICK.includes(existing.feel) ? [existing.feel, ...FEEL_PICK] : FEEL_PICK).map(n => radio('feel', n, existing?.feel === n, FEEL[n].join(' '))).join('')}</div>
       <button class="btn wide">${w.score_type === 'feito' ? '✅ Fiz o treino' : 'Salvar score'}</button>
       ${existing ? `<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-wod-result">${w.score_type === 'feito' ? 'Desmarcar' : 'Apagar score'}</button>` : ''}
     </form>`, { wod: w, member: mid, existing });
