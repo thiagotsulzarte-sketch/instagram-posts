@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 196;
+const APP_VERSION = 197;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -947,7 +947,8 @@ function drawChart(el, pts, unit) {
 const SCORE_TYPES = { tempo: 'Tempo', rounds: 'Rounds + reps', reps: 'Máx. de reps', kg: 'Carga (kg)', feito: 'Sem score (só feito)' };
 const WOD_FORMATS = { fortime: 'For Time', amrap: 'AMRAP', emom: 'EMOM', wod: 'WOD' };
 const FMT_SCORE = { fortime: 'tempo', amrap: 'rounds', emom: 'feito', wod: 'feito' }; // score mais comum de cada formato
-const TEAM = { 1: 'Individual', 2: 'Dupla', 3: 'Trio', 4: 'Quarteto' };
+const TEAM = { 1: 'Individual', 2: 'Dupla', 3: 'Trio', 4: 'Quarteto', 5: 'Quinteto', 6: 'Sexteto', 7: 'Time' };
+const teamSlots = n => n >= 7 ? 9 : n - 1; // quantos parceiros dá para marcar no score
 const wodFmt = w => w.format || (w.score_type === 'tempo' ? 'fortime' : w.score_type === 'rounds' ? 'amrap' : '');
 /** "For Time · Dupla", "EMOM · Máximo de repetições"... */
 const wodKind = w => { const f = wodFmt(w); return [WOD_FORMATS[f], FMT_SCORE[f] === w.score_type ? '' : SCORE_TYPES[w.score_type], (w.team_size || 1) > 1 ? '👥 ' + TEAM[w.team_size] : ''].filter(Boolean).join(' · '); };
@@ -2399,7 +2400,7 @@ function trainView(mid, own) {
   if (tk.length) h += `<div class="group">Por tipo de treino</div><div class="list">${tk.map(k => { const o = types[k]; return `<div class="card"><span class="ach-ic">${TR_TYPES[k][0]}</span><div class="card-main"><div class="card-t">${TR_TYPES[k][1]}</div>
       <div class="card-s">${[k !== 'feito' ? `${o.rx} RX` : '', o.finN ? `fechou ${o.fin} de ${o.finN}` : ''].filter(Boolean).join(' · ')}</div></div><div class="card-v"><b>${o.n}</b><div class="small">${o.n === 1 ? 'treino' : 'treinos'}</div></div></div>`; }).join('')}</div>`;
   // individual, dupla, trio, time
-  const tm = [[1, '🙋', 'Individual'], [2, '👥', 'Dupla'], [3, '👨‍👩‍👦', 'Trio'], [4, '🤝', 'Time']].map(([k, e, l]) => [e, l, a.rs.filter(x => Math.min(4, x.w.team_size || 1) === k).length]);
+  const tm = [[1, '🙋', 'Individual'], [2, '👥', 'Dupla'], [3, '👨‍👩‍👦', 'Trio'], [4, '🤝', 'Quarteto ou mais']].map(([k, e, l]) => [e, l, a.rs.filter(x => Math.min(4, x.w.team_size || 1) === k).length]);
   if (a.rs.length) h += `<div class="group">Sozinho ou em equipe</div><div class="tr-team">${tm.map(([e, l, n]) => `<div class="${n ? '' : 'off'}"><b>${n}</b><span>${e} ${l}</span></div>`).join('')}</div>`;
   h += cardioBlock(mid, own, from, t, a.n, perTxt);
   // comparação com o período anterior
@@ -3574,7 +3575,7 @@ function sheetWod(w) {
       <label class="f">Nome do treino<input name="title" value="${esc(w?.title || '')}" placeholder="Ex.: Fran, Chipper, EMOM 20 (opcional)"></label>
       <div class="two"><label class="f">Formato<select name="format" data-change="wodfmt"><option value="">Escolha…</option>${Object.entries(WOD_FORMATS).map(([k, l]) => `<option value="${k}"${(w ? wodFmt(w) : '') === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="f">Score (como mede)<select name="score_type">${Object.entries(SCORE_TYPES).map(([k, l]) => `<option value="${k}"${(w && wodFmt(w) === 'wod' ? 'feito' : w?.score_type) === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
-      <label class="f">Treino em<select name="team_size">${Object.entries(TEAM).slice(0, 3).map(([k, l]) => `<option value="${k}"${String(w?.team_size || 1) === k ? ' selected' : ''}>${k === '1' ? '🙋 ' : '👥 '}${l}</option>`).join('')}</select></label>
+      <label class="f">Treino em<select name="team_size">${Object.entries(TEAM).map(([k, l]) => `<option value="${k}"${String(w?.team_size || 1) === k ? ' selected' : ''}>${k === '1' ? '🙋 ' : '👥 '}${l}${k === '7' ? ' (7 ou mais)' : ''}</option>`).join('')}</select></label>
       <div class="flabel">Foto do treino (se não quiser escrever)</div>
       ${w?.photo_url ? `${wodPhoto(w)}<label class="chip" style="margin-bottom:10px"><input type="checkbox" name="rmphoto"> Remover esta foto</label>` : ''}
       <label class="file"><input type="file" name="photo" accept="image/*" data-change="photo"><span id="photoname">${w?.photo_url ? '📷 Trocar foto' : '📷 Tirar foto ou escolher da galeria'}</span></label>
@@ -3622,7 +3623,7 @@ function sheetWodResult(w, memberId, existing) {
         : (askFin(w) ? `<div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Fechou o treino?</div>
         <div class="chips">${radio('fin', '1', fin, 'Sim, fechei')}${radio('fin', '0', !fin, 'Não fechei')}</div>` : '') + valueFields(w.score_type, existing?.value)}
       ${team > 1 ? `<datalist id="mem-names">${others.map(m => `<option value="${esc(m.name)}">`).join('')}</datalist>
-        ${Array.from({ length: team - 1 }, (_, i) => `<label class="f">👥 ${team === 2 ? 'Nome da dupla' : `Parceiro(a) ${i + 1}`}<input name="partner" list="mem-names" autocomplete="off" value="${esc(partners[i] || '')}" placeholder="Comece a digitar o nome"></label>`).join('')}` : ''}
+        ${Array.from({ length: teamSlots(team) }, (_, i) => `<label class="f">👥 ${team === 2 ? 'Nome da dupla' : `${team >= 7 ? 'Integrante' : 'Parceiro(a)'} ${i + 1}${team >= 7 ? ' (opcional)' : ''}`}<input name="partner" list="mem-names" autocomplete="off" value="${esc(partners[i] || '')}" placeholder="Comece a digitar o nome"></label>`).join('')}` : ''}
       <label class="f">Observação (opcional)<input name="notes" value="${esc(existing?.notes || '')}" placeholder="Ex.: pull-up com elástico"></label>
       <div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Esforço de 1 a 10 (opcional)</div>
       <div class="chips rpe">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => radio('rpe', n, existing?.rpe === n, n)).join('')}</div>
@@ -4541,7 +4542,7 @@ const FORM = {
       if (finished) value = readValue('tempo', fd);
       else { value = Number(String(fd.get('reps') || '').trim()); if (!(value > 0)) throw new Error('Informe as repetições feitas'); }
     } else { value = readValue(wod.score_type, fd); if (askFin(wod)) finished = fd.get('fin') !== '0'; }
-    const partners = fd.getAll('partner').map(x => String(x).trim()).filter(Boolean).join(' e ') || null;
+    const pl = fd.getAll('partner').map(x => String(x).trim()).filter(Boolean), partners = pl.length > 1 ? pl.slice(0, -1).join(', ') + ' e ' + pl[pl.length - 1] : pl[0] || null;
     const opt = k => fd.get(k) ? Number(fd.get(k)) : (existing ? existing[k] ?? null : null);
     const row = { wod_id: wod.id, member_id, value, rx, finished, partners, notes: String(fd.get('notes') || '').trim() || null, rpe: opt('rpe'), feel: opt('feel') };
     if (existing) await DB.update('wod_results', existing.id, { value, rx, finished, partners, notes: row.notes, rpe: row.rpe, feel: row.feel });

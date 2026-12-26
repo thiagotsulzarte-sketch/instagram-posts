@@ -3631,3 +3631,7 @@ $function$
 -- 5 Me destruiu, 6 Vontade de vomitar, 7 Passei mal, mas amanhã eu volto
 alter table public.wod_results drop constraint if exists wod_results_feel_check;
 alter table public.wod_results add constraint wod_results_feel_check check (feel between 1 and 7);
+
+-- Treino em quarteto, quinteto, sexteto ou time (7 ou mais): team_size até 7
+alter table public.wods drop constraint if exists wods_team_size_check;
+alter table public.wods add constraint wods_team_size_check check (team_size between 1 and 7);
