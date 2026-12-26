@@ -89,7 +89,7 @@ Série "Meça pra evoluir" (pedido do Thiago 10/12): a ideia central é "o que n
 - 18/12 (sex), Ensinar: "Seu diário de treino" O que anotar em 1 minuto: data, treino, carga/tempo, como se sentiu de 1 a 10, sono. Com isso dá pra ver se a maioria dos dias foi boa. Modelo de página de diário desenhado no slide. CTA: "Comenta DIÁRIO".
 - 19/12 (sáb), Opinião de coach: "Sem registro, você vai sempre achar que está igual." Fecha a série: refazer o mesmo benchmark a cada 3 meses e comparar só com você.
 Pedido do Thiago 19/12: quando falar de registro, lembrar que se o box tem app de registro, é pra usar e agradecer, porque facilita muito; os melhores do mundo registram tudo.
-Ideias pra depois da série (use quando faltar tema): "5 números que todo aluno deveria saber de cabeça" (FEITO 24/12), "como montar sua planilha de PRs no celular", "o que fazer quando o PR não sobe".
+Ideias pra depois da série (use quando faltar tema): "5 números que todo aluno deveria saber de cabeça" (FEITO 24/12), "como montar sua planilha de PRs no celular", "o que fazer quando o PR não sobe" (FEITO 26/12). Ideias esgotadas: criar temas novos seguindo a rotação de pilares e o tom reflexivo.
 Tom (pedido do Thiago 24/12): o texto tem que ser mais REFLEXIVO e de INCENTIVO, não só instrução. Exemplo que ele gostou: "toda empresa tem KPI e indicadores; por que a empresa mais importante do mundo, seu corpo, sua evolução, não tem?". Fotos do Thiago (quando ele mandar) entram na capa e num slide que combine com a foto.
 
 ## Pilares (alternar na semana)
