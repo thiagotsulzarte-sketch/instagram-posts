@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 207;
+const APP_VERSION = 208;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -966,7 +966,7 @@ function wodSort(w) {
 const SCORE2_TYPES = { tempo: 'Tempo', reps: 'Máx. de reps', kg: 'Carga (kg)', rounds: 'Rounds + reps' };
 const score2Name = w => w.score2_label || SCORE2_TYPES[w.score2_type] || '2º resultado';
 /** Texto do 2º resultado do treino (ex.: "Tempo: 8:32 min"), ou '' se não tem. */
-const score2Txt = (w, r) => w.score2_type && r?.value2 != null ? `${score2Name(w)}: ${fmtVal(w.score2_type, r.value2)} ${w.score2_type === 'tempo' ? 'min' : unitSuf(w.score2_type)}`.trim() : '';
+const score2Txt = (w, r) => { const t = w.score2_type || r?.value2_type; return t && r?.value2 != null ? `${w.score2_type ? score2Name(w) : SCORE2_TYPES[t]}: ${fmtVal(t, r.value2)} ${t === 'tempo' ? 'min' : unitSuf(t)}`.trim() : ''; };
 function wodScoreHTML(w, r) {
   const sc = wodScore(w, r);
   return `<div class="num">${esc(sc.v)}</div><div class="small">${esc(sc.u)}</div>${score2Txt(w, r) ? `<div class="small">${esc(score2Txt(w, r))}</div>` : ''}<div style="margin-top:4px">${w.score_type === 'feito' ? '' : pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}</div>`;
@@ -3966,7 +3966,10 @@ function sheetWodResult(w, memberId, existing) {
         <div id="fin-no"${fin ? ' hidden' : ''}><label class="f">Repetições feitas até o cap<input name="reps" inputmode="numeric" value="${!fin && existing ? esc(existing.value) : ''}"></label></div>`
         : (askFin(w) ? `<div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">Fechou o treino?</div>
         <div class="chips">${radio('fin', '1', fin, 'Sim, fechei')}${radio('fin', '0', !fin, 'Não fechei')}</div>` : '') + valueFields(w.score_type, existing?.value)}
-      ${w.score2_type && w.score_type !== 'feito' ? `<div class="score2"><div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">2º resultado: ${esc(score2Name(w))} <span class="muted" style="font-weight:400">(opcional)</span></div>${valueFields(w.score2_type, existing?.value2 ?? null, 's2')}</div>` : ''}
+      ${w.score2_type && w.score_type !== 'feito' ? `<div class="score2"><div class="small" style="font-weight:600;color:var(--ink);margin-bottom:6px">2º resultado: ${esc(score2Name(w))} <span class="muted" style="font-weight:400">(opcional)</span></div>${valueFields(w.score2_type, existing?.value2 ?? null, 's2')}</div>`
+        : w.score_type !== 'feito' ? (() => { const t2 = existing?.value2_type || 'tempo'; return `<details class="score2"${existing?.value2 != null ? ' open' : ''}><summary class="small" style="font-weight:600;color:var(--ink);padding-bottom:8px">➕ Tem um 2º resultado? <span class="muted" style="font-weight:400">(ex.: o tempo que fechou)</span></summary>
+          <label class="f">O que é o 2º resultado<select name="s2type" data-change="s2type">${Object.entries(SCORE2_TYPES).map(([k, l]) => `<option value="${k}"${k === t2 ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+          <div id="s2box">${valueFields(t2, existing?.value2 ?? null, 's2')}</div></details>`; })() : ''}
       ${team > 1 ? `<datalist id="mem-names">${others.map(m => `<option value="${esc(m.name)}">`).join('')}</datalist>
         ${Array.from({ length: teamSlots(team) }, (_, i) => `<label class="f">👥 ${team === 2 ? 'Nome da dupla' : `${team >= 7 ? 'Integrante' : 'Parceiro(a)'} ${i + 1}${team >= 7 ? ' (opcional)' : ''}`}<input name="partner" list="mem-names" autocomplete="off" value="${esc(partners[i] || '')}" placeholder="Comece a digitar o nome"></label>`).join('')}` : ''}
       <label class="f">Observação (opcional)<input name="notes" value="${esc(existing?.notes || '')}" placeholder="Ex.: pull-up com elástico"></label>
@@ -4643,6 +4646,7 @@ const ACT = {
 const CHANGE = {
   trialday: el => { const sel = el.form?.querySelector('[name=time]'); if (sel && el.value) sel.innerHTML = trialTimes(el.value, sel.value); },
   trialsrc: el => { const r = el.form?.querySelector('.trial-ref'); if (r) r.hidden = el.value !== 'indicacao'; },
+    s2type: el => { const b = $('#s2box'); if (b) b.innerHTML = valueFields(el.value, null, 's2'); },
     wodrep: el => { const w = S.wods.find(x => x.id === el.value); if (w) sheetWod(null, w); },
     wodfmt: el => { const sc = FMT_SCORE[el.value], sel = el.form?.querySelector('[name=score_type]'); if (sc && sel) sel.value = sc; },
   compdate: el => { const fut = el.value > todayStr(); document.querySelectorAll('.comp-res').forEach(x => { x.hidden = fut; }); document.querySelectorAll('.comp-fut').forEach(x => { x.hidden = !fut; });
@@ -4898,10 +4902,11 @@ const FORM = {
     } else { value = readValue(wod.score_type, fd); if (askFin(wod)) finished = fd.get('fin') !== '0'; }
     const pl = fd.getAll('partner').map(x => String(x).trim()).filter(Boolean), partners = pl.length > 1 ? pl.slice(0, -1).join(', ') + ' e ' + pl[pl.length - 1] : pl[0] || null;
     const opt = k => fd.get(k) ? Number(fd.get(k)) : (existing ? existing[k] ?? null : null);
-    const has2 = wod.score2_type && ['s2vh', 's2vm', 's2vs', 's2vr', 's2vx', 's2v'].some(k => String(fd.get(k) ?? '').trim());
-    const value2 = has2 ? readValue(wod.score2_type, fd, 's2') : null;
-    const row = { wod_id: wod.id, member_id, value, rx, finished, partners, notes: String(fd.get('notes') || '').trim() || null, rpe: opt('rpe'), feel: opt('feel'), ...(wod.score2_type ? { value2 } : {}) };
-    if (existing) await DB.update('wod_results', existing.id, { value, rx, finished, partners, notes: row.notes, rpe: row.rpe, feel: row.feel, ...(wod.score2_type ? { value2 } : {}) });
+    const type2 = wod.score2_type || (wod.score_type !== 'feito' && fd.get('s2type')) || null;
+    const has2 = type2 && ['s2vh', 's2vm', 's2vs', 's2vr', 's2vx', 's2v'].some(k => String(fd.get(k) ?? '').trim());
+    const value2 = has2 ? readValue(type2, fd, 's2') : null, value2_type = has2 && !wod.score2_type ? type2 : null;
+    const row = { wod_id: wod.id, member_id, value, rx, finished, partners, notes: String(fd.get('notes') || '').trim() || null, rpe: opt('rpe'), feel: opt('feel'), ...(type2 ? { value2, value2_type } : {}) };
+    if (existing) await DB.update('wod_results', existing.id, { value, rx, finished, partners, notes: row.notes, rpe: row.rpe, feel: row.feel, ...(type2 ? { value2, value2_type } : {}) });
     else await DB.upsert('wod_results', row, 'wod_id,member_id');
     const sk = skipOf(wod.id, member_id); if (sk) await DB.remove('wod_skips', sk.id).catch(() => {});
     closeSheet(); await refresh();

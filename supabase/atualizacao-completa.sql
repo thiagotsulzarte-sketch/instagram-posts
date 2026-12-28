@@ -3644,3 +3644,10 @@ alter table public.wods drop constraint if exists wods_score2_type_check;
 alter table public.wods add constraint wods_score2_type_check check (score2_type is null or score2_type in ('tempo','rounds','reps','kg'));
 alter table public.wod_results add column if not exists value2 numeric;
 notify pgrst, 'reload schema';
+
+-- score-segundo-resultado-aluno.sql
+-- O aluno pode lançar um 2º resultado (ex.: o tempo) mesmo quando o treino não tem o 2º definido pelo coach.
+alter table public.wod_results add column if not exists value2_type text;
+alter table public.wod_results drop constraint if exists wod_results_value2_type_check;
+alter table public.wod_results add constraint wod_results_value2_type_check check (value2_type is null or value2_type in ('tempo','rounds','reps','kg'));
+notify pgrst, 'reload schema';
