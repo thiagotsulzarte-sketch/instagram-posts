@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 203;
+const APP_VERSION = 204;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2523,6 +2523,14 @@ const WA_PREV = [
 const waPrev = an => { const n = an.length; return WA_PREV.map(([ic, name, keys, re, tip]) => { const xs = an.filter(x => waPatHas(x, keys)), load = xs.length, done = xs.filter(x => re.test(x.warm || '')).length;
   return { ic, name, tip, load, done }; }).filter(p => p.load >= 3 && p.load >= n * 0.3 && p.done < Math.max(1, Math.ceil(p.load * 0.25))).sort((a, b) => b.load - a.load); };
 const waPrevTxt = p => `${p.ic} <b>${esc(p.name)}</b>: exigido em ${p.load} treinos e ${p.done ? `só ${p.done} ${p.done === 1 ? 'aquecimento teve' : 'aquecimentos tiveram'}` : 'nenhum aquecimento teve'} ativação ou mobilidade. Ideia: ${esc(p.tip)}.`;
+/* Pizza (rosca) simples em SVG. parts = [{name, v}]; cores fixas por fatia. */
+const WA_PIE_COL = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef'];
+function waPie(parts) {
+  const tot = parts.reduce((a, x) => a + x.v, 0) || 1, R = 15.9155, gap = parts.filter(x => x.v).length > 1 ? 0.6 : 0; let off = 25;
+  const arcs = parts.map((x, i) => { const pc = x.v / tot * 100, d = Math.max(0, pc - gap), a = x.v ? `<circle r="${R}" cx="21" cy="21" fill="none" stroke="${WA_PIE_COL[i]}" stroke-width="7" stroke-dasharray="${d.toFixed(2)} ${(100 - d).toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}"><title>${esc(x.name)}: ${Math.round(pc)}%</title></circle>` : ''; off -= pc; return a; }).join('');
+  return `<div class="wa-pie"><svg viewBox="0 0 42 42" role="img" aria-label="${esc(parts.map(x => `${x.name} ${Math.round(x.v / tot * 100)}%`).join(', '))}"><circle r="${R}" cx="21" cy="21" fill="none" stroke="var(--surface2)" stroke-width="7"/>${arcs}</svg>
+    <div class="wa-leg">${parts.map((x, i) => `<div><i style="background:${WA_PIE_COL[i]}"></i><span>${esc(x.name)}</span><b>${Math.round(x.v / tot * 100)}%</b></div>`).join('')}</div></div>`;
+}
 const waJoin = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0] || '';
 /** Resumo de coach antes de montar um treino novo: últimos 30 dias. */
 function sheetWaBrief() {
@@ -2613,6 +2621,24 @@ function wodStatsView() {
     det += rows.length ? `<div class="kcard wa-card">${rows.map(([lab, c]) => { const d = ck === 'cardio' ? dist(lab) : 0, rp = reps(ck + '|' + lab);
       return `<button class="wa-row" data-act="wa-mov" data-k="${esc(ck + '|' + lab)}"><span>${esc(lab)}${d ? ` <small class="muted">· ${kmTxt(d)}</small>` : rp ? ` <small class="muted">· ${num(rp)} reps</small>` : ''}</span>${meter(c, n, 'var(--blue)')}<b>${c}×</b></button>`; }).join('')}</div>`
       : `<div class="kcard wa-card"><span class="small muted">Não apareceu neste período.</span></div>`;
+  }
+  // 5) pizzas: tipo de movimento e grupos musculares, com o que está faltando
+  {
+    const cats = WA_CATS.map(([ck, ic, name]) => ({ ck, name: ic + ' ' + name.replace(/ \(.*\)/, '').replace(' e acessórios', '').replace(' e abdominal', '').replace(' e posterior', ''), v: an.reduce((a, x) => a + Object.keys(x.hit).filter(k => k.startsWith(ck + '|')).length, 0) }));
+    const ctot = cats.reduce((a, x) => a + x.v, 0) || 1, fair = 1 / cats.length;
+    const miss1 = [];
+    cats.slice().sort((a, b) => a.v - b.v).forEach(c => { const pc = c.v / ctot, gone = WA_KEY.filter(k => k.startsWith(c.ck + '|') && !times(k)).map(k => waLab(k)[1]);
+      if (c.ck === 'cardio' && pc < fair * 0.6) miss1.push(`${c.name}: <b>só ${Math.round(pc * 100)}%</b>${dist('Corrida') ? ` (${kmTxt(dist('Corrida'))} de corrida)` : ''}. Correr e remar mais melhora o fôlego para todo o resto.`);
+      else if (pc < fair * 0.6) miss1.push(`${c.name}: <b>só ${Math.round(pc * 100)}%</b>. ${gone.length ? `Faltou ${esc(waJoin(gone.slice(0, 3)))}` : `Ideia: ${esc({ core: 'toes to bar, GHD, hollow ou prancha', lpo: 'técnica de clean ou snatch', agacha: 'back squat, front squat ou wall ball', pernas: 'deadlift, KB swing ou lunge', gin: 'pull-up, HSPU, dips ou rope climb', forca: 'push press, supino ou remada' }[c.ck] || '')}`}.`);
+      else if (gone.length) miss1.push(`${c.name}: faltou <b>${esc(waJoin(gone.slice(0, 3)))}</b>.`); });
+    const MG7 = [['Peito', ['peito']], ['Costas', ['costas']], ['Ombros', ['ombro']], ['Braços', ['biceps', 'triceps']], ['Core e lombar', ['core', 'lombar']], ['Quadríceps e panturrilha', ['quad', 'pant']], ['Glúteos e posterior', ['gluteo', 'post']]];
+    const mv = Object.fromEntries(mgs.map(m => [m.k, m.v]));
+    const mus = MG7.map(([name, ks]) => ({ name, ks, v: ks.reduce((a, k) => a + (mv[k] || 0), 0) })), mtot = mus.reduce((a, x) => a + x.v, 0) || 1;
+    const miss2 = mus.filter(m => m.v / mtot < 0.6 / mus.length).sort((a, b) => a.v - b.v).map(m => `${esc(m.name)}: <b>só ${Math.round(m.v / mtot * 100)}%</b>. Ideia: ${esc(waJoin(m.ks.map(k => WA_MG_TIP[k])))}.`);
+    const box = (tl, sub, pie, miss) => `<div class="group">${tl}</div><div class="kcard wa-card"><p class="small muted" style="margin:4px 0 8px">${sub}</p>${pie}<div class="wa-miss"><b>🔻 O que está faltando</b>${miss.length ? miss.slice(0, 5).map(x => `<p>${x}</p>`).join('') : '<p>✅ Nada faltando. Bem distribuído!</p>'}</div></div>`;
+    h += box('🥧 Tipo de movimento', 'De cada 100 movimentos dos treinos, quantos foram de cada tipo.', waPie(cats), miss1);
+    h += box('🥧 Grupos musculares', 'De todo o trabalho muscular, quanto foi para cada grupo.', waPie(mus), miss2);
+    h += `<div class="kcard wa-card wa-sug" style="margin-top:12px"><p>💪 <b>Completando o que falta, a turma fica mais completa</b> e cada aluno vira um atleta melhor: mais forte, com mais fôlego e com menos risco de lesão.</p></div>`;
   }
   h += `<details class="moves" style="margin-top:16px"><summary><span>📋 Ver tudo em detalhe</span><small>repetições e todos os movimentos por grupo</small></summary>${det}</details>`;
   const none = an.filter(x => !Object.keys(x.hit).length);
