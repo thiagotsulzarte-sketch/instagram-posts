@@ -3875,7 +3875,7 @@ function loadFields(o) {
   else if (!o.locked) h += `<div class="flabel">Qual % do 1RM?</div><div class="chips">${radio('pct', '', !o.pct, 'Sem %')}${PCTS.map(p => radio('pct', p, o.pct == p, p + '%')).join('')}</div>`;
   h += `<div class="two"><label class="f">Carga usada (kg)<input name="load" inputmode="decimal" data-input="load" value="${numStr(load)}"></label>
     <label class="f">Repetições feitas<input name="reps" inputmode="numeric" value="${kind === 'reps' ? numStr(o.value) : ''}"></label></div>
-    <p class="small" id="pctinfo">${pctInfo(rm1, o.pct, load)}</p></div></div>`;
+    <p class="small" id="pctinfo">${movById(o.movId)?.category === 'Halteres e Kettlebell' ? '' : pctInfo(rm1, o.pct, load)}</p></div></div>`;
   return h;
 }
 function pctInfo(rm1, pct, load) {
