@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 211;
+const APP_VERSION = 212;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2886,7 +2886,7 @@ function progressView() {
       <p class="small muted">Converse com o coach para encaixar isso antes ou depois da aula. 💪</p>`
       : `<div class="empty">${ob.total ? 'Suas observações ainda não falam de algo para melhorar.' : 'Escreva como foi o treino no campo <b>Observação</b> ao lançar o score (ex.: "senti as pernas fracas"). O app lê e te dá dicas do que treinar.'}</div>`}
     ${ob.dor.length ? `<div class="kcard wa-sug" style="margin-top:10px"><p>🩹 <b>Você citou dor em ${plural(ob.dor.length, 'treino')}</b> (última em ${fmtShort(ob.dor[0].w.date)}). Avise o coach antes da aula para adaptar o treino e, se continuar, procure um fisioterapeuta.</p></div>` : ''}`;
-  return `${back()}<h1 class="h1">Meu progresso</h1><p class="sub">Tudo calculado a partir dos seus check-ins e dos scores que você lança. Esforço e "como se sentiu" são opcionais, ao lançar o score.</p>
+  return `${back()}<h1 class="h1">Meu progresso</h1><p class="sub">O ${GYM} pensou em cada detalhe para você evoluir: aqui você vê onde está, o quanto já cresceu e o que treinar para ir além. 💪</p>
     <div class="stats">
       <div class="stat"><div class="num">${cur.n}</div><div class="small">Treinos em ${monthName(cur.k)}</div>${cur.n > prevSame && prevSame ? `<div class="small" style="color:${C_IN}">▲ ${cur.n - prevSame} vs mesmo período de ${monthName(prev.k)}</div>` : ''}</div>
       <div class="stat"><div class="num">${num1(weekAvg)}</div><div class="small">Treinos por semana (últimos 30 dias)</div></div>
@@ -2905,7 +2905,7 @@ function progressView() {
       : '<div class="empty">Quando o coach repetir um treino (mesmo nome ou mesmo texto), a comparação aparece aqui.</div>'}
     ${feels.length ? `<div class="group">Como você se sentiu (últimos treinos)</div><div class="kcard feel-row">${feels.slice().reverse().map(x => `<span title="${fmtShort(x.w.date)}">${FEEL[x.r.feel][0]}</span>`).join('')}</div>
       <p class="small">${feelMsg(feels, rpeAvg)}</p>` : ''}
-    <p class="small">Dica: lance o score de todo treino. Quanto mais você registra, mais completo fica o seu progresso.</p>`;
+    <div class="kcard wa-sug" style="margin-top:14px"><p>🚀 <b>Você tem tudo para evoluir.</b> Lance o score de todo treino e conte nas observações como foi. Quanto mais você registra, mais o app te mostra o caminho.</p></div>`;
 }
 
 /* ---- Aniversários (só administradores) ---- */
