@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 202;
+const APP_VERSION = 203;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2340,7 +2340,7 @@ function sameHistory(w, mid) {
 /* ---- Análise dos treinos (coach): quais movimentos apareceram na semana, no mês e no ano ---- */
 const WA_CATS = [
   ['lpo', '🏋️', 'LPO (levantamento olímpico)', [
-    ['Clean & jerk', /\bclean (?:and |e )?jerk\b|\bc ?j\b/],
+    ['Clean & jerk', /\bclean (?:and |e )?jerk\b|\bc ?j\b|\barremesso\b/],
     ['Power snatch', /\b(?:p|power) snatch\b/],
     ['Hang snatch', /\b(?:h|hang) (?:power )?snatch\b/],
     ['Snatch com halter / KB', /\bsnatch (?:uni|alt|db|kb|unilateral)\b|\b(?:db|kb|dumbbell) snatch\b/],
@@ -2354,20 +2354,20 @@ const WA_CATS = [
   ['agacha', '🦵', 'Agachamento', [
     ['Thruster', /\bthru?s?ters?\b/],
     ['Wall ball', /\bwall ?balls?\b|\bbola na parede\b/],
-    ['Front squat', /\b(?:f|front) squats?\b|\bagachamento frontal\b/],
-    ['Back squat', /\b(?:b|back) squats?\b/],
-    ['Overhead squat', /\bohs\b|\boverhead squats?\b/],
-    ['Goblet / taça', /\bg(?:o|lo|ol)b+l?et(?: squats?)?\b|\btaca\b/],
+    ['Front squat', /\b(?:f|front) squats?\b|\bagachamento (?:frontal|pela frente|front)\b/],
+    ['Back squat', /\b(?:b|back) squats?\b|\bagachamento (?:com barra|(?:nas )?costas|traseiro|back)\b|(?:\d+ pct\b|\d+ ?rm\b|\bkg\b|\blbs?\b).*\bagachamentos?\b(?! (?:livre|air|com salto))|\bagachamentos?\b(?! (?:livre|air|com salto|goblet|taca|frontal|sumo|com kb|com halter|com db))\W.*(?:\d+ pct\b|\d+ ?rm\b|\bkg\b|\bpesado\b)/],
+    ['Overhead squat', /\bohs\b|\boverhead squats?\b|\bagachamento (?:overhead|acima da cabeca|com barra acima)\b/],
+    ['Goblet / taça', /(?:\bagachamentos? (?:com |no |na )?)?\bg(?:o|lo|ol)b+l?et(?: squats?)?\b|(?:\bagachamentos? (?:com |no |na )?)?\btaca\b/],
     ['Agacha e salta', /\bagacha e salta\b|\bjump squats?\b|\bsquat jumps?\b/],
     ['Pistol', /\bpistols?\b/],
     ['Agachamento livre', /\bagacha\w*\b|\bair squats?\b|\bsquats?\b/]]],
   ['pernas', '🦿', 'Pernas e posterior', [
     ['Búlgaro', /\bbulgaros?\b/],
     ['Afundo / avanço / lunge', /\bafundos?\b|\bavancos?\b|\blunges?\b|\bpassadas?\b/],
-    ['Stiff / levantamento terra', /\bstiff\b|\bterra\b|(?<!sumo )\bdeadlifts?\b(?! high)/],
+    ['Stiff / levantamento terra', /\bstiff\b|\bterra\b|\brdl\b|(?<!sumo )\bdeadlifts?\b(?! high)/],
     ['Elevação pélvica', /\belevacao pelvica\b|\bhip thrusts?\b/],
-    ['Kettlebell swing', /\bswings?\b/],
-    ['Box jump / subida na caixa', /\bbox jumps?\b|\bjump\b|\bsubida na (?:cx|caixa)\b|\bstep ?ups?\b/],
+    ['Kettlebell swing', /\bswings?\b|\bbalancos?\b/],
+    ['Box jump / subida na caixa', /\bbox jumps?\b|\bjump\b|\bsubida na (?:cx|caixa)\b|\bstep ?ups?\b|\bsaltos? n[ao] (?:caixa|caixote|cx)\b/],
     ['Cadeirinha', /\bcadeirinha\b|\bwall sit\b/],
     ['Panturrilha', /\bpanturrilhas?\b/]]],
   ['gin', '🤸', 'Ginástica', [
@@ -2375,22 +2375,23 @@ const WA_CATS = [
     ['Ring muscle-up', /\b(?:ring )?muscle ?ups?\b|\brmu\b/],
     ['Chest to bar', /\bc2b\b|\bchest to bar\b|\bpeito na barra\b/],
     ['Toes to bar', /\bt2b\b|\btoes? to bar\b|\bpes? na barra\b/],
-    ['Pull-up', /\bpull ?ups?\b|\bbarra fixa\b/],
-    ['HSPU', /\bhspu\b|\bhandstand push ?ups?\b/],
+    ['Pull-up', /\bpull ?ups?\b|\bbarra fixa\b|(?:^|\s)\d+ (?:barras|puxadas? na barra)\b/],
+    ['HSPU', /\bhspu\b|\bhandstand push ?ups?\b|\bflex(?:ao|oes)(?: de braco)? (?:na |em )?parada de maos?\b|\bflex(?:ao|oes) invertidas?\b/],
     ['Flexão / push-up', /\bflex(?:ao|oes)\b|\bpush ?ups?\b/],
     ['Burpee', /\bburpees?\b/],
-    ['Double under', /\bd ?u\b|\bdouble unders?\b/],
+    ['Double under', /\bd ?u\b|\bdouble unders?\b|\bcorda dupla\b|\bduplos?\b/],
     ['Single under', /\bs ?u\b|\bsingle unders?\b|\bpular corda\b/],
     ['Rope climb (corda)', /\brope climbs?\b|\bsubida na corda\b|\bcorda\b/],
-    ['Dips / paralela', /\bdips?\b|\bparalelas?\b/],
+    ['Dips no banco', /\b(?:bench )?dips? (?:no |de |em )?(?:banco|caixa|cx|bench)\b|\bbench dips?\b|\btriceps (?:no )?banco\b|\bmergulho(?: no banco)?\b/],
+    ['Dips na paralela', /\b(?:ring )?dips?\b|\bparalelas?\b/],
     ['TRX', /\btrx\b/]]],
   ['forca', '💪', 'Força e acessórios', [
     ['SDHP', /\bs ?d ?h ?p\b|\bsumo deadlift high pull\b/],
-    ['Push press', /\bpush press\b/],
+    ['Push press', /\bpush press\b|\bdesenvolvimento com impulso\b/],
     ['Shoulder press', /\bs ?h?oulder press\b|\bdesenvolvimento\b/],
     ['Devil press', /\bdevil press\b/],
     ['Supino', /\bsupino\b|\bbench press\b/],
-    ['Remada', /\bremadas?\b/],
+    ['Remada', /\bremadas?\b|\bring rows?\b|\bbent over rows?\b/],
     ['Rosca / bíceps', /\broscas?\b|\bmartelo\b|\bbiceps\b/],
     ['Tríceps', /\bfrances\b|\btesta\b|\bcoice\b|\btriceps\b/],
     ['Crucifixo', /\bcrucifixo\b/],
@@ -2401,7 +2402,7 @@ const WA_CATS = [
     ['Superman', /\bsuperman\b/],
     ['Escalador', /\bescalador\b|\bmountain climbers?\b/]]],
   ['cardio', '🏃', 'Cardio', [
-    ['Remo', /\bremo\b|\brow(?:ing|er)?\b/],
+    ['Remo', /\bremo\b|(?<!\bring |\bover |\bbent over |\bupright )\brow(?:ing|er)?\b/],
     ['Bike', /\bbike\b|\bassault\b|\becho\b/],
     ['Ski', /\bski\b/],
     ['Corrida', /\bcorrida\b|\bcorrer\b|\bruns?\b|\brunning\b/]]]];
@@ -2420,12 +2421,12 @@ function waMatch(s) {
 }
 function wodMoves(w) {
   const lines = String(w.description || '').split(/\n/), hit = {}, dist = { Corrida: 0, Remo: 0, Bike: 0, Ski: 0 }, reps = {};
-  let warm = false, mult = 1, item = false, scheme = 0;
+  let warm = false, mult = 1, item = false, scheme = 0, wt = '';
   for (const raw of lines) {
-    const s = normTxt(raw); if (!s) { if (item) { mult = 1; scheme = 0; item = false; } continue; }
-    if (WA_WARM.test(s)) { warm = !WA_MAIN.test(s); mult = 1; scheme = 0; continue; }
+    const s = normTxt(raw.replace(/%/g, ' pct ')); if (!s) { if (item) { mult = 1; scheme = 0; item = false; } continue; }
+    if (WA_WARM.test(s)) { warm = !WA_MAIN.test(s); mult = 1; scheme = 0; wt += s + ' '; continue; }
     if (WA_MAIN.test(s) || WA_RESET.test(raw.trim())) { warm = false; mult = 1; scheme = 0; }
-    if (warm) continue;
+    if (warm) { wt += s + ' '; continue; }
     const m = s.match(WA_MULT), sc = raw.match(/^\s*\d+(?:\s*[-–]\s*\d+)+/);
     if (m) { mult = Math.max(1, +m[1]); scheme = 0; item = false; }
     else if (sc) { scheme = sc[0].split(/[-–]/).reduce((a, x) => a + (+x || 0), 0); mult = 1; item = false; }
@@ -2433,7 +2434,7 @@ function wodMoves(w) {
     waMatch(s).forEach(k => (hit[k] ||= []).push(raw.trim()));
     // repetições: número no começo do pedaço (ou o esquema 21-15-9 do bloco) × rounds
     if (!sc) raw.split('+').forEach(part => {
-      const ns = normTxt(part.replace(/^[\s•*·\-–]*(?:min(?:uto)?\s*\d+\s*[:\-–]\s*)/i, ''));
+      const ns = normTxt(part.replace(/%/g, ' pct ').replace(/^[\s•*·\-–]*(?:min(?:uto)?\s*\d+\s*[:\-–]\s*)/i, ''));
       const lm = ns.match(/^(\d+)(?!(?:m|km|min|mim|s|seg|kg|cal|lb)\b)(?! (?:km|min|mim|seg|kg|cal|lb)\b)\b/), n = lm ? +lm[1] : scheme;
       if (n > 0 && n <= 1000) waMatch(ns).filter(k => !WA_NOREPS.has(k) && !WA_NOREPS.has(k.split('|')[0])).forEach(k => { reps[k] = (reps[k] || 0) + n * mult; });
     });
@@ -2444,7 +2445,7 @@ function wodMoves(w) {
       if (k && v >= 50 && v <= 42195) { dist[k] += v * mult; const hk = 'cardio|' + k; if (!(hit[hk] ||= []).includes(raw.trim())) hit[hk].push(raw.trim()); }
     }
   }
-  return { hit, dist, reps };
+  return { hit, dist, reps, warm: wt };
 }
 const waCache = new Map();
 /** Movimentos do treino; treino sem texto reconhecível (ex.: "Replay Murph") usa o treino igual de antes. */
@@ -2475,18 +2476,18 @@ const WA_PAT = [
   ['quadril', '🍑', 'Posterior (quadril)', 30, 55, ['pernas|Stiff / levantamento terra', 'pernas|Kettlebell swing', 'pernas|Elevação pélvica', 'forca|SDHP'], 'deadlift, KB swing ou stiff: equilibra o tanto de agachamento e fortalece a lombar'],
   ['uni', '🚶', 'Unilateral (uma perna)', 15, 40, ['pernas|Afundo / avanço / lunge', 'pernas|Búlgaro', 'pernas|Box jump / subida na caixa', 'agacha|Pistol'], 'lunge, step-up ou búlgaro: corrige diferença entre as pernas'],
   ['cima', '🙌', 'Empurrar acima da cabeça', 30, 55, ['gin|HSPU', 'forca|Shoulder press', 'forca|Push press', 'lpo|Jerk / push jerk', 'lpo|Clean & jerk', 'lpo|Shoulder to overhead', 'agacha|Thruster', 'forca|Devil press'], 'push press, strict press ou HSPU'],
-  ['frente', '🫸', 'Empurrar à frente', 15, 40, ['gin|Flexão / push-up', 'forca|Supino', 'gin|Dips / paralela'], 'flexão, supino ou dips'],
+  ['frente', '🫸', 'Empurrar à frente', 15, 40, ['gin|Flexão / push-up', 'forca|Supino', 'gin|Dips na paralela', 'gin|Dips no banco'], 'flexão, supino ou dips na paralela'],
   ['puxar', '🧗', 'Puxar', 35, 60, ['gin|Pull-up', 'gin|Chest to bar', 'gin|Bar muscle-up', 'gin|Ring muscle-up', 'gin|Rope climb (corda)', 'forca|Remada', 'gin|TRX'], 'pull-up, remada (ring row) ou rope climb: equilibra o tanto de empurrar'],
   ['core', '🧘', 'Core', 30, 60, ['core|*', 'gin|Toes to bar'], 'toes to bar, GHD, hollow ou prancha'],
   ['lpo', '🏋️', 'LPO (clean e snatch)', 30, 55, ['lpo|*'], 'técnica de clean ou snatch (power, hang) com carga leve a moderada'],
   ['cardio', '🏃', 'Cardio (corrida, remo, bike, corda)', 40, 70, ['cardio|*', 'gin|Double under', 'gin|Single under'], 'corrida, remo, bike ou double under: base aeróbica']];
 const waPatHas = (x, keys) => keys.some(k => k.endsWith('|*') ? Object.keys(x.hit).some(h => h.startsWith(k.slice(0, -1))) : x.hit[k]);
 /** Movimentos importantes que a gente deveria ver de vez em quando. */
-const WA_KEY = ['lpo|Snatch (arranco)', 'lpo|Clean', 'lpo|Power clean', 'lpo|Power snatch', 'lpo|Jerk / push jerk', 'agacha|Back squat', 'agacha|Front squat', 'agacha|Overhead squat', 'pernas|Stiff / levantamento terra', 'pernas|Kettlebell swing', 'forca|Push press', 'forca|Shoulder press', 'gin|HSPU', 'gin|Pull-up', 'gin|Toes to bar', 'gin|Chest to bar', 'gin|Bar muscle-up', 'gin|Rope climb (corda)', 'gin|Double under', 'gin|Dips / paralela', 'cardio|Remo', 'cardio|Bike', 'cardio|Corrida', 'pernas|Box jump / subida na caixa', 'pernas|Afundo / avanço / lunge'];
+const WA_KEY = ['lpo|Snatch (arranco)', 'lpo|Clean', 'lpo|Power clean', 'lpo|Power snatch', 'lpo|Jerk / push jerk', 'agacha|Back squat', 'agacha|Front squat', 'agacha|Overhead squat', 'pernas|Stiff / levantamento terra', 'pernas|Kettlebell swing', 'forca|Push press', 'forca|Shoulder press', 'gin|HSPU', 'gin|Pull-up', 'gin|Toes to bar', 'gin|Chest to bar', 'gin|Bar muscle-up', 'gin|Rope climb (corda)', 'gin|Double under', 'gin|Dips na paralela', 'cardio|Remo', 'cardio|Bike', 'cardio|Corrida', 'pernas|Box jump / subida na caixa', 'pernas|Afundo / avanço / lunge'];
 /* Grupos musculares principais de cada movimento (cardio fica de fora: é condicionamento). */
 const WA_MG = [['peito', 'Peito', 'cima'], ['costas', 'Costas', 'cima'], ['ombro', 'Ombros', 'cima'], ['biceps', 'Bíceps', 'cima'], ['triceps', 'Tríceps', 'cima'],
   ['core', 'Abdômen (core)', 'centro'], ['lombar', 'Lombar', 'centro'], ['gluteo', 'Glúteos', 'pernas'], ['quad', 'Quadríceps', 'pernas'], ['post', 'Posterior de coxa', 'pernas'], ['pant', 'Panturrilha', 'pernas']];
-const WA_MG_TIP = { peito: 'supino, flexão ou dips', costas: 'pull-up, remada ou rope climb', ombro: 'push press, strict press ou HSPU', post: 'deadlift, stiff ou KB swing', lombar: 'deadlift, good morning ou superman', gluteo: 'elevação pélvica, deadlift ou swing', quad: 'front squat, back squat ou lunge', core: 'toes to bar, GHD, hollow ou prancha', biceps: 'remada, pull-up ou rosca', triceps: 'dips, push press ou tríceps', pant: 'double under, box jump ou panturrilha' };
+const WA_MG_TIP = { peito: 'supino, flexão ou dips na paralela', costas: 'pull-up, remada ou rope climb', ombro: 'push press, strict press ou HSPU', post: 'deadlift, stiff ou KB swing', lombar: 'deadlift, good morning ou superman', gluteo: 'elevação pélvica, deadlift ou swing', quad: 'front squat, back squat ou lunge', core: 'toes to bar, GHD, hollow ou prancha', biceps: 'remada, pull-up ou rosca', triceps: 'dips no banco ou na paralela, tríceps francês ou testa', pant: 'double under, box jump ou panturrilha' };
 const LPO_MG = ['quad', 'gluteo', 'post', 'lombar', 'ombro'], SQ_MG = ['quad', 'gluteo'];
 const WA_MUS = {
   'lpo|Clean & jerk': [...LPO_MG, 'triceps'], 'lpo|Jerk / push jerk': ['ombro', 'triceps', 'quad'], 'lpo|Shoulder to overhead': ['ombro', 'triceps', 'quad'],
@@ -2495,7 +2496,7 @@ const WA_MUS = {
   'pernas|Kettlebell swing': ['gluteo', 'post', 'lombar'], 'pernas|Box jump / subida na caixa': ['quad', 'gluteo', 'pant'], 'pernas|Cadeirinha': ['quad'], 'pernas|Panturrilha': ['pant'],
   'gin|Bar muscle-up': ['costas', 'biceps', 'triceps'], 'gin|Ring muscle-up': ['costas', 'biceps', 'triceps', 'peito'], 'gin|Chest to bar': ['costas', 'biceps'], 'gin|Toes to bar': ['core', 'costas'],
   'gin|Pull-up': ['costas', 'biceps'], 'gin|HSPU': ['ombro', 'triceps'], 'gin|Flexão / push-up': ['peito', 'triceps', 'ombro'], 'gin|Burpee': ['peito', 'quad'], 'gin|Double under': ['pant'], 'gin|Single under': ['pant'],
-  'gin|Rope climb (corda)': ['costas', 'biceps'], 'gin|Dips / paralela': ['triceps', 'peito'], 'gin|TRX': ['costas', 'biceps'],
+  'gin|Rope climb (corda)': ['costas', 'biceps'], 'gin|Dips na paralela': ['triceps', 'peito', 'ombro'], 'gin|Dips no banco': ['triceps'], 'gin|TRX': ['costas', 'biceps'],
   'forca|SDHP': ['post', 'gluteo', 'ombro', 'costas'], 'forca|Push press': ['ombro', 'triceps'], 'forca|Shoulder press': ['ombro', 'triceps'], 'forca|Devil press': ['ombro', 'peito', 'gluteo', 'post'],
   'forca|Supino': ['peito', 'triceps'], 'forca|Remada': ['costas', 'biceps'], 'forca|Rosca / bíceps': ['biceps'], 'forca|Tríceps': ['triceps'], 'forca|Crucifixo': ['peito'], 'forca|Farmer carry': ['core', 'costas'],
   'core|Abdominal': ['core'], 'core|Prancha': ['core'], 'core|Escalador': ['core'], 'core|Superman': ['lombar'] };
@@ -2510,6 +2511,18 @@ const waMgs = an => { const mg0 = WA_MG.map(([k, name, part]) => ({ k, name, par
   const vmax = Math.max(1, ...mg0.map(m => m.v));
   return mg0.map(m => { const pc = Math.round(m.v / vmax * 100); return { ...m, pc, st: pc >= 70 ? ['gold', 'Muito'] : pc >= 35 ? ['up', 'Bem'] : m.v ? ['down', 'Pouco'] : ['down', 'Nada'] }; }); };
 const waLow = x => x.toLowerCase().replace(/\blpo\b/, 'LPO');
+/* Prevenção: articulações/músculos muito exigidos nos treinos que quase não tiveram ativação ou mobilidade no aquecimento. */
+const WA_PREV = [
+  ['🔄', 'Ombro (manguito e escápula)', ['gin|HSPU', 'forca|Shoulder press', 'forca|Push press', 'lpo|*', 'agacha|Thruster', 'agacha|Wall ball', 'agacha|Overhead squat', 'gin|Pull-up', 'gin|Chest to bar', 'gin|Toes to bar', 'gin|Bar muscle-up', 'gin|Ring muscle-up', 'gin|Rope climb (corda)', 'gin|Dips na paralela'], /manguito|escapul|ombro|pvc|elastic|band|deslocament|pass ?through|ytw|face ?pull|rotacao (?:externa|interna)|tapa no ombro/, 'ativação de manguito com elástico, deslocamento com PVC e escápula na barra'],
+  ['🍑', 'Quadril e glúteo', ['agacha|*', 'pernas|*', 'lpo|*', 'forca|SDHP'], /glute|ponte|clam|concha|monster|mini ?band|90 ?90|quadril|abducao|lateral walk|elevacao pelvica|fire ?hydrant|hip/, 'ponte de glúteo, monster walk com miniband e mobilidade 90/90'],
+  ['🦶', 'Tornozelo e panturrilha', ['agacha|*', 'cardio|Corrida', 'gin|Double under', 'gin|Single under', 'pernas|Box jump / subida na caixa', 'pernas|Afundo / avanço / lunge'], /tornozelo|panturrilha|dorsiflex|tibial|pogo|calcanhar|pe na parede/, 'mobilidade de tornozelo na parede, panturrilha e pogo jumps'],
+  ['🌀', 'Coluna torácica', ['lpo|*', 'agacha|Overhead squat', 'agacha|Thruster', 'gin|HSPU', 'forca|Push press', 'forca|Shoulder press'], /toracic|thoracic|open ?book|gato|cat ?cow|extensao|rotacao de tronco|rolo/, 'open book, gato-camelo e extensão torácica no rolo'],
+  ['🧱', 'Core e lombar (ativação)', ['lpo|*', 'pernas|Stiff / levantamento terra', 'pernas|Kettlebell swing', 'forca|SDHP', 'agacha|Back squat', 'agacha|Front squat', 'agacha|Overhead squat'], /superman|bird ?dog|perdigueiro|hollow|dead ?bug|prancha|canivete|lombar|abdominal|ponte/, 'dead bug, bird dog, hollow e superman'],
+  ['✋', 'Punho', ['gin|Flexão / push-up', 'gin|Burpee', 'gin|HSPU', 'agacha|Front squat', 'lpo|Clean', 'lpo|Power clean', 'lpo|Hang clean', 'lpo|Clean & jerk', 'forca|Devil press'], /punho|wrist|antebraco/, 'mobilidade de punho em 4 apoios e alongamento de antebraço']];
+/** Lista o que está muito exigido e com pouca ativação/mobilidade no aquecimento. */
+const waPrev = an => { const n = an.length; return WA_PREV.map(([ic, name, keys, re, tip]) => { const xs = an.filter(x => waPatHas(x, keys)), load = xs.length, done = xs.filter(x => re.test(x.warm || '')).length;
+  return { ic, name, tip, load, done }; }).filter(p => p.load >= 3 && p.load >= n * 0.3 && p.done < Math.max(1, Math.ceil(p.load * 0.25))).sort((a, b) => b.load - a.load); };
+const waPrevTxt = p => `${p.ic} <b>${esc(p.name)}</b>: exigido em ${p.load} treinos e ${p.done ? `só ${p.done} ${p.done === 1 ? 'aquecimento teve' : 'aquecimentos tiveram'}` : 'nenhum aquecimento teve'} ativação ou mobilidade. Ideia: ${esc(p.tip)}.`;
 const waJoin = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0] || '';
 /** Resumo de coach antes de montar um treino novo: últimos 30 dias. */
 function sheetWaBrief() {
@@ -2538,6 +2551,7 @@ function sheetWaBrief() {
   const sec = (tl, xs) => xs.length ? `<div class="group">${tl}</div><div class="kcard wa-card wa-sug">${xs.map(x => `<p>${x}</p>`).join('')}</div>` : '';
   openSheet(`${sheetHead('📋 Antes de montar o treino', `Últimos 30 dias · ${plural(n, 'treino')}`)}
     ${sec('🔻 Está faltando', falta.length ? falta : ['✅ Nada importante faltando. Treino bem equilibrado! 💪'])}
+    ${sec('🩹 Prevenção de lesão (no aquecimento)', waPrev(an).slice(0, 3).map(waPrevTxt))}
     ${sec('🔺 Fizemos bastante', muito)}
     ${sec('✅ Na medida', ok.length ? [esc(waJoin(ok)) + '.'] : [])}
     ${rec.length ? sec('🗓️ Nos últimos 2 treinos', [`Já teve ${esc(waJoin(recP)) || 'movimentos variados'}. Bom evitar repetir o mesmo padrão em sequência.`]) : ''}
@@ -2580,7 +2594,9 @@ function wodStatsView() {
   if (mlow.length) sug.push(`💪 <b>Pouco ${mlow.map(m => m.name.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1')}</b> ${perTxt}: ${mlow.map(m => `${m.name.toLowerCase()} com ${WA_MG_TIP[m.k]}`).join('; ')}.`);
   const mu = pats.filter(p => p.st[1] === 'Muito').map(p => `${p.ic} ${p.name.toLowerCase()} (${p.pc}%)`);
   if (mu.length) sug.push(`📈 <b>Bastante ${mu.length > 1 ? mu.slice(0, -1).join(', ') + ' e ' + mu[mu.length - 1] : mu[0]}</b>: ótimo se é o foco do ciclo; se não, dá para trocar algum por um padrão que apareceu menos.`);
+  const prev = waPrev(an);
   h += `<div class="group">💡 Sugestões</div><div class="kcard wa-card wa-sug">${sug.length ? sug.slice(0, 5).map(x => `<p>${x}</p>`).join('') : '<p>✅ Treino bem equilibrado neste período. Bora manter! 💪</p>'}</div>`;
+  if (prev.length) h += `<div class="group">🩹 Prevenção de lesão (no aquecimento)</div><div class="kcard wa-card wa-sug">${prev.map(p => `<p>${waPrevTxt(p)}</p>`).join('')}<p class="small muted">Compara o que o treino mais exigiu com o que apareceu escrito no aquecimento.</p></div>`;
   // 3) o que mais fizemos / o que fizemos pouco
   const all = WA_CATS.flatMap(([ck, , , subs]) => subs.map(([lab]) => ck + '|' + lab)).map(k => ({ k, t: times(k), r: reps(k), d: k.startsWith('cardio|') ? dist(k.split('|')[1]) : 0 })).filter(x => x.t);
   const top = all.slice().sort((a, b) => b.t - a.t || b.r - a.r).slice(0, 6);
