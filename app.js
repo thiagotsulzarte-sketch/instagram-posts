@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 209;
+const APP_VERSION = 210;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2822,6 +2822,34 @@ function progressCard() {
   const n = S.wod_results.filter(r => r.member_id === S.me.id).length, rep = repeats(S.me.id), up = rep.filter(x => x.d.tone === 'up').length;
   return `<button class="alert prog" data-act="progress"><span class="cake">📈</span><span><b>Meu progresso</b><br><span class="small">${n ? `${plural(n, 'treino registrado', 'treinos registrados')}${rep.length ? ` · melhorou em ${up} de ${plural(rep.length, 'treino repetido', 'treinos repetidos')}` : ''}` : 'Registre seus scores e acompanhe sua evolução'}</span></span><span class="spacer"></span>›</button>`;
 }
+/* Dicas a partir das observações que o aluno escreve no score. Tema = palavras que aparecem + o que treinar. */
+const OBS_TEMAS = [
+  ['pernas', '🦵', 'Pernas fracas ou cansadas', /\b(?:pernas?|coxas?|quadriceps?|posterior|gluteos?|panturrilhas?)\b/, /fra(?:c|qu)\w*|pesad\w*|cansad\w*|queim\w*|trav\w*|mort\w*|bamba\w*|trem\w*|nao aguent\w*|acab\w*|explod\w*|sem forca|falt\w*/,
+    ['Força de pernas 2× por semana: back squat ou front squat, 5 séries de 5 com carga moderada.', 'Unilateral: afundo ou búlgaro, 3×10 em cada perna, e step-up na caixa com halter.', 'Resistência: wall sit (cadeirinha) 3×45 s e agachamento livre em ritmo constante.', 'Posterior e glúteo: stiff ou levantamento terra leve e KB swing.']],
+  ['folego', '🫁', 'Fôlego / cardio', /\b(?:folego|sem ar|ofeg\w*|respira\w*|cardio|gas|pulm\w*|cora\w*)\b/, /./,
+    ['Base aeróbica: 1 a 2× por semana, 30 a 40 min de bike, remo ou corrida leve (dá para conversar enquanto faz).', 'Intervalado: 8 a 10 tiros de 200 m de corrida ou 250 m de remo, com 1 min de descanso.', 'No treino, comece num ritmo que dá para manter até o fim, em vez de sair forte e parar.']],
+  ['ombro', '🔄', 'Ombro', /\bombros?\b/, /./,
+    ['Ativação de manguito com elástico (rotação externa) antes do treino: 2×15.', 'Mobilidade com PVC (deslocamento) e escápula na barra (scap pull-up) 2×10.', 'Força com carga leve: strict press e remada.']],
+  ['lombar', '🧱', 'Lombar / costas', /\b(?:lombar|costas|coluna)\b/, /./,
+    ['Core: dead bug, bird dog e prancha, 3× na semana.', 'Técnica do levantamento terra e do swing com carga leve, coluna neutra.', 'Mobilidade de quadril e posterior (90/90 e alongamento de posterior).']],
+  ['pegada', '✊', 'Pegada / antebraço / mãos', /\b(?:pegada|antebracos?|grip|maos?|calos?|soltei|solta\w*)\b/, /./,
+    ['Dead hang (pendurado na barra): 3× o máximo que conseguir.', 'Farmer carry com halter ou KB pesado: 4× 30 m.', 'Lixe os calos e use munhequeira/grip se a mão abrir.']],
+  ['joelho', '🦿', 'Joelho', /\bjoelhos?\b/, /./,
+    ['Fortalecer glúteo e quadríceps: ponte de glúteo, step-down lento na caixa e cadeirinha.', 'Mobilidade de tornozelo na parede antes de agachar.', 'Reduza a carga ou a amplitude e avise o coach.']],
+  ['punho', '✋', 'Punho', /\bpunhos?\b/, /./,
+    ['Mobilidade de punho em 4 apoios antes do treino.', 'Fortalecer antebraço: rosca de punho leve e farmer carry.', 'No front rack, mantenha os cotovelos altos e a pegada mais solta.']],
+  ['lpo', '🏋️', 'Técnica de LPO', /\b(?:snatch|arranco|clean|arremesso|jerk|lpo|tecnica)\b/,/dificil|melhor\w*|nao consegu\w*|ruim|pior|fra(?:c|qu)\w*|trav\w*|err\w*|perdi|pesad\w*|queim\w*|sofr\w*|cansad\w*|falh\w*/,
+    ['Treine a técnica com PVC ou barra leve antes da aula: 3×5 de cada fase (hang, power, full).', 'Overhead squat e front squat leves ajudam a receber a barra.', 'Peça para o coach filmar uma repetição e corrigir um ponto por vez.']],
+  ['gin', '🤸', 'Ginástica (barra, corda, HSPU)', /\b(?:pull ?ups?|barra fixa|barras|muscle ?ups?|hspu|t2b|toes|pes? na barra|double ?unders?|du|corda|kipping|parada de mao|flex(?:ao|oes)|push ?ups?)\b/,/dificil|melhor\w*|nao consegu\w*|ruim|pior|fra(?:c|qu)\w*|trav\w*|err\w*|perdi|pesad\w*|queim\w*|sofr\w*|cansad\w*|falh\w*/,
+    ['Barra: remada na argola e pull-up negativo (descida lenta) 3×5.', 'Toes to bar: hollow e arch na barra 3×10 para pegar o kipping.', 'Corda: 3 min por dia de single e tentativas de double under.', 'HSPU: pike push-up e parada de mão na parede 3×30 s.', 'Flexão: 3×máximo com boa técnica; se precisar, apoie o joelho ou as mãos na caixa.']],
+  ['energia', '😴', 'Cansaço geral / energia', /\b(?:sono|dormi\w*|exaust\w*|sem energia|fadiga|cansad[oa]s?|cansei|morto|morta|destruid[oa])\b/, /./,
+    ['Dormir 7 a 8 horas é o que mais ajuda a recuperar.', 'Coma algo leve 1 a 2 horas antes do treino e beba água ao longo do dia.', 'Em semana pesada, faça uma aula mais leve (scaled) para o corpo recuperar.']]];
+const OBS_DOR = /\b(?:dor|doi|doendo|doeu|lesao|lesion\w*|machuc\w*|torci|contratura|inflam\w*)\b/;
+/** Temas que aparecem nas observações do aluno (mais citados primeiro). */
+function obsTemas(mine) {
+  const xs = mine.filter(x => x.r.notes).map(x => ({ ...x, n: normTxt(x.r.notes) })).sort((a, b) => b.w.date.localeCompare(a.w.date));
+  return { total: xs.length, dor: xs.filter(x => OBS_DOR.test(x.n)), temas: OBS_TEMAS.map(([k, ic, name, re, re2, tips]) => ({ k, ic, name, tips, hits: xs.filter(x => re.test(x.n) && re2.test(x.n)) })).filter(t => t.hits.length).sort((a, b) => b.hits.length - a.hits.length || b.hits[0].w.date.localeCompare(a.hits[0].w.date)) };
+}
 function progressView() {
   const mid = S.me.id, t = todayStr(), mine = S.wod_results.filter(r => r.member_id === mid).map(r => ({ r, w: wodById(r.wod_id) })).filter(x => x.w);
   const ci = S.checkins.filter(c => c.member_id === mid && c.date <= t);
@@ -2838,6 +2866,33 @@ function progressView() {
   const rep = repeats(mid), streak = weeksStreak(mid);
   const weekAvg = (() => { const days = Math.max(1, Math.min(30, daysSince(ci.reduce((mn, c) => !mn || c.date < mn ? c.date : mn, '') || t) + 1)); return ci.filter(c => c.date > since(30)).length / (days / 7); })();
   const trend = (a, b, suf) => a == null || b == null || a <= b ? '' : `<div class="small" style="color:${C_IN}">▲ ${a - b}${suf} vs antes</div>`;
+  // KPIs extras
+  const ci30 = ci.filter(c => c.date > since(30)), sc30 = mine.filter(x => x.w.date > since(30) && x.w.score_type !== 'feito');
+  const wods30 = new Set(S.wods.filter(w => w.date > since(30) && w.date <= t && w.score_type !== 'feito' && ci30.some(c => c.date === w.date)).map(w => w.id));
+  const regPct = wods30.size ? Math.min(100, Math.round(sc30.filter(x => wods30.has(x.w.id)).length / wods30.size * 100)) : null;
+  const wdC = [0, 0, 0, 0, 0, 0, 0]; ci.filter(c => c.date > since(90)).forEach(c => wdC[weekdayOf(c.date)]++); const wdBest = wdC.indexOf(Math.max(...wdC));
+  const hrC = {}; ci.filter(c => c.date > since(90) && c.time).forEach(c => { const h = String(c.time).slice(0, 5); hrC[h] = (hrC[h] || 0) + 1; }); const hrBest = Object.entries(hrC).sort((a, b) => b[1] - a[1])[0];
+  const prs90 = S.pr_results.filter(r => r.member_id === mid && String(resDate(r) || '') > since(90)).length;
+  const repUp = rep.filter(x => x.d.tone === 'up').length;
+  const feel30 = mine.filter(x => x.r.feel && x.w.date > since(30)), goodPct = feel30.length ? Math.round(feel30.filter(x => feelGood(x.r.feel)).length / feel30.length * 100) : null;
+  // movimentos dos treinos que fez (dias com check-in, 30 dias)
+  const myDays = new Set(ci30.map(c => c.date)), myAn = S.wods.filter(w => myDays.has(w.date) && w.date <= t).map(w => ({ w, ...waOf(w) })).filter(x => Object.keys(x.hit).length);
+  const myReps = {}; myAn.forEach(x => Object.entries(x.reps || {}).forEach(([k, v]) => { myReps[k] = (myReps[k] || 0) + v; }));
+  const myTop = Object.entries(myReps).sort((a, b) => b[1] - a[1]).slice(0, 6), myKm = myAn.reduce((a, x) => a + (x.dist?.Corrida || 0), 0);
+  const myPats = myAn.length >= 4 ? waPats(myAn).filter(p => p.st[1] === 'Não teve' || p.st[1] === 'Pouco') : [];
+  const ob = obsTemas(mine);
+  const kpi = (v, l) => `<div class="stat"><div class="num">${v}</div><div class="small">${l}</div></div>`;
+  const extra = [regPct != null ? kpi(regPct + '%', 'Treinos com score lançado (30 dias)') : '', prs90 ? kpi(prs90, 'PRs lançados (90 dias)') : '', rep.length ? kpi(`${repUp}/${rep.length}`, 'Treinos repetidos em que melhorou') : '',
+    goodPct != null ? kpi(goodPct + '%', 'Treinos em que se sentiu bem (30 dias)') : '', wdC[wdBest] ? kpi(WEEKDAYS[wdBest].slice(0, 3), 'Dia que você mais treina') : '', hrBest ? kpi(hrBest[0], 'Seu horário favorito') : ''].filter(Boolean).join('');
+  const insights = `${myTop.length ? `<div class="group">🔢 Seus movimentos nos últimos 30 dias</div><div class="kcard wa-card">${myTop.map(([k, v]) => `<div class="wa-row"><span>${waLab(k)[0]} ${esc(k.split('|')[1])}</span>${meter(v, myTop[0][1], 'var(--gold)')}<b>${v.toLocaleString('pt-BR')}</b></div>`).join('')}${myKm ? `<div class="wa-row"><span>🏃 Corrida</span><span></span><b>${kmTxt(myKm)}</b></div>` : ''}</div><p class="small muted">Contando os treinos dos dias em que você fez check-in. Números aproximados.</p>` : ''}
+    ${myPats.length ? `<div class="group">⚖️ O que apareceu pouco nos seus treinos</div><div class="kcard wa-sug">${myPats.slice(0, 3).map(p => `<p>${p.ic} <b>${esc(p.name)}</b>: em ${p.c} de ${plural(myAn.length, 'treino')}. Ideia para complementar: ${esc(p.tip)}.</p>`).join('')}</div>` : ''}
+    <div class="group">📝 O que suas observações dizem</div>
+    ${ob.temas.length ? `<div class="list">${ob.temas.slice(0, 4).map(tm => `<details class="kcard obs-tip"${tm === ob.temas[0] ? ' open' : ''}><summary><b>${tm.ic} ${esc(tm.name)}</b><span class="small muted"> · citado em ${plural(tm.hits.length, 'treino')}</span></summary>
+      <p class="small muted" style="margin:6px 0">Última vez (${fmtShort(tm.hits[0].w.date)}): “${esc(String(tm.hits[0].r.notes).slice(0, 120))}”</p>
+      <div class="small" style="font-weight:700;margin:8px 0 4px">💡 O que treinar para melhorar</div><ul class="obs-ul">${tm.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')}</div>
+      <p class="small muted">Converse com o coach para encaixar isso antes ou depois da aula. 💪</p>`
+      : `<div class="empty">${ob.total ? 'Suas observações ainda não falam de algo para melhorar.' : 'Escreva como foi o treino no campo <b>Observação</b> ao lançar o score (ex.: "senti as pernas fracas"). O app lê e te dá dicas do que treinar.'}</div>`}
+    ${ob.dor.length ? `<div class="kcard wa-sug" style="margin-top:10px"><p>🩹 <b>Você citou dor em ${plural(ob.dor.length, 'treino')}</b> (última em ${fmtShort(ob.dor[0].w.date)}). Avise o coach antes da aula para adaptar o treino e, se continuar, procure um fisioterapeuta.</p></div>` : ''}`;
   return `${back()}<h1 class="h1">Meu progresso</h1><p class="sub">Tudo calculado a partir dos seus check-ins e dos scores que você lança. Esforço e "como se sentiu" são opcionais, ao lançar o score.</p>
     <div class="stats">
       <div class="stat"><div class="num">${cur.n}</div><div class="small">Treinos em ${monthName(cur.k)}</div>${cur.n > prevSame && prevSame ? `<div class="small" style="color:${C_IN}">▲ ${cur.n - prevSame} vs mesmo período de ${monthName(prev.k)}</div>` : ''}</div>
@@ -2845,7 +2900,8 @@ function progressView() {
       <div class="stat"><div class="num">${streak}</div><div class="small">${streak === 1 ? 'Semana seguida' : 'Semanas seguidas'} treinando 🔥</div></div>
       <div class="stat"><div class="num">${rxNow == null ? '–' : rxNow + '%'}</div><div class="small">Treinos feitos RX (30 dias)</div>${trend(rxNow, rxBefore, ' pts')}</div>
       ${capPct != null ? `<div class="stat"><div class="num">${capPct}%</div><div class="small">Fechou no time cap</div></div>` : ''}
-      ${rpeAvg != null ? `<div class="stat"><div class="num">${num1(rpeAvg)}<small style="font-size:14px">/10</small></div><div class="small">Esforço médio (${rpes.length === 1 ? 'último treino' : `últimos ${Math.min(10, rpes.length)} treinos`})</div></div>` : ''}</div>
+      ${rpeAvg != null ? `<div class="stat"><div class="num">${num1(rpeAvg)}<small style="font-size:14px">/10</small></div><div class="small">Esforço médio (${rpes.length === 1 ? 'último treino' : `últimos ${Math.min(10, rpes.length)} treinos`})</div></div>` : ''}${extra}</div>
+    ${insights}
     <div class="group">Check-ins por mês</div>
     <div class="kcard klist">${months.map(m => `<div class="krow"><span class="kt">${monthName(m.k).slice(0, 3)}</span>${meter(m.n, maxM, C_IN)}<span class="kn">${m.n}</span></div>`).join('')}</div>
     <div class="group">Treinos repetidos</div>
