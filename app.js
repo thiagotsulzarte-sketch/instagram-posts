@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 210;
+const APP_VERSION = 211;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2875,18 +2875,11 @@ function progressView() {
   const prs90 = S.pr_results.filter(r => r.member_id === mid && String(resDate(r) || '') > since(90)).length;
   const repUp = rep.filter(x => x.d.tone === 'up').length;
   const feel30 = mine.filter(x => x.r.feel && x.w.date > since(30)), goodPct = feel30.length ? Math.round(feel30.filter(x => feelGood(x.r.feel)).length / feel30.length * 100) : null;
-  // movimentos dos treinos que fez (dias com check-in, 30 dias)
-  const myDays = new Set(ci30.map(c => c.date)), myAn = S.wods.filter(w => myDays.has(w.date) && w.date <= t).map(w => ({ w, ...waOf(w) })).filter(x => Object.keys(x.hit).length);
-  const myReps = {}; myAn.forEach(x => Object.entries(x.reps || {}).forEach(([k, v]) => { myReps[k] = (myReps[k] || 0) + v; }));
-  const myTop = Object.entries(myReps).sort((a, b) => b[1] - a[1]).slice(0, 6), myKm = myAn.reduce((a, x) => a + (x.dist?.Corrida || 0), 0);
-  const myPats = myAn.length >= 4 ? waPats(myAn).filter(p => p.st[1] === 'Não teve' || p.st[1] === 'Pouco') : [];
   const ob = obsTemas(mine);
   const kpi = (v, l) => `<div class="stat"><div class="num">${v}</div><div class="small">${l}</div></div>`;
   const extra = [regPct != null ? kpi(regPct + '%', 'Treinos com score lançado (30 dias)') : '', prs90 ? kpi(prs90, 'PRs lançados (90 dias)') : '', rep.length ? kpi(`${repUp}/${rep.length}`, 'Treinos repetidos em que melhorou') : '',
     goodPct != null ? kpi(goodPct + '%', 'Treinos em que se sentiu bem (30 dias)') : '', wdC[wdBest] ? kpi(WEEKDAYS[wdBest].slice(0, 3), 'Dia que você mais treina') : '', hrBest ? kpi(hrBest[0], 'Seu horário favorito') : ''].filter(Boolean).join('');
-  const insights = `${myTop.length ? `<div class="group">🔢 Seus movimentos nos últimos 30 dias</div><div class="kcard wa-card">${myTop.map(([k, v]) => `<div class="wa-row"><span>${waLab(k)[0]} ${esc(k.split('|')[1])}</span>${meter(v, myTop[0][1], 'var(--gold)')}<b>${v.toLocaleString('pt-BR')}</b></div>`).join('')}${myKm ? `<div class="wa-row"><span>🏃 Corrida</span><b style="grid-column:2/4;text-align:right">${kmTxt(myKm)}</b></div>` : ''}</div><p class="small muted">Contando os treinos dos dias em que você fez check-in. Números aproximados.</p>` : ''}
-    ${myPats.length ? `<div class="group">⚖️ O que apareceu pouco nos seus treinos</div><div class="kcard wa-sug">${myPats.slice(0, 3).map(p => `<p>${p.ic} <b>${esc(p.name)}</b>: em ${p.c} de ${plural(myAn.length, 'treino')}. Ideia para complementar: ${esc(p.tip)}.</p>`).join('')}</div>` : ''}
-    <div class="group">📝 O que suas observações dizem</div>
+  const insights = `    <div class="group">📝 O que suas observações dizem</div>
     ${ob.temas.length ? `<div class="list">${ob.temas.slice(0, 4).map(tm => `<details class="kcard obs-tip"${tm === ob.temas[0] ? ' open' : ''}><summary><b>${tm.ic} ${esc(tm.name)}</b><span class="small muted"> · citado em ${plural(tm.hits.length, 'treino')}</span></summary>
       <p class="small muted" style="margin:6px 0">Última vez (${fmtShort(tm.hits[0].w.date)}): “${esc(String(tm.hits[0].r.notes).slice(0, 120))}”</p>
       <div class="small" style="font-weight:700;margin:8px 0 4px">💡 O que treinar para melhorar</div><ul class="obs-ul">${tm.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')}</div>
