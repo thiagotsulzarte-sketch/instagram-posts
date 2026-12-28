@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 197;
+const APP_VERSION = 198;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -495,6 +495,7 @@ function view() {
   if (v?.name === 'wod') return wodView(v.id);
   if (v?.name === 'progress') return progressView();
   if (v?.name === 'chadmin') return chAdminView();
+  if (v?.name === 'wodstats') return wodStatsView();
   return ({ prs: prsView, evo: evoView, wod: wodsView, checkin: checkinView, alunos: alunosView, emp: empView, conta: contaView }[S.tab] || wodsView)();
 }
 
@@ -982,7 +983,7 @@ function sheetLikes(w) {
 }
 function wodsView() {
   const admin = coach(), t = todayStr();
-  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : pushCard() + soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + newsCard() + bdayLineMe() + tenureMeCard()}${admin ? challengeCard() + newsCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
+  let h = `${admin ? payCard() + bdayCard() + achAlertCard() + evalAlertCard() + chValidateCard() + tenureCoachCard() + alertCard() + backupCard() + pushCard() : pushCard() + soonCardMe() + noClassCard() + achHomeCard() + challengeCard() + newsCard() + bdayLineMe() + tenureMeCard()}${admin ? challengeCard() + newsCard() : ''}<div class="row"><h1 class="h1">Treino</h1><span class="spacer"></span>${admin ? '<button class="btn sm ghost" data-act="wa-view">📊 Análise</button> <button class="btn sm" data-act="new-wod">+ Novo treino</button>' : ''}</div>`;
   if (!admin && meLate()) return h + `<div class="empty locked">🔒 <b>Treino do dia bloqueado</b><br>Sua mensalidade está vencida${fee() ? ` (${feeTxt()})` : ''}. Entre em contato com a administração.</div>`;
   const wods = admin ? S.wods : S.wods.filter(w => canSeeWod(w.date));
   const tmw = tomorrowStr(), early = admin ? [] : wods.filter(w => w.date === tmw);
@@ -2335,6 +2336,155 @@ function scoreDelta(w, a, b) {
 /** Histórico do aluno neste treino (e nos iguais), do mais novo para o mais velho. */
 function sameHistory(w, mid) {
   return [w, ...sameWods(w)].map(x => ({ w: x, r: S.wod_results.find(r => r.wod_id === x.id && r.member_id === mid) })).filter(x => x.r).sort((a, b) => b.w.date.localeCompare(a.w.date));
+}
+/* ---- Análise dos treinos (coach): quais movimentos apareceram na semana, no mês e no ano ---- */
+const WA_CATS = [
+  ['lpo', '🏋️', 'LPO (levantamento olímpico)', [
+    ['Clean & jerk', /\bclean (?:and |e )?jerk\b|\bc ?j\b/],
+    ['Power snatch', /\b(?:p|power) snatch\b/],
+    ['Hang snatch', /\b(?:h|hang) (?:power )?snatch\b/],
+    ['Snatch com halter / KB', /\bsnatch (?:uni|alt|db|kb|unilateral)\b|\b(?:db|kb|dumbbell) snatch\b/],
+    ['Snatch (arranco)', /\b(?:squat |full )?snatch\b|\barranco\b/],
+    ['Power clean', /\b(?:p|power) clean\b/],
+    ['Hang clean', /\b(?:h|hang) (?:power |squat )?clean\b/],
+    ['Clean', /\b(?:squat |full )?clean\b/],
+    ['Cluster', /\bclusters?\b/],
+    ['Jerk / push jerk', /\b(?:push |split )?jerk\b/],
+    ['Shoulder to overhead', /\bs ?t ?o ?h\b|\bshoulder to overhead\b/]]],
+  ['agacha', '🦵', 'Agachamento', [
+    ['Thruster', /\bthru?s?ters?\b/],
+    ['Wall ball', /\bwall ?balls?\b|\bbola na parede\b/],
+    ['Front squat', /\b(?:f|front) squats?\b|\bagachamento frontal\b/],
+    ['Back squat', /\b(?:b|back) squats?\b/],
+    ['Overhead squat', /\bohs\b|\boverhead squats?\b/],
+    ['Goblet / taça', /\bg(?:o|lo|ol)b+l?et(?: squats?)?\b|\btaca\b/],
+    ['Agacha e salta', /\bagacha e salta\b|\bjump squats?\b|\bsquat jumps?\b/],
+    ['Pistol', /\bpistols?\b/],
+    ['Agachamento livre', /\bagacha\w*\b|\bair squats?\b|\bsquats?\b/]]],
+  ['pernas', '🦿', 'Pernas e posterior', [
+    ['Búlgaro', /\bbulgaros?\b/],
+    ['Afundo / avanço / lunge', /\bafundos?\b|\bavancos?\b|\blunges?\b|\bpassadas?\b/],
+    ['Stiff / levantamento terra', /\bstiff\b|\bterra\b|(?<!sumo )\bdeadlifts?\b(?! high)/],
+    ['Elevação pélvica', /\belevacao pelvica\b|\bhip thrusts?\b/],
+    ['Kettlebell swing', /\bswings?\b/],
+    ['Box jump / subida na caixa', /\bbox jumps?\b|\bjump\b|\bsubida na (?:cx|caixa)\b|\bstep ?ups?\b/],
+    ['Cadeirinha', /\bcadeirinha\b|\bwall sit\b/],
+    ['Panturrilha', /\bpanturrilhas?\b/]]],
+  ['gin', '🤸', 'Ginástica', [
+    ['Bar muscle-up', /\bbmu\b|\bbar (?:muscle ?ups?|mu)\b/],
+    ['Ring muscle-up', /\b(?:ring )?muscle ?ups?\b|\brmu\b/],
+    ['Chest to bar', /\bc2b\b|\bchest to bar\b|\bpeito na barra\b/],
+    ['Toes to bar', /\bt2b\b|\btoes? to bar\b|\bpes? na barra\b/],
+    ['Pull-up', /\bpull ?ups?\b|\bbarra fixa\b/],
+    ['HSPU', /\bhspu\b|\bhandstand push ?ups?\b/],
+    ['Flexão / push-up', /\bflex(?:ao|oes)\b|\bpush ?ups?\b/],
+    ['Burpee', /\bburpees?\b/],
+    ['Double under', /\bd ?u\b|\bdouble unders?\b/],
+    ['Single under', /\bs ?u\b|\bsingle unders?\b|\bpular corda\b/],
+    ['Rope climb (corda)', /\brope climbs?\b|\bsubida na corda\b|\bcorda\b/],
+    ['Dips / paralela', /\bdips?\b|\bparalelas?\b/],
+    ['TRX', /\btrx\b/]]],
+  ['forca', '💪', 'Força e acessórios', [
+    ['SDHP', /\bs ?d ?h ?p\b|\bsumo deadlift high pull\b/],
+    ['Push press', /\bpush press\b/],
+    ['Shoulder press', /\bs ?h?oulder press\b|\bdesenvolvimento\b/],
+    ['Devil press', /\bdevil press\b/],
+    ['Supino', /\bsupino\b|\bbench press\b/],
+    ['Remada', /\bremadas?\b/],
+    ['Rosca / bíceps', /\broscas?\b|\bmartelo\b|\bbiceps\b/],
+    ['Tríceps', /\bfrances\b|\btesta\b|\bcoice\b|\btriceps\b/],
+    ['Crucifixo', /\bcrucifixo\b/],
+    ['Farmer carry', /\bfarm(?:er)?s? carry\b|\bfarmer\b/]]],
+  ['core', '🧘', 'Core e abdominal', [
+    ['Abdominal', /\babs\b|\babdominal\w*\b|\bcanivetes?\b|\bsit ?ups?\b|\bghd\b/],
+    ['Prancha', /\bpranchas?\b|\bplanks?\b/],
+    ['Superman', /\bsuperman\b/],
+    ['Escalador', /\bescalador\b|\bmountain climbers?\b/]]],
+  ['cardio', '🏃', 'Cardio', [
+    ['Remo', /\bremo\b|\brow(?:ing|er)?\b/],
+    ['Bike', /\bbike\b|\bassault\b|\becho\b/],
+    ['Ski', /\bski\b/],
+    ['Corrida', /\bcorrida\b|\bcorrer\b|\bruns?\b|\brunning\b/]]]];
+const WA_WARM = /\b(?:aquecimento|warm ?up|mobilidade)\b/, WA_MAIN = /\b(?:wod|treino principal|for ?time|amrap|emom|tabat\w*|hohoho)\b/;
+const WA_MULT = /(?:^|\s)(\d{1,2}) ?(?:rounds?|x|vezes|series)\b/, WA_RESET = /^_{3,}|^-{3,}/;
+/** Lê o texto do treino linha a linha (sem o aquecimento) e diz quais movimentos apareceram e quantos metros de corrida/remo/bike. */
+function wodMoves(w) {
+  const lines = String(w.description || '').split(/\n/), hit = {}, dist = { Corrida: 0, Remo: 0, Bike: 0, Ski: 0 };
+  let warm = false, mult = 1, item = false;
+  for (const raw of lines) {
+    const s = normTxt(raw); if (!s) { if (item) { mult = 1; item = false; } continue; }
+    if (WA_WARM.test(s)) { warm = !WA_MAIN.test(s); mult = 1; continue; }
+    if (WA_MAIN.test(s) || WA_RESET.test(raw.trim())) { warm = false; mult = 1; }
+    if (warm) continue;
+    const m = s.match(WA_MULT); if (m) { mult = Math.max(1, +m[1]); item = false; } else if (/^\d+(?: \d+){2,}$/.test(s)) { mult = 1; item = false; } else item = true;
+    for (const [ck, , , subs] of WA_CATS) {
+      let t = ' ' + s + ' ';
+      for (const [lab, re] of subs) {
+        if (re.test(t)) { (hit[ck + '|' + lab] ||= []).push(raw.trim()); t = t.replace(new RegExp(re.source, 'g'), ' '); }
+      }
+    }
+    const dm = raw.toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(km|m)\b/);
+    if (dm) {
+      let v = Number(dm[1].replace(/\.(\d{3})$/, '$1').replace(',', '.')); if (dm[2] === 'km') v *= 1000;
+      const k = /\bremo\b|\brow/.test(s) ? 'Remo' : /\bbike|assault|echo\b/.test(s) ? 'Bike' : /\bski\b/.test(s) ? 'Ski' : /carry|farmer/.test(s) ? null : 'Corrida';
+      if (k && v >= 50 && v <= 42195) { dist[k] += v * mult; const hk = 'cardio|' + k; if (!(hit[hk] ||= []).includes(raw.trim())) hit[hk].push(raw.trim()); }
+    }
+  }
+  return { hit, dist };
+}
+const waCache = new Map();
+/** Movimentos do treino; treino sem texto reconhecível (ex.: "Replay Murph") usa o treino igual de antes. */
+function waOf(w) {
+  const k = w.id + '|' + (w.description || '') + '|' + (w.title || ''); if (waCache.has(k)) return waCache.get(k);
+  let r = wodMoves(w), from = null;
+  if (!Object.keys(r.hit).length) { const o = sameWods(w).map(x => ({ x, r: wodMoves(x) })).find(y => Object.keys(y.r.hit).length); if (o) { r = o.r; from = o.x; } }
+  const out = { ...r, from }; waCache.set(k, out); return out;
+}
+const MES_LONGO = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+function waRange(per, off) {
+  const t = todayStr();
+  if (per === 'mes') { const d = new Date(t.slice(0, 8) + '01T12:00'); d.setMonth(d.getMonth() + off); const a = dstr(d); d.setMonth(d.getMonth() + 1); d.setDate(0); return [a, dstr(d), `${MES_LONGO[+a.slice(5, 7) - 1]} de ${a.slice(0, 4)}`]; }
+  if (per === 'ano') { const y = +t.slice(0, 4) + off; return [`${y}-01-01`, `${y}-12-31`, String(y)]; }
+  const d = new Date(t + 'T12:00'), mon = shiftDay(t, -((d.getDay() + 6) % 7) + 7 * off), sun = shiftDay(mon, 6);
+  return [mon, sun, `${off === 0 ? 'Esta semana' : off === -1 ? 'Semana passada' : 'Semana'} · ${fmtShort(mon).slice(0, 5)} a ${fmtShort(sun).slice(0, 5)}`];
+}
+const kmTxt = m => m >= 1000 ? `${(m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km` : `${Math.round(m)} m`;
+function waPeriod() {
+  if (!S.waPer) S.waPer = 'sem'; if (S.waOffPer !== S.waPer) { S.waOff = 0; S.waOffPer = S.waPer; }
+  const [from, to, label] = waRange(S.waPer, S.waOff || 0);
+  const an = S.wods.filter(w => w.date >= from && w.date <= to).sort((a, b) => a.date.localeCompare(b.date)).map(w => ({ w, ...waOf(w) }));
+  return { from, to, label, an };
+}
+function wodStatsView() {
+  const { label, an } = waPeriod(), n = an.length, off = S.waOff || 0;
+  const has = (x, ck) => Object.keys(x.hit).some(k => k.startsWith(ck + '|'));
+  const dist = k => an.reduce((a, x) => a + (x.dist[k] || 0), 0);
+  let h = `<div class="row"><h1 class="h1">Análise dos treinos</h1></div>
+    <p class="sub">Quais movimentos apareceram nos treinos que você montou. Toque num movimento para ver em quais treinos ele caiu.</p>
+    ${seg('waPer', [['sem', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']])}
+    <div class="row wa-nav"><button class="btn sm ghost" data-act="wa-nav" data-d="-1">‹</button><b>${esc(label)}</b><button class="btn sm ghost" data-act="wa-nav" data-d="1"${off >= 0 ? ' disabled' : ''}>›</button></div>`;
+  if (!n) return h + '<div class="empty">Nenhum treino lançado neste período.</div>';
+  h += `<div class="stats"><div class="stat"><div class="num">${n}</div><div class="small">${n === 1 ? 'treino' : 'treinos'}</div></div>
+    <div class="stat"><div class="num">${an.filter(x => has(x, 'lpo')).length}</div><div class="small">🏋️ com LPO</div></div>
+    <div class="stat"><div class="num">${dist('Corrida') ? kmTxt(dist('Corrida')) : '0'}</div><div class="small">🏃 de corrida</div></div>
+    <div class="stat"><div class="num">${dist('Remo') ? kmTxt(dist('Remo')) : '0'}</div><div class="small">🚣 de remo</div></div></div>`;
+  for (const [ck, ic, name, subs] of WA_CATS) {
+    const rows = subs.map(([lab]) => [lab, an.filter(x => x.hit[ck + '|' + lab]).length]).filter(r => r[1]).sort((a, b) => b[1] - a[1]);
+    const nc = an.filter(x => has(x, ck)).length;
+    h += `<div class="group">${ic} ${esc(name)} <span class="muted small">· em ${nc} de ${plural(n, 'treino')}</span></div>`;
+    h += rows.length ? `<div class="kcard wa-card">${rows.map(([lab, c]) => { const d = ck === 'cardio' ? dist(lab) : 0;
+      return `<button class="wa-row" data-act="wa-mov" data-k="${esc(ck + '|' + lab)}"><span>${esc(lab)}${d ? ` <small class="muted">· ${kmTxt(d)}</small>` : ''}</span>${meter(c, n, 'var(--blue)')}<b>${c}×</b></button>`; }).join('')}</div>`
+      : `<div class="kcard wa-card"><span class="small muted">Não apareceu neste período.</span></div>`;
+  }
+  const none = an.filter(x => !Object.keys(x.hit).length);
+  if (none.length) h += `<div class="group">❔ Treinos sem movimento reconhecido</div><div class="list">${none.map(x => `<button class="card" data-act="open-wod" data-id="${esc(x.w.id)}"><div class="card-main"><div class="card-t">${esc(x.w.title || 'Treino')}</div><div class="card-s">${fmtShort(x.w.date)}${x.w.photo_url && !x.w.description ? ' · só foto' : ''}</div></div>›</button>`).join('')}</div>`;
+  h += `<p class="small muted" style="margin-top:14px">O app lê o texto de cada treino, sem o aquecimento, e conta em quantos treinos cada movimento apareceu. As distâncias são aproximadas: multiplica pelos rounds quando está escrito (ex.: 4 rounds de 1 km = 4 km). Treino só com foto não entra. Se um treino repetido não tem texto (ex.: "Replay Murph"), usa o texto da vez anterior.</p>`;
+  return h;
+}
+function sheetWaMov(key) {
+  const [ck, lab] = key.split('|'), cat = WA_CATS.find(c => c[0] === ck), { label, an } = waPeriod(), xs = an.filter(x => x.hit[key]);
+  openSheet(`${sheetHead(`${cat[1]} ${esc(lab)}`, `${esc(label)} · ${plural(xs.length, 'treino')}`)}
+    <div class="list">${xs.map(x => `<button class="card" data-act="wa-open" data-id="${esc(x.w.id)}"><div class="card-main"><div class="card-t">${esc(WEEKDAYS[weekdayOf(x.w.date)])} ${fmtShort(x.w.date).slice(0, 5)} · ${esc(x.w.title || 'Treino')}${x.dist[lab] ? ` · ${kmTxt(x.dist[lab])}` : ''}</div><div class="card-s">${x.hit[key].slice(0, 4).map(esc).join('<br>')}${x.hit[key].length > 4 ? '<br>…' : ''}${x.from ? `<br><i>(texto do treino de ${fmtShort(x.from.date).slice(0, 5)})</i>` : ''}</div></div>›</button>`).join('')}</div>`);
 }
 function compareBox(w, mid) {
   const hist = sameHistory(w, mid); if (hist.length < 2 && !(hist.length === 1 && hist[0].w.id !== w.id)) return '';
@@ -4204,6 +4354,10 @@ const ACT = {
   'del-skip': () => guard(async () => { await DB.remove('wod_skips', S.ctx.skip.id); const { wod, member } = S.ctx; closeSheet(); await refresh(); sheetWodResult(wod, member); }),
   progress: () => { S.view = { name: 'progress' }; render(); scrollTo(0, 0); },
   'new-wod': () => sheetWod(null),
+  'wa-view': () => { S.view = { name: 'wodstats' }; render(); scrollTo(0, 0); },
+  'wa-nav': el => { S.waOff = Math.min(0, (S.waOff || 0) + Number(el.dataset.d)); render(); },
+  'wa-mov': el => sheetWaMov(el.dataset.k),
+  'wa-open': el => { closeSheet(); S.view = { name: 'wod', id: el.dataset.id }; render(); scrollTo(0, 0); },
   'edit-wod': el => sheetWod(wodById(el.dataset.id)),
   'open-wod': el => {
     const w = wodById(el.dataset.id);
