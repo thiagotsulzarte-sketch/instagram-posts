@@ -3651,3 +3651,10 @@ alter table public.wod_results add column if not exists value2_type text;
 alter table public.wod_results drop constraint if exists wod_results_value2_type_check;
 alter table public.wod_results add constraint wod_results_value2_type_check check (value2_type is null or value2_type in ('tempo','rounds','reps','kg'));
 notify pgrst, 'reload schema';
+
+-- movimentos-halter.sql
+-- Movimentos com halter (dumbbell) no PR, incluindo os alternados.
+update public.movements set name = 'Devil Press Alternado', category = 'Halteres e Kettlebell' where name = 'DEVILPRESS ALTERNADO';
+insert into public.movements (name, category, unit)
+select v.name, 'Halteres e Kettlebell', 'kg' from (values ('Dumbbell Snatch'), ('Dumbbell Snatch Alternado'), ('Dumbbell Clean and Jerk Alternado'), ('Dumbbell Thruster'), ('Dumbbell Push Press')) v(name)
+where not exists (select 1 from public.movements m where lower(m.name) = lower(v.name));
