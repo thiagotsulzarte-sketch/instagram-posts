@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 208;
+const APP_VERSION = 209;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -955,9 +955,12 @@ const wodFmt = w => w.format || (w.score_type === 'tempo' ? 'fortime' : w.score_
 const wodKind = w => { const f = wodFmt(w); return [WOD_FORMATS[f], FMT_SCORE[f] === w.score_type ? '' : SCORE_TYPES[w.score_type], (w.team_size || 1) > 1 ? '👥 ' + TEAM[w.team_size] : ''].filter(Boolean).join(' · '); };
 /** Pergunta "fechou?" no For Time (dentro do cap) e no EMOM/WOD (completou o treino). */
 const askFin = w => !['kg', 'feito'].includes(w.score_type);
+/** "3 rounds e 12 repetições" separado em número grande (v) e complemento (u). */
+const roundsTxt = v => { v = Number(v); const r = Math.floor(v / 1000), x = Math.round(v % 1000); return { v: `${r} ${r === 1 ? 'round' : 'rounds'}`, u: x ? `e ${x} ${x === 1 ? 'repetição' : 'repetições'}` : '' }; };
 function wodScore(w, r) {
   if (w.score_type === 'feito') return Number(r.value) === 2 ? { v: '–', u: 'não feito' } : { v: '✓', u: 'feito' };
   if (w.score_type === 'tempo' && !r.finished) return { v: `${fmtVal('reps', r.value)}`, u: 'reps · cap' };
+  if (w.score_type === 'rounds') return roundsTxt(r.value);
   return { v: fmtVal(w.score_type, r.value), u: w.score_type === 'tempo' ? 'min' : unitSuf(w.score_type) };
 }
 function wodSort(w) {
@@ -966,7 +969,7 @@ function wodSort(w) {
 const SCORE2_TYPES = { tempo: 'Tempo', reps: 'Máx. de reps', kg: 'Carga (kg)', rounds: 'Rounds + reps' };
 const score2Name = w => w.score2_label || SCORE2_TYPES[w.score2_type] || '2º resultado';
 /** Texto do 2º resultado do treino (ex.: "Tempo: 8:32 min"), ou '' se não tem. */
-const score2Txt = (w, r) => { const t = w.score2_type || r?.value2_type; return t && r?.value2 != null ? `${w.score2_type ? score2Name(w) : SCORE2_TYPES[t]}: ${fmtVal(t, r.value2)} ${t === 'tempo' ? 'min' : unitSuf(t)}`.trim() : ''; };
+const score2Txt = (w, r) => { const t = w.score2_type || r?.value2_type; return t && r?.value2 != null ? `${w.score2_type ? score2Name(w) : SCORE2_TYPES[t]}: ${t === 'rounds' ? Object.values(roundsTxt(r.value2)).join(' ') : `${fmtVal(t, r.value2)} ${t === 'tempo' ? 'min' : unitSuf(t)}`}`.trim() : ''; };
 function wodScoreHTML(w, r) {
   const sc = wodScore(w, r);
   return `<div class="num">${esc(sc.v)}</div><div class="small">${esc(sc.u)}</div>${score2Txt(w, r) ? `<div class="small">${esc(score2Txt(w, r))}</div>` : ''}<div style="margin-top:4px">${w.score_type === 'feito' ? '' : pill(r.rx ? 'blue' : 'eq', r.rx ? 'RX' : 'Scaled')}</div>`;
