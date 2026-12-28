@@ -768,3 +768,4 @@ button.ch-rk-row.tap{width:100%;border:0;color:inherit;font:inherit;text-align:l
 .wa-brief-go{gap:10px;margin-top:16px;position:sticky;bottom:0;padding:12px 0 calc(8px + env(safe-area-inset-bottom));background:var(--bg)}
 .wa-pie{display:flex;align-items:center;gap:16px}.wa-pie svg{width:42%;max-width:170px;flex:none}.wa-leg{flex:1;display:grid;gap:6px;font-size:13px}.wa-leg div{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center}.wa-leg i{width:12px;height:12px;border-radius:4px}.wa-leg b{font-variant-numeric:tabular-nums}
 .wa-miss{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:14px}.wa-miss p{margin:6px 0;line-height:1.45}
+.score2{margin:4px 0 12px;padding:10px 12px 2px;border:1px dashed var(--line);border-radius:14px}
