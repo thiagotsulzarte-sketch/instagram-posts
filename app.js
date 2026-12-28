@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 204;
+const APP_VERSION = 205;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2531,11 +2531,22 @@ function waPie(parts) {
   return `<div class="wa-pie"><svg viewBox="0 0 42 42" role="img" aria-label="${esc(parts.map(x => `${x.name} ${Math.round(x.v / tot * 100)}%`).join(', '))}"><circle r="${R}" cx="21" cy="21" fill="none" stroke="var(--surface2)" stroke-width="7"/>${arcs}</svg>
     <div class="wa-leg">${parts.map((x, i) => `<div><i style="background:${WA_PIE_COL[i]}"></i><span>${esc(x.name)}</span><b>${Math.round(x.v / tot * 100)}%</b></div>`).join('')}</div></div>`;
 }
+/* Treinos com nome (Murph, Ladeira abaixo...) que já fazem 3 meses ou mais: sugestão para repetir e ver a evolução. */
+const WA_NOT_NAME = new Set(['treino', 'do', 'dia', 'de', 'wod', 'for', 'time', 'fortime', 'amrap', 'emom', 'tabata', 'chipper', 'em', 'dupla', 'trio', 'quarteto', 'quinteto', 'sexteto', 'time', 'ginastica', 'forca', 'metcon', 'lpo', 'cardio', 'e', 'min', 'minutos', 'individual']);
+const wodName = w => { const t = normTxt(w.title); return !t || t.split(' ').every(x => WA_NOT_NAME.has(x) || /^\d+$/.test(x)) ? '' : t; };
+function waRepeat() {
+  const t = todayStr(), g = new Map();
+  for (const w of S.wods) { if (w.date > t) continue; const k = wodName(w); if (!k) continue; const o = g.get(k); if (!o || w.date > o.w.date) g.set(k, { w, n: (o?.n || 0) + 1 }); else o.n++; }
+  return [...g.values()].map(x => ({ ...x, days: Math.round((new Date(t + 'T12:00') - new Date(x.w.date + 'T12:00')) / 864e5) })).filter(x => x.days >= 90).sort((a, b) => b.days - a.days);
+}
+const waAgoLong = d => d >= 365 ? (d >= 730 ? `${Math.floor(d / 365)} anos` : '1 ano') + (d % 365 >= 30 ? ` e ${Math.floor(d % 365 / 30)} ${Math.floor(d % 365 / 30) === 1 ? 'mês' : 'meses'}` : '') : `${Math.floor(d / 30)} meses`;
 const waJoin = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0] || '';
 /** Resumo de coach antes de montar um treino novo: últimos 30 dias. */
 function sheetWaBrief() {
   const t = todayStr(), from = addDays(-29), an = S.wods.filter(w => w.date >= from && w.date <= addDays(1)).sort((a, b) => a.date.localeCompare(b.date)).map(w => ({ w, ...waOf(w) })).filter(x => Object.keys(x.hit).length);
-  if (an.length < 4) { sheetWod(null); return; }
+  const rpH = (() => { const rp = waRepeat(); return rp.length ? `<div class="group">🔁 Treinos para repetir</div><p class="small muted" style="margin:-2px 0 8px">Treinos com nome que já fazem 3 meses ou mais. Repetir mostra para cada aluno quanto ele evoluiu. Toque para lançar igual (dá para ajustar).</p><div class="list">${rp.slice(0, 6).map(x => `<button class="card" data-act="wa-rep" data-id="${esc(x.w.id)}"><div class="card-main"><div class="card-t">${esc(x.w.title)}</div><div class="card-s">Última vez há ${waAgoLong(x.days)} · ${fmtShort(x.w.date)}${x.n > 1 ? ` · feito ${x.n}×` : ''}</div></div>${pill(x.days >= 365 ? 'gold' : x.days >= 180 ? 'up' : 'eq', x.days >= 365 ? '1 ano+' : x.days >= 180 ? '6 meses+' : '3 meses+')}</button>`).join('')}</div>` : ''; })();
+  const btns = `<div class="row wa-brief-go"><button class="btn ghost" style="flex:1" data-act="wa-brief-view">📊 Analisar</button><button class="btn" style="flex:1" data-act="wa-brief-go">✍️ Lançar treino</button></div>`;
+  if (an.length < 4) { if (!rpH) { sheetWod(null); return; } openSheet(`${sheetHead('📋 Antes de montar o treino')}${rpH}${btns}`); return; }
   const n = an.length, pats = waPats(an), mgs = waMgs(an), P = Object.fromEntries(pats.map(p => [p.k, p]));
   const last = k => S.wods.filter(w => w.date <= t && waOf(w).hit[k]).reduce((a, w) => w.date > a ? w.date : a, '');
   const ago = d => { const x = Math.round((new Date(t + 'T12:00') - new Date(d + 'T12:00')) / 864e5); return x <= 0 ? 'hoje' : x === 1 ? 'ontem' : `há ${x} dias`; };
@@ -2559,6 +2570,7 @@ function sheetWaBrief() {
   const sec = (tl, xs) => xs.length ? `<div class="group">${tl}</div><div class="kcard wa-card wa-sug">${xs.map(x => `<p>${x}</p>`).join('')}</div>` : '';
   openSheet(`${sheetHead('📋 Antes de montar o treino', `Últimos 30 dias · ${plural(n, 'treino')}`)}
     ${sec('🔻 Está faltando', falta.length ? falta : ['✅ Nada importante faltando. Treino bem equilibrado! 💪'])}
+    ${rpH}
     ${sec('🩹 Prevenção de lesão (no aquecimento)', waPrev(an).slice(0, 3).map(waPrevTxt))}
     ${sec('🔺 Fizemos bastante', muito)}
     ${sec('✅ Na medida', ok.length ? [esc(waJoin(ok)) + '.'] : [])}
@@ -3889,8 +3901,10 @@ function sheetOld(memberId, movId, existing, key) {
     </form>`, { member: memberId, existing });
 }
 
-function sheetWod(w) {
-  openSheet(`${sheetHead(w ? 'Editar treino' : 'Novo treino')}
+function sheetWod(w, copy) {
+  if (copy) w = { ...copy, id: null, date: todayStr() };
+  const edit = w && !copy;
+  openSheet(`${sheetHead(edit ? 'Editar treino' : 'Novo treino', copy ? `🔁 Repetindo ${esc(copy.title)} (feito em ${fmtShort(copy.date)}). Ajuste o que quiser.` : '')}
     <form data-form="wod">
       <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(w?.date || todayStr())}" required></label>
       <label class="f">Time cap (min)<input name="cap" inputmode="numeric" value="${esc(w?.cap_minutes ?? '')}" placeholder="Opcional"></label></div>
@@ -3902,9 +3916,9 @@ function sheetWod(w) {
       ${w?.photo_url ? `${wodPhoto(w)}<label class="chip" style="margin-bottom:10px"><input type="checkbox" name="rmphoto"> Remover esta foto</label>` : ''}
       <label class="file"><input type="file" name="photo" accept="image/*" data-change="photo"><span id="photoname">${w?.photo_url ? '📷 Trocar foto' : '📷 Tirar foto ou escolher da galeria'}</span></label>
       <label class="f">Descrição (opcional se tiver foto)<textarea name="description" placeholder="21-15-9&#10;Thruster 43/30 kg&#10;Pull-up">${esc(w?.description || '')}</textarea></label>
-      <button class="btn wide">${w ? 'Salvar' : 'Cadastrar treino'}</button>
-      ${w ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-wod">Excluir treino e scores</button>' : ''}
-    </form>`, { wod: w });
+      <button class="btn wide">${edit ? 'Salvar' : 'Cadastrar treino'}</button>
+      ${edit ? '<button type="button" class="btn danger wide" style="margin-top:10px" data-act="del-wod">Excluir treino e scores</button>' : ''}
+    </form>`, { wod: edit ? w : null, copyPhoto: copy?.photo_url || null });
 }
 
 /** Aluno lança o score até as 23h do dia seguinte ao treino (treino do dia 15: até 16 às 23h). */
@@ -4527,6 +4541,7 @@ const ACT = {
   progress: () => { S.view = { name: 'progress' }; render(); scrollTo(0, 0); },
   'new-wod': () => sheetWaBrief(),
   'wa-brief-go': () => sheetWod(null),
+  'wa-rep': el => { const w = S.wods.find(x => x.id === el.dataset.id); if (w) sheetWod(null, w); },
   'wa-brief-view': () => { closeSheet(); S.waPer = 'mes'; S.waOff = 0; S.waOffPer = 'mes'; S.view = { name: 'wodstats' }; render(); scrollTo(0, 0); },
   'wa-view': () => { S.view = { name: 'wodstats' }; render(); scrollTo(0, 0); },
   'wa-nav': el => { S.waOff = Math.min(0, (S.waOff || 0) + Number(el.dataset.d)); render(); },
@@ -4747,7 +4762,7 @@ const FORM = {
     await loadAll(); render(); sheetSlots(); toast('Horário adicionado');
   },
   async wod(fd) {
-    const cap = String(fd.get('cap') || '').trim(), file = fd.get('photo'), old = S.ctx.wod?.photo_url || null;
+    const cap = String(fd.get('cap') || '').trim(), file = fd.get('photo'), old = S.ctx.wod?.photo_url || S.ctx.copyPhoto || null;
     let photo_url = old;
     if (file && file.size) {
       toast('Enviando foto…');
@@ -4756,7 +4771,7 @@ const FORM = {
     const description = String(fd.get('description') || '').trim() || null;
     if (!description && !photo_url) throw new Error('Escreva o treino ou coloque uma foto');
     const row = { date: fd.get('date'), title: String(fd.get('title') || '').trim() || 'Treino do dia', description, score_type: fd.get('format') === 'wod' ? 'feito' : fd.get('score_type'), format: fd.get('format') || null, team_size: Number(fd.get('team_size')) || 1, cap_minutes: cap ? parseInt(cap, 10) : null, photo_url };
-    if (old && old !== photo_url) DB.removeFile(old).catch(() => {});
+    if (S.ctx.wod && old && old !== photo_url) DB.removeFile(old).catch(() => {});
     if (S.ctx.wod) await DB.update('wods', S.ctx.wod.id, row); else await DB.insert('wods', row);
     closeSheet(); await refresh(); toast('Treino salvo');
   },
