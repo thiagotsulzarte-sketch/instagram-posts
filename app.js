@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 201;
+const APP_VERSION = 202;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2502,6 +2502,47 @@ const WA_MUS = {
 const waMusOf = k => WA_MUS[k] || (k.startsWith('lpo|') ? LPO_MG : k.startsWith('agacha|') ? SQ_MG : []);
 const waMusHit = (x, mg) => Object.keys(x.hit).some(k => waMusOf(k).includes(mg));
 const waLab = k => { const [ck, lab] = k.split('|'); return [WA_CATS.find(c => c[0] === ck)?.[1] || '', lab]; };
+const waPats = an => { const n = an.length || 1; return WA_PAT.map(([k, ic, name, lo, hi, keys, tip]) => { const c = an.filter(x => waPatHas(x, keys)).length, pc = Math.round(c / n * 100);
+  const st = !c ? ['down', 'Não teve'] : pc < lo ? ['down', 'Pouco'] : pc > hi ? ['gold', 'Muito'] : ['up', 'Na medida'];
+  return { k, ic, name, lo, hi, tip, keys, c, pc, st }; }); };
+/** estímulo = quantos movimentos trabalharam o músculo, somando os treinos; comparado com o músculo mais trabalhado */
+const waMgs = an => { const mg0 = WA_MG.map(([k, name, part]) => ({ k, name, part, c: an.filter(x => waMusHit(x, k)).length, v: an.reduce((a, x) => a + Object.keys(x.hit).filter(h => waMusOf(h).includes(k)).length, 0) }));
+  const vmax = Math.max(1, ...mg0.map(m => m.v));
+  return mg0.map(m => { const pc = Math.round(m.v / vmax * 100); return { ...m, pc, st: pc >= 70 ? ['gold', 'Muito'] : pc >= 35 ? ['up', 'Bem'] : m.v ? ['down', 'Pouco'] : ['down', 'Nada'] }; }); };
+const waLow = x => x.toLowerCase().replace(/\blpo\b/, 'LPO');
+const waJoin = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0] || '';
+/** Resumo de coach antes de montar um treino novo: últimos 30 dias. */
+function sheetWaBrief() {
+  const t = todayStr(), from = addDays(-29), an = S.wods.filter(w => w.date >= from && w.date <= addDays(1)).sort((a, b) => a.date.localeCompare(b.date)).map(w => ({ w, ...waOf(w) })).filter(x => Object.keys(x.hit).length);
+  if (an.length < 4) { sheetWod(null); return; }
+  const n = an.length, pats = waPats(an), mgs = waMgs(an), P = Object.fromEntries(pats.map(p => [p.k, p]));
+  const last = k => S.wods.filter(w => w.date <= t && waOf(w).hit[k]).reduce((a, w) => w.date > a ? w.date : a, '');
+  const ago = d => { const x = Math.round((new Date(t + 'T12:00') - new Date(d + 'T12:00')) / 864e5); return x <= 0 ? 'hoje' : x === 1 ? 'ontem' : `há ${x} dias`; };
+  const falta = [], muito = [];
+  pats.filter(p => p.st[1] === 'Não teve' || p.st[1] === 'Pouco').sort((a, b) => (a.pc - a.lo) - (b.pc - b.lo)).forEach(p => falta.push(`${p.ic} <b>${p.st[1] === 'Não teve' ? 'Não teve' : 'Pouco'} ${waLow(p.name)}</b> (${p.c} de ${n} treinos). Ideia: ${p.tip}.`));
+  const push = an.filter(x => waPatHas(x, P.cima.keys) || waPatHas(x, P.frente.keys)).length;
+  if (push >= 3 && push > 1.5 * Math.max(1, P.puxar.c)) falta.push(`⚖️ <b>Mais empurrar que puxar</b> (${push} × ${P.puxar.c} treinos): está devendo puxar. Ideia: pull-up, remada ou rope climb.`);
+  if (P.puxar.c >= 3 && P.puxar.c > 1.5 * Math.max(1, push)) falta.push(`⚖️ <b>Mais puxar que empurrar</b> (${P.puxar.c} × ${push} treinos): está devendo empurrar. Ideia: push press, flexão ou HSPU.`);
+  if (P.agachar.c >= 3 && P.agachar.c > 2 * Math.max(1, P.quadril.c)) falta.push(`⚖️ <b>Mais agachar que posterior</b> (${P.agachar.c} × ${P.quadril.c} treinos). Ideia: deadlift, stiff ou KB swing.`);
+  const mlow = mgs.filter(m => m.st[1] === 'Pouco' || m.st[1] === 'Nada');
+  if (mlow.length) falta.push(`💪 <b>Músculos com pouco trabalho:</b> ${waJoin(mlow.map(m => `${waLow(m.name)} (${WA_MG_TIP[m.k]})`))}.`);
+  const keyOld = WA_KEY.map(k => ({ k, d: last(k) })).filter(x => !x.d || x.d < from).sort((a, b) => (a.d || '0').localeCompare(b.d || '0')).slice(0, 6);
+  if (keyOld.length) falta.push(`🧊 <b>Movimentos sumidos:</b> ${waJoin(keyOld.map(x => `${waLab(x.k)[1]} (${x.d ? 'última vez ' + ago(x.d) : 'nunca lançado'})`))}.`);
+  const pm = pats.filter(p => p.st[1] === 'Muito'), mm = mgs.filter(m => m.st[1] === 'Muito');
+  if (pm.length) muito.push(`📈 <b>Padrões:</b> ${waJoin(pm.map(p => `${waLow(p.name)} (${p.c} de ${n})`))}.`);
+  if (mm.length) muito.push(`💪 <b>Músculos:</b> ${waJoin(mm.map(m => waLow(m.name)))}.`);
+  const all = WA_CATS.flatMap(([ck, , , subs]) => subs.map(([lab]) => ck + '|' + lab)).map(k => ({ k, c: an.filter(x => x.hit[k]).length })).filter(x => x.c >= 3).sort((a, b) => b.c - a.c).slice(0, 4);
+  if (all.length) muito.push(`🔁 <b>Movimentos que mais repetiram:</b> ${waJoin(all.map(x => `${waLab(x.k)[1]} (${x.c}×)`))}.`);
+  const ok = pats.filter(p => p.st[1] === 'Na medida').map(p => waLow(p.name));
+  const rec = an.filter(x => x.w.date <= t).slice(-2), recP = pats.filter(p => rec.some(x => waPatHas(x, p.keys))).map(p => waLow(p.name));
+  const sec = (tl, xs) => xs.length ? `<div class="group">${tl}</div><div class="kcard wa-card wa-sug">${xs.map(x => `<p>${x}</p>`).join('')}</div>` : '';
+  openSheet(`${sheetHead('📋 Antes de montar o treino', `Últimos 30 dias · ${plural(n, 'treino')}`)}
+    ${sec('🔻 Está faltando', falta.length ? falta : ['✅ Nada importante faltando. Treino bem equilibrado! 💪'])}
+    ${sec('🔺 Fizemos bastante', muito)}
+    ${sec('✅ Na medida', ok.length ? [esc(waJoin(ok)) + '.'] : [])}
+    ${rec.length ? sec('🗓️ Nos últimos 2 treinos', [`Já teve ${esc(waJoin(recP)) || 'movimentos variados'}. Bom evitar repetir o mesmo padrão em sequência.`]) : ''}
+    <div class="row wa-brief-go"><button class="btn ghost" style="flex:1" data-act="wa-brief-view">📊 Analisar</button><button class="btn" style="flex:1" data-act="wa-brief-go">✍️ Lançar treino</button></div>`);
+}
 function wodStatsView() {
   if (!S.waPer) S.waPer = 'mes';
   const { label, an } = waPeriod(), n = an.length, off = S.waOff || 0;
@@ -2518,9 +2559,7 @@ function wodStatsView() {
     <div class="stat"><div class="num">${dist('Corrida') ? kmTxt(dist('Corrida')) : '0'}</div><div class="small">🏃 de corrida</div></div>
     <div class="stat"><div class="num">${dist('Remo') ? kmTxt(dist('Remo')) : '0'}</div><div class="small">🚣 de remo</div></div></div>`;
   // 1) equilíbrio: cada padrão com a faixa ideal
-  const pats = WA_PAT.map(([k, ic, name, lo, hi, keys, tip]) => { const c = an.filter(x => waPatHas(x, keys)).length, pc = Math.round(c / n * 100);
-    const st = !c ? ['down', 'Não teve'] : pc < lo ? ['down', 'Pouco'] : pc > hi ? ['gold', 'Muito'] : ['up', 'Na medida'];
-    return { k, ic, name, lo, hi, tip, c, pc, st }; });
+  const pats = waPats(an);
   h += `<div class="group">⚖️ Equilíbrio do treino</div><div class="kcard wa-card">
     ${pats.map(p => `<div class="wa-bal"><div class="wa-bal-t"><span>${p.ic} ${esc(p.name)}</span>${pill(p.st[0], p.st[1])}</div>
       <div class="wa-bar"><i class="wa-band" style="left:${p.lo}%;width:${p.hi - p.lo}%"></i><i class="wa-fill ${p.st[0]}" style="width:${Math.max(2, p.pc)}%"></i></div>
@@ -2528,11 +2567,7 @@ function wodStatsView() {
     <p class="small muted" style="margin:6px 0 4px">A faixa verde clara é o ideal para uma turma de CrossFit: em quantos % dos treinos cada padrão deveria aparecer. O traço é o que fizemos.</p></div>`;
   // grupos musculares
   // estímulo = quantos movimentos trabalharam o músculo, somando os treinos; comparado com o músculo mais trabalhado
-  const mg0 = WA_MG.map(([k, name, part]) => ({ k, name, part, c: an.filter(x => waMusHit(x, k)).length, v: an.reduce((a, x) => a + Object.keys(x.hit).filter(h => waMusOf(h).includes(k)).length, 0) }));
-  const vmax = Math.max(1, ...mg0.map(m => m.v));
-  const mgs = mg0.map(m => { const pc = Math.round(m.v / vmax * 100);
-    const st = pc >= 70 ? ['gold', 'Muito'] : pc >= 35 ? ['up', 'Bem'] : m.v ? ['down', 'Pouco'] : ['down', 'Nada'];
-    return { ...m, pc, st }; });
+  const mgs = waMgs(an);
   h += `<div class="group">💪 Grupos musculares</div><div class="kcard wa-card">${[['cima', '🙆 Parte de cima'], ['centro', '🧘 Centro do corpo'], ['pernas', '🦵 Pernas']].map(([pt, tl]) => `<div class="wa-mg-h">${tl}</div>${mgs.filter(m => m.part === pt).map(m => `<button class="wa-row" data-act="wa-mus" data-k="${m.k}"><span>${esc(m.name)}</span><span class="wa-bar"><i class="wa-fill ${m.st[0]}" style="width:${Math.max(2, m.pc)}%"></i></span><b>${pill(m.st[0], m.st[1])}</b><small class="muted wa-sub">${plural(m.v, 'movimento')} em ${m.c} de ${plural(n, 'treino')}</small></button>`).join('')}`).join('')}
     <p class="small muted" style="margin:6px 0 4px">Soma quantos movimentos trabalharam cada músculo (contando os músculos principais) e compara com o mais trabalhado do período. Corrida, remo e bike ficam de fora (são condicionamento).</p></div>`;
   // 2) sugestões do coach
@@ -4448,7 +4483,9 @@ const ACT = {
   'skip-edit': el => sheetSkip(wodById(el.dataset.id), S.me.id),
   'del-skip': () => guard(async () => { await DB.remove('wod_skips', S.ctx.skip.id); const { wod, member } = S.ctx; closeSheet(); await refresh(); sheetWodResult(wod, member); }),
   progress: () => { S.view = { name: 'progress' }; render(); scrollTo(0, 0); },
-  'new-wod': () => sheetWod(null),
+  'new-wod': () => sheetWaBrief(),
+  'wa-brief-go': () => sheetWod(null),
+  'wa-brief-view': () => { closeSheet(); S.waPer = 'mes'; S.waOff = 0; S.waOffPer = 'mes'; S.view = { name: 'wodstats' }; render(); scrollTo(0, 0); },
   'wa-view': () => { S.view = { name: 'wodstats' }; render(); scrollTo(0, 0); },
   'wa-nav': el => { S.waOff = Math.min(0, (S.waOff || 0) + Number(el.dataset.d)); render(); },
   'wa-mov': el => sheetWaMov(el.dataset.k),
