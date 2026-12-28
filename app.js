@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 205;
+const APP_VERSION = 206;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3909,6 +3909,8 @@ function sheetWod(w, copy) {
       <div class="two"><label class="f">Data<input type="date" name="date" value="${esc(w?.date || todayStr())}" required></label>
       <label class="f">Time cap (min)<input name="cap" inputmode="numeric" value="${esc(w?.cap_minutes ?? '')}" placeholder="Opcional"></label></div>
       <label class="f">Nome do treino<input name="title" value="${esc(w?.title || '')}" placeholder="Ex.: Fran, Chipper, EMOM 20 (opcional)"></label>
+      ${!edit ? (() => { const rp = waRepeat(); if (!rp.length) return ''; const grp = [['🟡 Há 1 ano ou mais', x => x.days >= 365], ['🟢 Há 6 meses ou mais', x => x.days >= 180 && x.days < 365], ['⚪ Há 3 meses ou mais', x => x.days < 180]];
+        return `<label class="f">🔁 Repetir um treino com nome<select data-change="wodrep"><option value="">Escolha um treino para repetir…</option>${grp.map(([l, f]) => { const xs = rp.filter(f); return xs.length ? `<optgroup label="${l}">${xs.map(x => `<option value="${esc(x.w.id)}"${copy?.id === x.w.id ? ' selected' : ''}>${esc(x.w.title)} · ${fmtShort(x.w.date)}</option>`).join('')}</optgroup>` : ''; }).join('')}</select></label>`; })() : ''}
       <div class="two"><label class="f">Formato<select name="format" data-change="wodfmt"><option value="">Escolha…</option>${Object.entries(WOD_FORMATS).map(([k, l]) => `<option value="${k}"${(w ? wodFmt(w) : '') === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="f">Score (como mede)<select name="score_type">${Object.entries(SCORE_TYPES).map(([k, l]) => `<option value="${k}"${(w && wodFmt(w) === 'wod' ? 'feito' : w?.score_type) === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label></div>
       <label class="f">Treino em<select name="team_size">${Object.entries(TEAM).map(([k, l]) => `<option value="${k}"${String(w?.team_size || 1) === k ? ' selected' : ''}>${k === '1' ? '🙋 ' : '👥 '}${l}${k === '7' ? ' (7 ou mais)' : ''}</option>`).join('')}</select></label>
@@ -4634,6 +4636,7 @@ const ACT = {
 const CHANGE = {
   trialday: el => { const sel = el.form?.querySelector('[name=time]'); if (sel && el.value) sel.innerHTML = trialTimes(el.value, sel.value); },
   trialsrc: el => { const r = el.form?.querySelector('.trial-ref'); if (r) r.hidden = el.value !== 'indicacao'; },
+    wodrep: el => { const w = S.wods.find(x => x.id === el.value); if (w) sheetWod(null, w); },
     wodfmt: el => { const sc = FMT_SCORE[el.value], sel = el.form?.querySelector('[name=score_type]'); if (sc && sel) sel.value = sc; },
   compdate: el => { const fut = el.value > todayStr(); document.querySelectorAll('.comp-res').forEach(x => { x.hidden = fut; }); document.querySelectorAll('.comp-fut').forEach(x => { x.hidden = !fut; });
     const b = $('#comp-save'); if (b && !S.ctx?.comp) b.textContent = fut ? '🔥 Marcar próximo campeonato' : 'Registrar competição'; },
