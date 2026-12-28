@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 198;
+const APP_VERSION = 199;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2408,21 +2408,35 @@ const WA_CATS = [
 const WA_WARM = /\b(?:aquecimento|warm ?up|mobilidade)\b/, WA_MAIN = /\b(?:wod|treino principal|for ?time|amrap|emom|tabat\w*|hohoho)\b/;
 const WA_MULT = /(?:^|\s)(\d{1,2}) ?(?:rounds?|x|vezes|series)\b/, WA_RESET = /^_{3,}|^-{3,}/;
 /** Lê o texto do treino linha a linha (sem o aquecimento) e diz quais movimentos apareceram e quantos metros de corrida/remo/bike. */
+const WA_NOREPS = new Set(['cardio', 'pernas|Cadeirinha', 'core|Prancha', 'forca|Farmer carry']);
+/** Movimentos (e o segmento de texto) que aparecem num pedaço da linha. */
+function waMatch(s) {
+  const out = [];
+  for (const [ck, , , subs] of WA_CATS) {
+    let t = ' ' + s + ' ';
+    for (const [lab, re] of subs) if (re.test(t)) { out.push(ck + '|' + lab); t = t.replace(new RegExp(re.source, 'g'), ' '); }
+  }
+  return out;
+}
 function wodMoves(w) {
-  const lines = String(w.description || '').split(/\n/), hit = {}, dist = { Corrida: 0, Remo: 0, Bike: 0, Ski: 0 };
-  let warm = false, mult = 1, item = false;
+  const lines = String(w.description || '').split(/\n/), hit = {}, dist = { Corrida: 0, Remo: 0, Bike: 0, Ski: 0 }, reps = {};
+  let warm = false, mult = 1, item = false, scheme = 0;
   for (const raw of lines) {
-    const s = normTxt(raw); if (!s) { if (item) { mult = 1; item = false; } continue; }
-    if (WA_WARM.test(s)) { warm = !WA_MAIN.test(s); mult = 1; continue; }
-    if (WA_MAIN.test(s) || WA_RESET.test(raw.trim())) { warm = false; mult = 1; }
+    const s = normTxt(raw); if (!s) { if (item) { mult = 1; scheme = 0; item = false; } continue; }
+    if (WA_WARM.test(s)) { warm = !WA_MAIN.test(s); mult = 1; scheme = 0; continue; }
+    if (WA_MAIN.test(s) || WA_RESET.test(raw.trim())) { warm = false; mult = 1; scheme = 0; }
     if (warm) continue;
-    const m = s.match(WA_MULT); if (m) { mult = Math.max(1, +m[1]); item = false; } else if (/^\d+(?: \d+){2,}$/.test(s)) { mult = 1; item = false; } else item = true;
-    for (const [ck, , , subs] of WA_CATS) {
-      let t = ' ' + s + ' ';
-      for (const [lab, re] of subs) {
-        if (re.test(t)) { (hit[ck + '|' + lab] ||= []).push(raw.trim()); t = t.replace(new RegExp(re.source, 'g'), ' '); }
-      }
-    }
+    const m = s.match(WA_MULT), sc = raw.match(/^\s*\d+(?:\s*[-–]\s*\d+)+/);
+    if (m) { mult = Math.max(1, +m[1]); scheme = 0; item = false; }
+    else if (sc) { scheme = sc[0].split(/[-–]/).reduce((a, x) => a + (+x || 0), 0); mult = 1; item = false; }
+    else item = true;
+    waMatch(s).forEach(k => (hit[k] ||= []).push(raw.trim()));
+    // repetições: número no começo do pedaço (ou o esquema 21-15-9 do bloco) × rounds
+    if (!sc) raw.split('+').forEach(part => {
+      const ns = normTxt(part.replace(/^[\s•*·\-–]*(?:min(?:uto)?\s*\d+\s*[:\-–]\s*)/i, ''));
+      const lm = ns.match(/^(\d+)(?!(?:m|km|min|mim|s|seg|kg|cal|lb)\b)(?! (?:km|min|mim|seg|kg|cal|lb)\b)\b/), n = lm ? +lm[1] : scheme;
+      if (n > 0 && n <= 1000) waMatch(ns).filter(k => !WA_NOREPS.has(k) && !WA_NOREPS.has(k.split('|')[0])).forEach(k => { reps[k] = (reps[k] || 0) + n * mult; });
+    });
     const dm = raw.toLowerCase().match(/(\d+(?:[.,]\d+)?)\s*(km|m)\b/);
     if (dm) {
       let v = Number(dm[1].replace(/\.(\d{3})$/, '$1').replace(',', '.')); if (dm[2] === 'km') v *= 1000;
@@ -2430,7 +2444,7 @@ function wodMoves(w) {
       if (k && v >= 50 && v <= 42195) { dist[k] += v * mult; const hk = 'cardio|' + k; if (!(hit[hk] ||= []).includes(raw.trim())) hit[hk].push(raw.trim()); }
     }
   }
-  return { hit, dist };
+  return { hit, dist, reps };
 }
 const waCache = new Map();
 /** Movimentos do treino; treino sem texto reconhecível (ex.: "Replay Murph") usa o treino igual de antes. */
@@ -2459,6 +2473,7 @@ function wodStatsView() {
   const { label, an } = waPeriod(), n = an.length, off = S.waOff || 0;
   const has = (x, ck) => Object.keys(x.hit).some(k => k.startsWith(ck + '|'));
   const dist = k => an.reduce((a, x) => a + (x.dist[k] || 0), 0);
+  const reps = k => an.reduce((a, x) => a + (x.reps?.[k] || 0), 0), num = v => v.toLocaleString('pt-BR');
   let h = `<div class="row"><h1 class="h1">Análise dos treinos</h1></div>
     <p class="sub">Quais movimentos apareceram nos treinos que você montou. Toque num movimento para ver em quais treinos ele caiu.</p>
     ${seg('waPer', [['sem', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']])}
@@ -2468,23 +2483,25 @@ function wodStatsView() {
     <div class="stat"><div class="num">${an.filter(x => has(x, 'lpo')).length}</div><div class="small">🏋️ com LPO</div></div>
     <div class="stat"><div class="num">${dist('Corrida') ? kmTxt(dist('Corrida')) : '0'}</div><div class="small">🏃 de corrida</div></div>
     <div class="stat"><div class="num">${dist('Remo') ? kmTxt(dist('Remo')) : '0'}</div><div class="small">🚣 de remo</div></div></div>`;
+  const vol = WA_CATS.flatMap(([ck, ic, , subs]) => subs.map(([lab]) => [ck + '|' + lab, ic, lab, reps(ck + '|' + lab)])).filter(r => r[3]).sort((a, b) => b[3] - a[3]);
+  if (vol.length) h += `<div class="group">🔢 Repetições ${S.waPer === 'sem' ? 'na semana' : S.waPer === 'mes' ? 'no mês' : 'no ano'}</div><div class="kcard wa-card">${vol.slice(0, S.waAll ? 99 : 10).map(([k, ic, lab, v]) => `<button class="wa-row wa-vol" data-act="wa-mov" data-k="${esc(k)}"><span>${ic} ${esc(lab)}</span>${meter(v, vol[0][3], 'var(--gold)')}<b>${num(v)}</b></button>`).join('')}${vol.length > 10 ? `<button class="link" data-act="set" data-k="waAll" data-v="${S.waAll ? '' : '1'}" style="padding:8px 0">${S.waAll ? 'Mostrar menos' : `Ver todos (${vol.length})`}</button>` : ''}</div>`;
   for (const [ck, ic, name, subs] of WA_CATS) {
     const rows = subs.map(([lab]) => [lab, an.filter(x => x.hit[ck + '|' + lab]).length]).filter(r => r[1]).sort((a, b) => b[1] - a[1]);
     const nc = an.filter(x => has(x, ck)).length;
     h += `<div class="group">${ic} ${esc(name)} <span class="muted small">· em ${nc} de ${plural(n, 'treino')}</span></div>`;
     h += rows.length ? `<div class="kcard wa-card">${rows.map(([lab, c]) => { const d = ck === 'cardio' ? dist(lab) : 0;
-      return `<button class="wa-row" data-act="wa-mov" data-k="${esc(ck + '|' + lab)}"><span>${esc(lab)}${d ? ` <small class="muted">· ${kmTxt(d)}</small>` : ''}</span>${meter(c, n, 'var(--blue)')}<b>${c}×</b></button>`; }).join('')}</div>`
+      const rp = reps(ck + '|' + lab); return `<button class="wa-row" data-act="wa-mov" data-k="${esc(ck + '|' + lab)}"><span>${esc(lab)}${d ? ` <small class="muted">· ${kmTxt(d)}</small>` : rp ? ` <small class="muted">· ${num(rp)} reps</small>` : ''}</span>${meter(c, n, 'var(--blue)')}<b>${c}×</b></button>`; }).join('')}</div>`
       : `<div class="kcard wa-card"><span class="small muted">Não apareceu neste período.</span></div>`;
   }
   const none = an.filter(x => !Object.keys(x.hit).length);
   if (none.length) h += `<div class="group">❔ Treinos sem movimento reconhecido</div><div class="list">${none.map(x => `<button class="card" data-act="open-wod" data-id="${esc(x.w.id)}"><div class="card-main"><div class="card-t">${esc(x.w.title || 'Treino')}</div><div class="card-s">${fmtShort(x.w.date)}${x.w.photo_url && !x.w.description ? ' · só foto' : ''}</div></div>›</button>`).join('')}</div>`;
-  h += `<p class="small muted" style="margin-top:14px">O app lê o texto de cada treino, sem o aquecimento, e conta em quantos treinos cada movimento apareceu. As distâncias são aproximadas: multiplica pelos rounds quando está escrito (ex.: 4 rounds de 1 km = 4 km). Treino só com foto não entra. Se um treino repetido não tem texto (ex.: "Replay Murph"), usa o texto da vez anterior.</p>`;
+  h += `<p class="small muted" style="margin-top:14px">O app lê o texto de cada treino, sem o aquecimento, e conta em quantos treinos cada movimento apareceu. As repetições e distâncias são aproximadas: usa o número escrito antes do movimento (ou o 21-15-9 do bloco) e multiplica pelos rounds quando está escrito (ex.: 4 rounds de 30 wall balls = 120; 4 rounds de 1 km = 4 km). AMRAP, "máximo de" e tabata não têm número fixo, então não entram nas repetições. Treino só com foto não entra. Se um treino repetido não tem texto (ex.: "Replay Murph"), usa o texto da vez anterior.</p>`;
   return h;
 }
 function sheetWaMov(key) {
   const [ck, lab] = key.split('|'), cat = WA_CATS.find(c => c[0] === ck), { label, an } = waPeriod(), xs = an.filter(x => x.hit[key]);
   openSheet(`${sheetHead(`${cat[1]} ${esc(lab)}`, `${esc(label)} · ${plural(xs.length, 'treino')}`)}
-    <div class="list">${xs.map(x => `<button class="card" data-act="wa-open" data-id="${esc(x.w.id)}"><div class="card-main"><div class="card-t">${esc(WEEKDAYS[weekdayOf(x.w.date)])} ${fmtShort(x.w.date).slice(0, 5)} · ${esc(x.w.title || 'Treino')}${x.dist[lab] ? ` · ${kmTxt(x.dist[lab])}` : ''}</div><div class="card-s">${x.hit[key].slice(0, 4).map(esc).join('<br>')}${x.hit[key].length > 4 ? '<br>…' : ''}${x.from ? `<br><i>(texto do treino de ${fmtShort(x.from.date).slice(0, 5)})</i>` : ''}</div></div>›</button>`).join('')}</div>`);
+    <div class="list">${xs.map(x => `<button class="card" data-act="wa-open" data-id="${esc(x.w.id)}"><div class="card-main"><div class="card-t">${esc(WEEKDAYS[weekdayOf(x.w.date)])} ${fmtShort(x.w.date).slice(0, 5)} · ${esc(x.w.title || 'Treino')}${x.dist[lab] ? ` · ${kmTxt(x.dist[lab])}` : x.reps?.[key] ? ` · ${x.reps[key]} reps` : ''}</div><div class="card-s">${x.hit[key].slice(0, 4).map(esc).join('<br>')}${x.hit[key].length > 4 ? '<br>…' : ''}${x.from ? `<br><i>(texto do treino de ${fmtShort(x.from.date).slice(0, 5)})</i>` : ''}</div></div>›</button>`).join('')}</div>`);
 }
 function compareBox(w, mid) {
   const hist = sameHistory(w, mid); if (hist.length < 2 && !(hist.length === 1 && hist[0].w.id !== w.id)) return '';
