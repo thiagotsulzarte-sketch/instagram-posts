@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 213;
+const APP_VERSION = 214;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3864,7 +3864,7 @@ const numStr = v => v == null || v === '' ? '' : String(v).replace('.', ',');
 function loadFields(o) {
   const rm1 = rm1Of(o.memberId, o.movId), kind = o.kind || 'rm';
   const load = o.load != null ? o.load : (o.pct && rm1 ? roundLoad(rm1 * o.pct / 100) : null);
-  let h = `<div id="lf" data-rm1="${rm1 || ''}">`;
+  let h = `<div id="lf" data-rm1="${rm1 || ''}"${movById(o.movId)?.category === 'Halteres e Kettlebell' ? ' data-nopct="1"' : ''}>`;
   if (o.locked) h += `<input type="hidden" name="kind" value="${kind}"><input type="hidden" name="rm_reps" value="${o.rm_reps || 1}"><input type="hidden" name="pct" value="${o.pct || ''}">`;
   else h += `<div class="flabel">Tipo de PR</div><div class="chips">${radio('kind', 'rm', kind === 'rm', 'RM · carga máxima')}${radio('kind', 'reps', kind === 'reps', 'Máx. repetições')}</div>`;
   h += `<div id="k-rm"${kind === 'rm' ? '' : ' hidden'}>`;
@@ -4725,7 +4725,7 @@ const CHANGE = {
     if (el.name === 'pct' && $('#lf')) {
       const rm1 = Number($('#lf').dataset.rm1) || null, pct = parseInt(el.value, 10) || null, inp = $('[name=load]');
       if (pct && rm1) inp.value = numStr(roundLoad(rm1 * pct / 100));
-      $('#pctinfo').innerHTML = pctInfo(rm1, pct, Number(String(inp.value).replace(',', '.')) || null);
+      if (!$('#lf')?.dataset.nopct) $('#pctinfo').innerHTML = pctInfo(rm1, pct, Number(String(inp.value).replace(',', '.')) || null);
     }
   }
 };
@@ -5005,7 +5005,7 @@ document.addEventListener('input', e => {
   if (e.target.dataset?.input !== 'load' || !$('#lf')) return;
   const rm1 = Number($('#lf').dataset.rm1) || null, load = Number(String(e.target.value).replace(',', '.')) || null;
   const pct = parseInt(document.querySelector('[name=pct]:checked')?.value || document.querySelector('input[name=pct]')?.value, 10) || null;
-  $('#pctinfo').innerHTML = pctInfo(rm1, load && rm1 && pct && Math.abs(roundLoad(rm1 * pct / 100) - load) < 0.01 ? pct : null, load);
+  if (!$('#lf')?.dataset.nopct) $('#pctinfo').innerHTML = pctInfo(rm1, load && rm1 && pct && Math.abs(roundLoad(rm1 * pct / 100) - load) < 0.01 ? pct : null, load);
 });
 document.addEventListener('submit', e => {
   const f = e.target; e.preventDefault();
