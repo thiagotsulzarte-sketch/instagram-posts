@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 216;
+const APP_VERSION = 217;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4314,10 +4314,21 @@ function inviteText(m) {
   return `Oi, ${firstName(m.name)}! Seu acesso ao ${GYM} PRs:\n${url}\n\n1. Toque em "Primeiro acesso"\n2. E-mail: ${m.email}\n3. Crie sua senha\n4. Código: ${m.invite_code}`;
 }
 /** Coach: todos os scores do aluno, com editar e excluir. */
-function sheetScoresOf(mid) {
+function gapsOf(mid) {
+  const mine = S.wod_results.filter(r => r.member_id === mid).map(r => ({ r, w: wodById(r.wod_id) })).filter(x => x.w), ob = obsTemas(mine), nm = esc(fName(memById(mid)?.name));
+  if (!ob.temas.length && !ob.dor.length) return `<div class="empty">${ob.total ? `As observações de ${nm} ainda não apontam algo para melhorar.` : `${nm} ainda não escreveu observações nos scores. Quando escrever (ex.: "senti as pernas fracas"), as dicas aparecem aqui.`}</div>`;
+  return `<p class="small muted" style="margin:0 0 8px">O que ${nm} vê em <b>Meu progresso</b>, a partir das observações que escreve nos scores. Use para montar um plano para ele(a).</p>
+    ${ob.dor.length ? `<div class="kcard wa-sug" style="margin-bottom:10px"><p>🩹 <b>Citou dor em ${plural(ob.dor.length, 'treino')}</b> (última em ${fmtShort(ob.dor[0].w.date)}): “${esc(String(ob.dor[0].r.notes).slice(0, 120))}”</p></div>` : ''}
+    <div class="list">${ob.temas.map((tm, i) => `<details class="kcard obs-tip"${i ? '' : ' open'}><summary><b>${tm.ic} ${esc(tm.name)}</b><span class="small muted"> · citado em ${plural(tm.hits.length, 'treino')}</span></summary>
+      ${tm.hits.slice(0, 3).map(h => `<p class="small muted" style="margin:6px 0">${fmtShort(h.w.date)} · ${esc(h.w.title)}: “${esc(String(h.r.notes).slice(0, 120))}”</p>`).join('')}
+      <div class="small" style="font-weight:700;margin:8px 0 4px">💡 Sugestões que o aluno vê</div><ul class="obs-ul">${tm.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>`).join('')}</div>`;
+}
+function sheetScoresOf(mid, tab) {
   const m = memById(mid), xs = S.wod_results.filter(r => r.member_id === mid).map(r => ({ r, w: wodById(r.wod_id) })).filter(x => x.w).sort((a, b) => b.w.date.localeCompare(a.w.date));
+  const tb = (v, l) => `<button class="${(tab || '') === v ? 'on' : ''}" data-act="scores-of" data-id="${esc(mid)}" data-tab="${v}">${l}</button>`;
   openSheet(`${sheetHead('📝 Scores de ' + esc(fName(m?.name)), plural(xs.length, 'treino'))}
-    ${xs.length ? `<div class="list">${xs.map(({ r, w }) => { const sc = wodScore(w, r); return `<div class="card"><div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${fmtShort(w.date)} · <b>${esc(sc.v)}</b> ${esc(sc.u)}${score2Txt(w, r) ? ' · ' + esc(score2Txt(w, r)) : ''}${w.score_type === 'feito' ? '' : ' · ' + (r.rx ? 'RX' : 'Scaled')}</div></div>
+    <div class="seg" style="margin-bottom:12px">${tb('', '📝 Scores')}${tb('gaps', '💡 Pontos a melhorar')}</div>
+    ${tab === 'gaps' ? gapsOf(mid) : xs.length ? `<div class="list">${xs.map(({ r, w }) => { const sc = wodScore(w, r); return `<div class="card"><div class="card-main"><div class="card-t">${esc(w.title)}</div><div class="card-s">${fmtShort(w.date)} · <b>${esc(sc.v)}</b> ${esc(sc.u)}${score2Txt(w, r) ? ' · ' + esc(score2Txt(w, r)) : ''}${w.score_type === 'feito' ? '' : ' · ' + (r.rx ? 'RX' : 'Scaled')}</div></div>
       <div class="card-v row" style="gap:6px"><button class="btn sm ghost" data-act="edit-wod-result" data-id="${esc(r.id)}">✏️ Editar</button><button class="btn sm ghost" style="color:#ff6b5e" data-act="del-wod-score" data-id="${esc(r.id)}" data-back="${esc(mid)}">🗑</button></div></div>`; }).join('')}</div>`
       : '<div class="empty">Este aluno ainda não lançou score.</div>'}`, {});
 }
@@ -4686,7 +4697,7 @@ const ACT = {
   'del-wod-score': el => guard(async () => { const r = S.wod_results.find(x => x.id === el.dataset.id); if (!r) return;
     if (!confirm(`Excluir o score de ${memById(r.member_id)?.name || 'aluno'}?`)) return;
     await DB.remove('wod_results', r.id); await refresh(); if (el.dataset.back) sheetScoresOf(el.dataset.back); toast('Score excluído'); }),
-  'scores-of': el => sheetScoresOf(el.dataset.id),
+  'scores-of': el => sheetScoresOf(el.dataset.id, el.dataset.tab || ''),
   'del-wod-result': () => guard(async () => {
     if (!confirm('Apagar este score?')) return;
     await DB.remove('wod_results', S.ctx.existing.id); closeSheet(); await refresh(); toast('Score apagado');
