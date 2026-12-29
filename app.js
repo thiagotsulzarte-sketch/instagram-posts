@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 220;
+const APP_VERSION = 221;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2609,7 +2609,7 @@ function wodStatsView() {
   // grupos musculares
   // estímulo = quantos movimentos trabalharam o músculo, somando os treinos; comparado com o músculo mais trabalhado
   const mgs = waMgs(an);
-  h += `<div class="group">💪 Grupos musculares</div><div class="kcard wa-card">${[['cima', '🙆 Parte de cima'], ['centro', '🧘 Centro do corpo'], ['pernas', '🦵 Pernas']].map(([pt, tl]) => `<div class="wa-mg-h">${tl}</div>${mgs.filter(m => m.part === pt).map(m => `<button class="wa-row" data-act="wa-mus" data-k="${m.k}"><span>${esc(m.name)}</span><span class="wa-bar"><i class="wa-fill ${m.st[0]}" style="width:${Math.max(2, m.pc)}%"></i></span><b>${pill(m.st[0], m.st[1])}</b><small class="muted wa-sub">${plural(m.v, 'movimento')} em ${m.c} de ${plural(n, 'treino')}${m.need > 0 ? ` · <span style="color:var(--up)">+${m.need} para ficar Bem</span>` : ''}</small></button>`).join('')}`).join('')}
+  h += `<div class="group">💪 Grupos musculares</div><div class="kcard wa-card">${[['cima', '🙆 Parte de cima'], ['centro', '🧘 Centro do corpo'], ['pernas', '🦵 Pernas']].map(([pt, tl]) => `<div class="wa-mg-h">${tl}</div>${mgs.filter(m => m.part === pt).map(m => `<button class="wa-row" data-act="wa-mus" data-k="${m.k}"><span>${esc(m.name)}</span><span class="wa-bar"><i class="wa-fill ${m.st[0]}" style="width:${Math.max(2, m.pc)}%"></i></span><b>${pill(m.st[0], m.st[1])}</b><small class="muted wa-sub">${plural(m.v, 'movimento')} em ${m.c} de ${plural(n, 'treino')}${m.need > 0 ? ` · <span style="color:var(--up)">+${plural(m.need, 'movimento')} para ficar Bem</span>` : ''}</small></button>`).join('')}`).join('')}
     <p class="small muted" style="margin:6px 0 4px">Soma quantos movimentos trabalharam cada músculo (contando os músculos principais) e compara com o mais trabalhado do período: <b>Pouco</b> = menos de 35% dele, <b>Bem</b> = 35% a 70%, <b>Muito</b> = 70% ou mais. Corrida e remo ficam de fora (são condicionamento).</p></div>`;
   // 2) sugestões do coach
   const sug = [], P = Object.fromEntries(pats.map(p => [p.k, p]));
