@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 219;
+const APP_VERSION = 220;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2516,7 +2516,7 @@ const waPats = an => { const n = an.length || 1; return WA_PAT.map(([k, ic, name
 /** estímulo = quantos movimentos trabalharam o músculo, somando os treinos; comparado com o músculo mais trabalhado */
 const waMgs = an => { const mg0 = WA_MG.map(([k, name, part]) => ({ k, name, part, c: an.filter(x => waMusHit(x, k)).length, v: an.reduce((a, x) => a + Object.keys(x.hit).filter(h => waMusOf(h).includes(k)).length, 0) }));
   const vmax = Math.max(1, ...mg0.map(m => m.v));
-  return mg0.map(m => { const pc = Math.round(m.v / vmax * 100); return { ...m, pc, st: pc >= 70 ? ['gold', 'Muito'] : pc >= 35 ? ['up', 'Bem'] : m.v ? ['down', 'Pouco'] : ['down', 'Nada'] }; }); };
+  return mg0.map(m => { const pc = Math.round(m.v / vmax * 100); return { ...m, pc, need: pc < 35 ? Math.ceil(vmax * 0.35) - m.v : 0, st: pc >= 70 ? ['gold', 'Muito'] : pc >= 35 ? ['up', 'Bem'] : m.v ? ['down', 'Pouco'] : ['down', 'Nada'] }; }); };
 const waLow = x => x.toLowerCase().replace(/\blpo\b/, 'LPO');
 /* Prevenção: articulações/músculos muito exigidos nos treinos que quase não tiveram ativação ou mobilidade no aquecimento. */
 const WA_PREV = [
@@ -2609,8 +2609,8 @@ function wodStatsView() {
   // grupos musculares
   // estímulo = quantos movimentos trabalharam o músculo, somando os treinos; comparado com o músculo mais trabalhado
   const mgs = waMgs(an);
-  h += `<div class="group">💪 Grupos musculares</div><div class="kcard wa-card">${[['cima', '🙆 Parte de cima'], ['centro', '🧘 Centro do corpo'], ['pernas', '🦵 Pernas']].map(([pt, tl]) => `<div class="wa-mg-h">${tl}</div>${mgs.filter(m => m.part === pt).map(m => `<button class="wa-row" data-act="wa-mus" data-k="${m.k}"><span>${esc(m.name)}</span><span class="wa-bar"><i class="wa-fill ${m.st[0]}" style="width:${Math.max(2, m.pc)}%"></i></span><b>${pill(m.st[0], m.st[1])}</b><small class="muted wa-sub">${plural(m.v, 'movimento')} em ${m.c} de ${plural(n, 'treino')}</small></button>`).join('')}`).join('')}
-    <p class="small muted" style="margin:6px 0 4px">Soma quantos movimentos trabalharam cada músculo (contando os músculos principais) e compara com o mais trabalhado do período. Corrida, remo e bike ficam de fora (são condicionamento).</p></div>`;
+  h += `<div class="group">💪 Grupos musculares</div><div class="kcard wa-card">${[['cima', '🙆 Parte de cima'], ['centro', '🧘 Centro do corpo'], ['pernas', '🦵 Pernas']].map(([pt, tl]) => `<div class="wa-mg-h">${tl}</div>${mgs.filter(m => m.part === pt).map(m => `<button class="wa-row" data-act="wa-mus" data-k="${m.k}"><span>${esc(m.name)}</span><span class="wa-bar"><i class="wa-fill ${m.st[0]}" style="width:${Math.max(2, m.pc)}%"></i></span><b>${pill(m.st[0], m.st[1])}</b><small class="muted wa-sub">${plural(m.v, 'movimento')} em ${m.c} de ${plural(n, 'treino')}${m.need > 0 ? ` · <span style="color:var(--up)">+${m.need} para ficar Bem</span>` : ''}</small></button>`).join('')}`).join('')}
+    <p class="small muted" style="margin:6px 0 4px">Soma quantos movimentos trabalharam cada músculo (contando os músculos principais) e compara com o mais trabalhado do período: <b>Pouco</b> = menos de 35% dele, <b>Bem</b> = 35% a 70%, <b>Muito</b> = 70% ou mais. Corrida e remo ficam de fora (são condicionamento).</p></div>`;
   // 2) sugestões do coach
   const sug = [], P = Object.fromEntries(pats.map(p => [p.k, p]));
   pats.filter(p => p.st[1] === 'Não teve' || p.st[1] === 'Pouco').sort((a, b) => (a.pc - a.lo) - (b.pc - b.lo)).forEach(p => sug.push(`${p.ic} <b>${p.st[1] === 'Não teve' ? `Faltou ${p.name.toLowerCase()}` : `Pouco ${p.name.toLowerCase()}`}</b> ${perTxt}: inclua ${p.tip}.`));
@@ -2669,6 +2669,8 @@ function sheetWaMus(mg) {
   const [, name] = WA_MG.find(m => m[0] === mg), { label, an } = waPeriod();
   const ks = WA_CATS.flatMap(([ck, , , subs]) => subs.map(([lab]) => ck + '|' + lab)).filter(k => waMusOf(k).includes(mg)).map(k => ({ k, t: an.filter(x => x.hit[k]).length })).filter(x => x.t).sort((a, b) => b.t - a.t);
   openSheet(`${sheetHead(`💪 ${esc(name)}`, `${esc(label)} · em ${plural(an.filter(x => waMusHit(x, mg)).length, 'treino')}`)}
+    ${(() => { const m = waMgs(an).find(x => x.k === mg); if (!m?.need) return ''; const ds = an.map(x => x.w.date).sort(), wk = ds.length ? Math.max(1, (daysSince(ds[0]) - daysSince(ds[ds.length - 1]) + 1) / 7) : 1;
+      return `<div class="kcard wa-sug" style="margin-bottom:10px"><p>🎯 <b>Faltam ${plural(m.need, 'movimento')} para ficar Bem</b> (${m.v} de ${m.v + m.need}).${wk >= 2 ? ` Mais ou menos ${plural(Math.ceil(m.need / wk), 'movimento')} a mais por semana.` : ''}${WA_MG_TIP[mg] ? ` Ideia: ${esc(WA_MG_TIP[mg])}.` : ''}</p></div>`; })()}
     ${ks.length ? `<div class="small muted" style="margin-bottom:8px">Movimentos que trabalharam ${esc(name.toLowerCase())}:</div><div class="list">${ks.map(x => { const [ic, lab] = waLab(x.k); return `<button class="card" data-act="wa-mov" data-k="${esc(x.k)}"><div class="card-main"><div class="card-t">${ic} ${esc(lab)}</div><div class="card-s">em ${plural(x.t, 'treino')}</div></div>›</button>`; }).join('')}</div>` : `<div class="empty">Nenhum movimento para ${esc(name.toLowerCase())} neste período.${WA_MG_TIP[mg] ? `<br><span class="small">Ideias: ${esc(WA_MG_TIP[mg])}.</span>` : ''}</div>`}`);
 }
 function sheetWaMov(key) {
