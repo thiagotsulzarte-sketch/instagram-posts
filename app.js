@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 217;
+const APP_VERSION = 218;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4005,6 +4005,7 @@ function sheetWodResult(w, memberId, existing) {
   const partners = String(existing?.partners || '').split(/\s*(?:,| e )\s*/).filter(Boolean);
   openSheet(`${sheetHead(esc(w.title), `${fmtDate(w.date)}${wodKind(w) ? ' · ' + esc(wodKind(w)) : ''}${w.cap_minutes ? ' · cap ' + esc(w.cap_minutes) + ' min' : ''}`)}
     ${w.description ? `<div class="invite small" style="white-space:pre-wrap;color:var(--ink)">${esc(w.description)}</div>` : ''}${wodPhoto(w)}
+    ${admin && mid && mid !== S.me?.id ? `<div class="row" style="gap:8px;margin:0 0 10px"><button type="button" class="btn sm ghost" data-act="scores-of" data-id="${esc(mid)}">📝 Todos os scores</button><button type="button" class="btn sm ghost" data-act="scores-of" data-id="${esc(mid)}" data-tab="gaps">💡 Pontos a melhorar</button></div>` : ''}
     ${mid && w.score_type !== 'feito' ? compareBox(w, mid) : ''}
     ${w.score_type === 'feito' ? '<p class="small muted" style="margin:0 0 10px">Treino sem score: é só marcar que fez. 💪</p>' : ''}
     ${!admin ? `<p class="small muted" style="margin:0 0 10px">⏰ Dá para lançar até ${deadlineTxt(w)}.</p>` : ''}
@@ -4376,6 +4377,7 @@ function sheetMember(m) {
       <div class="row" data-act="ach-of" data-id="${esc(m.id)}"><span>🏅 Conquistas</span><b>${S.achievements.filter(a => a.member_id === m.id).length} ›</b></div>
       ${chActive().length ? (() => { const p = monthBoard().by.get(m.id); return `<div class="row" data-act="ch-board"><span>🎯 Desafios do mês</span><b>${p ? p.done : 0}/${monthBoard().n}${p?.t ? ' ' + p.t[1] + ' ' + p.t[2] : ''} ›</b></div>`; })() : ''}
       <div class="row" data-act="scores-of" data-id="${esc(m.id)}"><span>📝 Scores dos treinos</span><b>${S.wod_results.filter(r => r.member_id === m.id).length} ›</b></div>
+      <div class="row" data-act="scores-of" data-id="${esc(m.id)}" data-tab="gaps"><span>💡 Pontos a melhorar</span><b>${obsTemas(S.wod_results.filter(r => r.member_id === m.id).map(r => ({ r, w: wodById(r.wod_id) })).filter(x => x.w)).temas.length} ›</b></div>
       <div class="row"><span>🏋️ Treinos no ano</span><b>${f.days.filter(d => d.startsWith(t.slice(0, 4))).length}</b></div>
       ${feels.length ? `<div class="row"><span>😊 Como tem se sentido</span><b>${feels.map(x => FEEL[x.r.feel][0]).join(' ')}</b></div>` : ''}
       ${m.phone ? `<div class="row"><span>📞 WhatsApp</span><b>${esc(m.phone)}</b></div>` : ''}
