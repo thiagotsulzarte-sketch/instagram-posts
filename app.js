@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 215;
+const APP_VERSION = 216;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2483,18 +2483,18 @@ const WA_PAT = [
   ['quadril', '🍑', 'Posterior (quadril)', 30, 55, ['pernas|Stiff / levantamento terra', 'pernas|Kettlebell swing', 'pernas|Elevação pélvica', 'forca|SDHP'], 'deadlift, KB swing ou stiff: equilibra o tanto de agachamento e fortalece a lombar'],
   ['uni', '🚶', 'Unilateral (uma perna)', 15, 40, ['pernas|Afundo / avanço / lunge', 'pernas|Búlgaro', 'pernas|Box jump / subida na caixa', 'agacha|Pistol'], 'lunge, step-up ou búlgaro: corrige diferença entre as pernas'],
   ['cima', '🙌', 'Empurrar acima da cabeça', 30, 55, ['gin|HSPU', 'forca|Shoulder press', 'forca|Push press', 'lpo|Jerk / push jerk', 'lpo|Clean & jerk', 'lpo|Shoulder to overhead', 'agacha|Thruster', 'forca|Devil press'], 'push press, strict press ou HSPU'],
-  ['frente', '🫸', 'Empurrar à frente', 15, 40, ['gin|Flexão / push-up', 'forca|Supino', 'gin|Dips na paralela', 'gin|Dips no banco'], 'flexão (e variações), floor press com halter ou dips no banco'],
-  ['puxar', '🧗', 'Puxar', 35, 60, ['gin|Pull-up', 'gin|Chest to bar', 'gin|Bar muscle-up', 'gin|Ring muscle-up', 'gin|Rope climb (corda)', 'forca|Remada', 'gin|TRX'], 'pull-up, remada com halter ou toes to bar: equilibra o tanto de empurrar'],
+  ['frente', '🫸', 'Empurrar à frente', 15, 40, ['gin|Flexão / push-up', 'forca|Supino', 'gin|Dips na paralela', 'gin|Dips no banco'], 'flexão (e variações), floor press com halter ou dips na paralela'],
+  ['puxar', '🧗', 'Puxar', 35, 60, ['gin|Pull-up', 'gin|Chest to bar', 'gin|Bar muscle-up', 'gin|Ring muscle-up', 'gin|Rope climb (corda)', 'forca|Remada', 'gin|TRX'], 'pull-up, remada com halter ou rope climb: equilibra o tanto de empurrar'],
   ['core', '🧘', 'Core', 30, 60, ['core|*', 'gin|Toes to bar'], 'toes to bar, abdominal, hollow ou prancha'],
   ['lpo', '🏋️', 'LPO (clean e snatch)', 30, 55, ['lpo|*'], 'técnica de clean ou snatch (power, hang) com carga leve a moderada'],
   ['cardio', '🏃', 'Cardio (corrida, remo, corda)', 40, 70, ['cardio|*', 'gin|Double under', 'gin|Single under'], 'corrida, remo ou double under: base aeróbica']];
 const waPatHas = (x, keys) => keys.some(k => k.endsWith('|*') ? Object.keys(x.hit).some(h => h.startsWith(k.slice(0, -1))) : x.hit[k]);
 /** Movimentos importantes que a gente deveria ver de vez em quando. */
-const WA_KEY = ['lpo|Snatch (arranco)', 'lpo|Clean', 'lpo|Power clean', 'lpo|Power snatch', 'lpo|Jerk / push jerk', 'agacha|Back squat', 'agacha|Front squat', 'agacha|Overhead squat', 'pernas|Stiff / levantamento terra', 'pernas|Kettlebell swing', 'forca|Push press', 'forca|Shoulder press', 'gin|HSPU', 'gin|Pull-up', 'gin|Toes to bar', 'gin|Chest to bar', 'gin|Bar muscle-up', 'gin|Double under', 'gin|Dips no banco', 'cardio|Remo', 'cardio|Corrida', 'pernas|Box jump / subida na caixa', 'pernas|Afundo / avanço / lunge'];
+const WA_KEY = ['lpo|Snatch (arranco)', 'lpo|Clean', 'lpo|Power clean', 'lpo|Power snatch', 'lpo|Jerk / push jerk', 'agacha|Back squat', 'agacha|Front squat', 'agacha|Overhead squat', 'pernas|Stiff / levantamento terra', 'pernas|Kettlebell swing', 'forca|Push press', 'forca|Shoulder press', 'gin|HSPU', 'gin|Pull-up', 'gin|Toes to bar', 'gin|Chest to bar', 'gin|Bar muscle-up', 'gin|Rope climb (corda)', 'gin|Double under', 'gin|Dips na paralela', 'cardio|Remo', 'cardio|Corrida', 'pernas|Box jump / subida na caixa', 'pernas|Afundo / avanço / lunge'];
 /* Grupos musculares principais de cada movimento (cardio fica de fora: é condicionamento). */
 const WA_MG = [['peito', 'Peito', 'cima'], ['costas', 'Costas', 'cima'], ['ombro', 'Ombros', 'cima'], ['biceps', 'Bíceps', 'cima'], ['triceps', 'Tríceps', 'cima'],
   ['core', 'Abdômen (core)', 'centro'], ['lombar', 'Lombar', 'centro'], ['gluteo', 'Glúteos', 'pernas'], ['quad', 'Quadríceps', 'pernas'], ['post', 'Posterior de coxa', 'pernas'], ['pant', 'Panturrilha', 'pernas']];
-const WA_MG_TIP = { peito: 'flexão, floor press com halter ou dips no banco', costas: 'pull-up ou remada com halter', ombro: 'push press, strict press ou HSPU', post: 'deadlift, stiff ou KB swing', lombar: 'deadlift, good morning ou superman', gluteo: 'elevação pélvica, deadlift ou swing', quad: 'front squat, back squat ou lunge', core: 'toes to bar, abdominal, hollow ou prancha', biceps: 'remada, pull-up ou rosca com halter', triceps: 'dips no banco ou tríceps com halter', pant: 'double under, box jump ou panturrilha' };
+const WA_MG_TIP = { peito: 'flexão, floor press com halter ou dips na paralela', costas: 'pull-up, remada com halter ou rope climb', ombro: 'push press, strict press ou HSPU', post: 'deadlift, stiff ou KB swing', lombar: 'deadlift, good morning ou superman', gluteo: 'elevação pélvica, deadlift ou swing', quad: 'front squat, back squat ou lunge', core: 'toes to bar, abdominal, hollow ou prancha', biceps: 'remada, pull-up ou rosca com halter', triceps: 'dips na paralela ou no banco, ou tríceps com halter', pant: 'double under, box jump ou panturrilha' };
 const LPO_MG = ['quad', 'gluteo', 'post', 'lombar', 'ombro'], SQ_MG = ['quad', 'gluteo'];
 const WA_MUS = {
   'lpo|Clean & jerk': [...LPO_MG, 'triceps'], 'lpo|Jerk / push jerk': ['ombro', 'triceps', 'quad'], 'lpo|Shoulder to overhead': ['ombro', 'triceps', 'quad'],
@@ -2560,7 +2560,7 @@ function sheetWaBrief() {
   const falta = [], muito = [];
   pats.filter(p => p.st[1] === 'Não teve' || p.st[1] === 'Pouco').sort((a, b) => (a.pc - a.lo) - (b.pc - b.lo)).forEach(p => falta.push(`${p.ic} <b>${p.st[1] === 'Não teve' ? 'Não teve' : 'Pouco'} ${waLow(p.name)}</b> (${p.c} de ${n} treinos). Ideia: ${p.tip}.`));
   const push = an.filter(x => waPatHas(x, P.cima.keys) || waPatHas(x, P.frente.keys)).length;
-  if (push >= 3 && push > 1.5 * Math.max(1, P.puxar.c)) falta.push(`⚖️ <b>Mais empurrar que puxar</b> (${push} × ${P.puxar.c} treinos): está devendo puxar. Ideia: pull-up ou remada com halter.`);
+  if (push >= 3 && push > 1.5 * Math.max(1, P.puxar.c)) falta.push(`⚖️ <b>Mais empurrar que puxar</b> (${push} × ${P.puxar.c} treinos): está devendo puxar. Ideia: pull-up, remada com halter ou rope climb.`);
   if (P.puxar.c >= 3 && P.puxar.c > 1.5 * Math.max(1, push)) falta.push(`⚖️ <b>Mais puxar que empurrar</b> (${P.puxar.c} × ${push} treinos): está devendo empurrar. Ideia: push press, flexão ou HSPU.`);
   if (P.agachar.c >= 3 && P.agachar.c > 2 * Math.max(1, P.quadril.c)) falta.push(`⚖️ <b>Mais agachar que posterior</b> (${P.agachar.c} × ${P.quadril.c} treinos). Ideia: deadlift, stiff ou KB swing.`);
   const mlow = mgs.filter(m => m.st[1] === 'Pouco' || m.st[1] === 'Nada');
@@ -2648,7 +2648,7 @@ function wodStatsView() {
     const miss1 = [];
     cats.slice().sort((a, b) => a.v - b.v).forEach(c => { const pc = c.v / ctot, gone = WA_KEY.filter(k => k.startsWith(c.ck + '|') && !times(k)).map(k => waLab(k)[1]);
       if (c.ck === 'cardio' && pc < fair * 0.6) miss1.push(`${c.name}: <b>só ${Math.round(pc * 100)}%</b>${dist('Corrida') ? ` (${kmTxt(dist('Corrida'))} de corrida)` : ''}. Correr e remar mais melhora o fôlego para todo o resto.`);
-      else if (pc < fair * 0.6) miss1.push(`${c.name}: <b>só ${Math.round(pc * 100)}%</b>. ${gone.length ? `Faltou ${esc(waJoin(gone.slice(0, 3)))}` : `Ideia: ${esc({ core: 'toes to bar, abdominal, hollow ou prancha', lpo: 'técnica de clean ou snatch', agacha: 'back squat, front squat ou wall ball', pernas: 'deadlift, KB swing ou lunge', gin: 'pull-up, HSPU, toes to bar ou double under', forca: 'push press, remada com halter ou devil press' }[c.ck] || '')}`}.`);
+      else if (pc < fair * 0.6) miss1.push(`${c.name}: <b>só ${Math.round(pc * 100)}%</b>. ${gone.length ? `Faltou ${esc(waJoin(gone.slice(0, 3)))}` : `Ideia: ${esc({ core: 'toes to bar, abdominal, hollow ou prancha', lpo: 'técnica de clean ou snatch', agacha: 'back squat, front squat ou wall ball', pernas: 'deadlift, KB swing ou lunge', gin: 'pull-up, HSPU, dips na paralela ou rope climb', forca: 'push press, remada com halter ou devil press' }[c.ck] || '')}`}.`);
       else if (gone.length) miss1.push(`${c.name}: faltou <b>${esc(waJoin(gone.slice(0, 3)))}</b>.`); });
     const MG7 = [['Peito', ['peito']], ['Costas', ['costas']], ['Ombros', ['ombro']], ['Braços', ['biceps', 'triceps']], ['Core e lombar', ['core', 'lombar']], ['Quadríceps e panturrilha', ['quad', 'pant']], ['Glúteos e posterior', ['gluteo', 'post']]];
     const mv = Object.fromEntries(mgs.map(m => [m.k, m.v]));
