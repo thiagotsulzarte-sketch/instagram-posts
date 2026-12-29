@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 218;
+const APP_VERSION = 219;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2915,7 +2915,7 @@ const dDiff = (a, b) => { const p = s => { const [y, m, d] = s.slice(0, 10).spli
 const plural = (n, s, p) => `${n} ${n === 1 ? s : (p || s + 's')}`;
 /** Recado para o aluno não esquecer do check-in (a partir de janeiro, sem check-in não entra na aula). */
 const ciDayTxt = d => d === todayStr() ? 'hoje' : d === addDays(-1) ? `ontem (${fmtShort(d).slice(0, 5)})` : `${WEEKDAYS[weekdayOf(d)].toLowerCase()} (${fmtShort(d).slice(0, 5)})`;
-const ciRemindText = (m, d) => `Oi, ${fName(m.name)}! Tudo bem? 💪\n\nVi que você veio treinar ${ciDayTxt(d)} sem o check-in no app. 📅\n\nNas próximas aulas, não esquece de fazer o check-in até 10 minutos antes do horário. A partir de janeiro, quem não fizer o check-in não vai poder entrar na aula, combinado? Assim o coach prepara tudo certinho para quem vem.\n\nQualquer dúvida, me chama! 😉`;
+const ciRemindText = (m, d) => `Oi, ${fName(m.name)}! Tudo bem? 💪\n\nVi que você veio treinar ${ciDayTxt(d)} sem o check-in no app. 📅\n\nNas próximas aulas, não esquece de fazer o check-in até 10 minutos antes do horário. A partir de janeiro, quem não fizer o check-in não vai poder entrar na aula, combinado? Assim o coach prepara tudo certinho para quem vem.\n\n📲 Link do app: ${location.origin + location.pathname}\nSe trocou de celular ou perdeu o atalho, abre o link e coloca na tela inicial (no iPhone: Compartilhar › Adicionar à Tela de Início; no Android: menu ⋮ › Adicionar à tela inicial).\n\nQualquer dúvida, me chama! 😉`;
 /** Escolher o dia em que o aluno veio sem check-in e abrir o WhatsApp com o recado. */
 function sheetCiRemind(m, d) {
   d = d || todayStr(); const ds = [0, -1, -2, -3].map(addDays);
