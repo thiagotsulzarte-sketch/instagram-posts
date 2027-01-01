@@ -53,7 +53,7 @@ Sequência das próximas provas (siga a ordem, veja a última no log; cada uma m
 3. Certo ou errado do box (afirmações; resposta CERTO ou ERRADO com explicação curta). Nível avançado.
 4. Prova de levantamento olímpico e força (snatch, clean, jerk, posições, nomes). Nível avançado. FEITO 23/12 (nível 5). Respostas longas cortam na lista: no máximo ~20 caracteres por resposta.
 5. Prova de ginástica (kipping, butterfly, toes to bar, HSPU, muscle-up na barra; sem argola). Nível avançado. FEITO 29/12 (nível 6).
-6. Prova nível Games (história, atletas, provas famosas: só fato com certeza absoluta).
+6. Prova nível Games (história, atletas, provas famosas: só fato com certeza absoluta). FEITO 01/01 (nível 7).
 Depois recomece com temas novos (siglas do box, kettlebell, HYROX em formato de pergunta) sempre no nível mais alto.
 Mantenha o que funcionou na de 06/12: 10 perguntas, 5 s cada com tique, gancho "Você acerta as 10?", coach falando em legenda, revelação com ding, final "Comenta quantas você acertou" + "Manda pra 3 amigos do box" + Seguir.
 Como fazer: copie o modelo de `modelo/jogos/` (`prova.html` para provas, `desafio.html` para os copos, `kettlebell.html` e `erros.html` (esses dois usam `comum.js`, copie junto); formatos novos: crie um HTML no mesmo padrão: canvas 1080x1920, `window.draw(t)` e `window.T_END`). Mesmo visual: fundo #14110f com brilho laranja, ícones apagados de equipamento, coach com camiseta laranja escrito THIAGO e boné, balão de fala com legenda palavra por palavra (palavra atual em laranja), 5 s pra responder cada pergunta com tique por segundo, "ding" na resposta.
