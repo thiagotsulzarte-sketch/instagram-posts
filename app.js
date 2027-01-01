@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 222;
+const APP_VERSION = 223;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4450,26 +4450,31 @@ function yrStats(mid, Y) {
 const yrPrTxt = p => { const suf = isTime(p.unit) ? '' : ` ${unitSuf(p.unit)}`; return { name: p.mv.name.replace(/\s*\(.*\)\s*$/, ''), val: `${fmtVal(p.unit, p.v)}${suf}`, sub: [p.key && p.key !== 'rm1' ? seriesLabel(p.key) : '', p.prev != null ? `antes: ${fmtVal(p.unit, p.prev)}${suf}` : ''].filter(Boolean).join(' · ') }; };
 function yrSlides(st) {
   const nm = esc(st.name), Y = st.Y, L = [], logo = '<img class="yr-logo" src="icons/logo.jpg" alt="MyCross">';
+  // 1. abertura
   L.push(`<div class="yr-c">${logo}<div class="yr-ph"><img src="icons/logo.jpg" alt=""></div><h2 class="yr-t">${nm}, a família MyCross tem uma coisa para te mostrar.</h2><p class="yr-s">Olha o que você fez em <b>${Y}</b>. 👉</p></div>`);
+  // 2. dias de treino + gráfico + sequência
   const mx = Math.max(...st.bars.map(b => b.n), 1);
   L.push(`<div class="yr-c"><p class="yr-k">${st.since ? `Desde ${st.since}, você treinou` : `Em ${Y}, você treinou`}</p><div class="yr-big">${st.days}</div><p class="yr-u">${st.days === 1 ? 'dia' : 'dias'}</p>
     <div class="yr-bars">${st.bars.map(b => `<div class="yr-b${b.hi && b.n ? ' hi' : ''}"><span>${b.n || ''}</span><i style="height:${Math.max(3, Math.round(b.n / mx * 100))}%"></i><small>${b.l}</small></div>`).join('')}</div>
-    ${st.days >= 5 ? `<p class="yr-s">Seu melhor mês: <b class="yr-r">${MESES_LONGOS[st.best]}</b>, com ${plural(st.bestN, 'treino')}.</p>` : `<p class="yr-s">Todo começo conta. Em <b class="yr-r">${Y + 1}</b>, a gente te espera para ir ainda mais longe. 💪</p>`}</div>`);
-  if (st.streak >= 2) L.push(`<div class="yr-c"><p class="yr-k">Sua maior sequência</p><div class="yr-big">${st.streak}</div><p class="yr-u">semanas seguidas treinando 🔥</p><p class="yr-s">Constância é o que transforma.</p></div>`);
-  if (st.rx) L.push(`<div class="yr-c"><p class="yr-k">Você fez</p><div class="yr-big">${st.rx}</div><p class="yr-u">${st.rx === 1 ? 'treino' : 'treinos'} em RX 💪</p><p class="yr-s">Treino como está no quadro.</p></div>`);
-  if (st.duo) L.push(`<div class="yr-c"><p class="yr-k">Você treinou em dupla</p><div class="yr-big">${st.duo}</div><p class="yr-u">${st.duo === 1 ? 'vez' : 'vezes'} 🤝</p><p class="yr-s">Aqui ninguém treina sozinho.</p></div>`);
-  if (st.prs) { const t = yrPrTxt(st.top); L.push(`<div class="yr-c"><p class="yr-k">Você bateu</p><div class="yr-big">${st.prs}</div><p class="yr-u">${st.prs === 1 ? 'PR' : 'PRs'} 🏆</p>
-    <div class="yr-g yr-pr"><small>PR destaque</small><b>${esc(t.name)}</b><span class="yr-r">${esc(t.val)}</span><small>${esc(t.sub)}</small></div></div>`); }
-  if (st.achs.length) L.push(`<div class="yr-c"><p class="yr-k">Você desbloqueou</p><div class="yr-big">${st.achs.length}</div><p class="yr-u">${st.achs.length === 1 ? 'conquista' : 'conquistas'} 🏅</p>
-    <div class="yr-chips">${st.achs.slice(0, 6).map(x => { const s = skillOf(x.skill); return `<span>${s.emoji} ${esc(s.name)}</span>`; }).join('')}${st.achs.length > 6 ? `<span>+${st.achs.length - 6}</span>` : ''}</div></div>`);
-  const tiles = [st.streak >= 2 && [st.streak, 'semanas seguidas'], st.rx && [st.rx, 'treinos RX'], st.duo && [st.duo, 'treinos em dupla'], st.prs && [st.prs, st.prs === 1 ? 'PR batido' : 'PRs batidos'], st.achs.length && [st.achs.length, st.achs.length === 1 ? 'conquista' : 'conquistas']].filter(Boolean);
+    ${st.days >= 5 ? `<p class="yr-s">Seu melhor mês: <b class="yr-r">${MESES_LONGOS[st.best]}</b>, com ${plural(st.bestN, 'treino')}.</p>` : `<p class="yr-s">Todo começo conta. Em <b class="yr-r">${Y + 1}</b>, a gente te espera para ir ainda mais longe. 💪</p>`}
+    ${st.streak >= 2 ? `<div class="yr-g yr-line"><b>🔥 ${st.streak}</b><span>semanas seguidas treinando</span></div>` : ''}</div>`);
+  // 3. o que você construiu: RX, dupla, PRs e conquistas numa tela só
   const t = st.top && yrPrTxt(st.top);
-  L.push(`<div class="yr-c yr-fin">${logo}<div class="yr-fh"><div><b>${esc(st.m?.name ? shortName(nameKey(st.m.name)) : st.name)}</b><span>Meu ${Y} na família MyCross</span></div></div>
-    <div class="yr-g yr-fd"><div class="yr-big">${st.days}</div><span>${st.days === 1 ? 'dia' : 'dias'} de treino${st.since ? ` desde ${st.since}` : ''}</span></div>
+  const bits = [st.rx && ['💪', st.rx, st.rx === 1 ? 'treino em RX' : 'treinos em RX'], st.duo && ['🤝', st.duo, st.duo === 1 ? 'treino em dupla' : 'treinos em dupla'],
+    st.prs && ['🏆', st.prs, st.prs === 1 ? 'PR batido' : 'PRs batidos'], st.achs.length && ['🏅', st.achs.length, st.achs.length === 1 ? 'conquista' : 'conquistas']].filter(Boolean);
+  if (bits.length) L.push(`<div class="yr-c"><h2 class="yr-t">E teve muito mais.</h2>
+    <div class="yr-list">${bits.map(([ic, n, l]) => `<div class="yr-g yr-item"><i>${ic}</i><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+    ${t ? `<div class="yr-g yr-pr"><small>🏆 PR destaque</small><b>${esc(t.name)}</b><span class="yr-r">${esc(t.val)}</span>${t.sub ? `<small>${esc(t.sub)}</small>` : ''}</div>` : ''}</div>`);
+  // 4. card final (para print)
+  const tiles = [st.streak >= 2 && [st.streak, 'semanas seguidas'], st.rx && [st.rx, 'treinos RX'], st.duo && [st.duo, 'em dupla'], st.prs && [st.prs, st.prs === 1 ? 'PR batido' : 'PRs batidos'], st.achs.length && [st.achs.length, st.achs.length === 1 ? 'conquista' : 'conquistas']].filter(Boolean);
+  L.push(`<div class="yr-c yr-fin"><div class="yr-wm">${Y}</div>
+    <div class="yr-top"><img src="icons/logo.jpg" alt="MyCross"><span>Retrospectiva<br><b>${Y}</b></span></div>
+    <div class="yr-who"><b>${esc(st.m?.name ? shortName(nameKey(st.m.name)) : st.name)}</b><span>Meu ${Y} na família MyCross</span></div>
+    <div class="yr-hero"><div class="yr-big">${st.days}</div><span>${st.days === 1 ? 'dia' : 'dias'} de treino${st.since ? `<br>desde ${st.since}` : ''}</span></div>
     ${tiles.length ? `<div class="yr-tiles n${tiles.length}">${tiles.map(([n, l]) => `<div class="yr-g"><b>${n}</b><small>${l}</small></div>`).join('')}</div>` : ''}
-    ${t ? `<div class="yr-g yr-pr row"><small>🏆 PR destaque</small><b>${esc(t.name)} <span class="yr-r">${esc(t.val)}</span></b></div>` : ''}
+    ${t ? `<div class="yr-g yr-prf"><small>🏆 PR destaque</small><b>${esc(t.name)} <span class="yr-r">${esc(t.val)}</span></b></div>` : ''}
     <p class="yr-msg">Cada número desses tem um dia em que você podia ter ficado em casa e veio. A gente viu. Obrigado por fazer parte da família MyCross.</p>
-    <p class="yr-sig">Administração MyCross<br><b class="yr-r">Bora para ${Y + 1}?</b></p></div>`);
+    <p class="yr-sig"><span>Administração MyCross</span><b>Bora para ${Y + 1}? 🔥</b></p></div>`);
   return L;
 }
 function yrOpen(mid, Y) {
