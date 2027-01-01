@@ -196,7 +196,7 @@ begin
   -- Só para quem treinou no ano e ainda não abriu; uma vez por ano (push_log).
   declare v_y int := case when to_char(v_today, 'MM-DD') = '12-31' and v_h >= 18 then extract(year from v_today)::int else extract(year from v_today)::int - 1 end;
   begin
-    if v_y >= 2026 and v_today <= make_date(v_y + 1, 1, 31) and (v_h between 9 and 21 or to_char(v_today, 'MM-DD') = '12-31') then
+    if v_y >= 2026 and v_today <= make_date(v_y + 1, 1, 30) and (v_h between 9 and 21 or to_char(v_today, 'MM-DD') = '12-31') then
       insert into _o
       select m.id, 'yr', v_y::text, '🎬 Seu ' || v_y || ' na família MyCross',
              split_part(regexp_replace(m.name, '^\s*\([^)]*\)\s*', ''), ' ', 1) || ', seu ' || v_y || ' na família MyCross está pronto. Vem ver o que você construiu.', './#yr'

@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 224;
+const APP_VERSION = 225;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4419,6 +4419,8 @@ const YR_APP_START = '2026-12-09'; // primeiro dia com check-in no app
 const brNow = () => { const d = new Date(Date.now() - 3 * 3600e3); return { y: d.getUTCFullYear(), md: `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`, h: d.getUTCHours() }; };
 /** Último ano já liberado (libera dia 31/12 às 18h de Brasília). */
 const yrYear = () => { const n = brNow(); return n.md === '12-31' && n.h >= 18 ? n.y : n.y - 1; };
+/** Fica disponível para o aluno até 30 de janeiro do ano seguinte. */
+const yrOn = Y => { const n = brNow(); return n.y === Y || (n.y === Y + 1 && n.md <= '01-30'); };
 const yrWeek = ds => { const [y, m, d] = ds.split('-').map(Number); return Math.floor((Date.UTC(y, m - 1, d) / 864e5 + 3) / 7); };
 const yrDayTxt = ds => `${+ds.slice(8)} de ${MESES_LONGOS[+ds.slice(5, 7) - 1]}`;
 function yrStats(mid, Y) {
@@ -4490,7 +4492,7 @@ function yrOpen(mid, Y) {
 }
 /** Abre sozinha uma vez, na primeira vez que o aluno abre o app depois da liberação. */
 async function yrAuto() {
-  if (!YR_LIVE || !S.me || S.me.is_admin || document.getElementById('yr') || document.querySelector('.pay-modal')) return; const Y = yrYear(); if (Y < 2026) return;
+  if (!YR_LIVE || !S.me || S.me.is_admin || document.getElementById('yr') || document.querySelector('.pay-modal')) return; const Y = yrYear(); if (Y < 2026 || !yrOn(Y)) return;
   const fromPush = location.hash === '#yr'; if (fromPush) history.replaceState(null, '', location.pathname + location.search);
   if (!fromPush) { try { if (localStorage.getItem(`mycross-yr-${S.me.id}-${Y}`)) return; } catch {}
     if (S.yrSeen == null) { try { S.yrSeen = ((await DB.all('year_reviews')) || []).map(r => r.year); } catch { S.yrSeen = []; } }
@@ -4499,7 +4501,7 @@ async function yrAuto() {
 }
 function yrContaHTML() {
   const Y = yrYear(); let h = '';
-  if (Y >= 2026 && (YR_LIVE || S.me.is_admin) && yrStats(S.me.id, Y)) h += `<button class="btn wide yr-btn" data-act="yr-open" data-id="${esc(S.me.id)}" data-y="${Y}">🎬 Seu ${Y} na família MyCross</button>`;
+  if (Y >= 2026 && (S.me.is_admin || YR_LIVE && yrOn(Y)) && yrStats(S.me.id, Y)) h += `<button class="btn wide yr-btn" data-act="yr-open" data-id="${esc(S.me.id)}" data-y="${Y}">🎬 Seu ${Y} na família MyCross</button>`;
   if (S.me.is_admin) {
     const Yt = Math.max(2026, Y), xs = S.members.filter(m => m.active && !m.is_admin).map(m => ({ m, st: yrStats(m.id, Yt) }));
     const w = xs.filter(x => x.st), pick = (f, s) => w.filter(f).sort(s)[0]?.m;
