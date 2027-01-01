@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 225;
+const APP_VERSION = 226;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4488,14 +4488,14 @@ function yrOpen(mid, Y) {
   el.addEventListener('click', e => { if (e.target.closest('.yr-x')) return close(); if (i === L.length - 1) return close();
     if (e.clientX < innerWidth / 3 && i > 0) i--; else i++; show(); });
   show();
-  if (mid === S.me?.id && !S.me.is_admin) { try { localStorage.setItem(`mycross-yr-${mid}-${Y}`, '1'); } catch {} S.yrSeen = [...(S.yrSeen || []), Y]; DB.rpc('year_review_seen', { p_year: Y }).catch(() => {}); }
+  if (mid === S.me?.id) { try { localStorage.setItem(`mycross-yr-${mid}-${Y}`, '1'); } catch {} S.yrSeen = [...(S.yrSeen || []), Y]; DB.rpc('year_review_seen', { p_year: Y }).catch(() => {}); }
 }
 /** Abre sozinha uma vez, na primeira vez que o aluno abre o app depois da liberação. */
 async function yrAuto() {
-  if (!YR_LIVE || !S.me || S.me.is_admin || document.getElementById('yr') || document.querySelector('.pay-modal')) return; const Y = yrYear(); if (Y < 2026 || !yrOn(Y)) return;
+  if (!YR_LIVE || !S.me || document.getElementById('yr') || document.querySelector('.pay-modal')) return; const Y = yrYear(); if (Y < 2026 || !yrOn(Y)) return;
   const fromPush = location.hash === '#yr'; if (fromPush) history.replaceState(null, '', location.pathname + location.search);
   if (!fromPush) { try { if (localStorage.getItem(`mycross-yr-${S.me.id}-${Y}`)) return; } catch {}
-    if (S.yrSeen == null) { try { S.yrSeen = ((await DB.all('year_reviews')) || []).map(r => r.year); } catch { S.yrSeen = []; } }
+    if (S.yrSeen == null) { try { S.yrSeen = ((await DB.all('year_reviews')) || []).filter(r => r.member_id === S.me.id).map(r => r.year); } catch { S.yrSeen = []; } }
     if (S.yrSeen.includes(Y)) return; }
   if (yrStats(S.me.id, Y)) yrOpen(S.me.id, Y);
 }

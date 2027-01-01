@@ -201,7 +201,7 @@ begin
       select m.id, 'yr', v_y::text, '🎬 Seu ' || v_y || ' na família MyCross',
              split_part(regexp_replace(m.name, '^\s*\([^)]*\)\s*', ''), ' ', 1) || ', seu ' || v_y || ' na família MyCross está pronto. Vem ver o que você construiu.', './#yr'
       from members m
-      where m.active and not m.is_admin
+      where m.active
         and exists (select 1 from checkins c where c.member_id = m.id and not coalesce(c.no_show, false) and extract(year from c.date) = v_y)
         and not exists (select 1 from year_reviews y where y.member_id = m.id and y.year = v_y);
     end if;
