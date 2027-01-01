@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 221;
+const APP_VERSION = 222;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3387,6 +3387,7 @@ function contaView() {
     <div class="invite">Baixa um arquivo com todos os dados do app: alunos, PRs, treinos, scores e check-ins. Guarde no Arquivos do iPhone, no e-mail ou no WhatsApp. Se um dia der algum problema, dá para restaurar tudo a partir dele.<br><br>
       <b>Faça uma vez por mês.</b> ${lb ? `Última cópia neste celular: <b>${fmtDate(lb)}</b>.` : 'Você ainda não fez nenhuma cópia neste celular.'}
       <button class="btn wide" style="margin-top:12px" data-act="backup">💾 Baixar cópia dos dados</button></div>` : ''}
+    ${yrContaHTML()}
     ${pushBox()}
     <div class="group">Instalar no celular</div>
     <div class="invite"><b>iPhone:</b> abra no Safari, toque em Compartilhar <span aria-hidden="true">⎋</span> e depois em <b>Adicionar à Tela de Início</b>.<br><br>
@@ -4412,7 +4413,99 @@ function sheetMember(m) {
 }
 
 /* ================= ações ================= */
-async function refresh() { S.ptRank = null; await loadAll(); if (S.me) { const seen = S.me.ach_seen; S.me = S.members.find(m => m.id === S.me.id) || S.me; if (seen && (S.me.ach_seen || []).length < seen.length) S.me.ach_seen = seen; } await loadCoachPhone(); S.rk = null; render(); setTimeout(achNotify, 400); }
+/* ================= Retrospectiva do ano: "Seu [ano] na família MyCross" ================= */
+const YR_LIVE = false; // só o coach vê (modo de teste) até a aprovação
+const YR_APP_START = '2026-12-09'; // primeiro dia com check-in no app
+const brNow = () => { const d = new Date(Date.now() - 3 * 3600e3); return { y: d.getUTCFullYear(), md: `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`, h: d.getUTCHours() }; };
+/** Último ano já liberado (libera dia 31/12 às 18h de Brasília). */
+const yrYear = () => { const n = brNow(); return n.md === '12-31' && n.h >= 18 ? n.y : n.y - 1; };
+const yrWeek = ds => { const [y, m, d] = ds.split('-').map(Number); return Math.floor((Date.UTC(y, m - 1, d) / 864e5 + 3) / 7); };
+const yrDayTxt = ds => `${+ds.slice(8)} de ${MESES_LONGOS[+ds.slice(5, 7) - 1]}`;
+function yrStats(mid, Y) {
+  const a = `${Y}-01-01`, z = `${Y}-12-31`, inY = d => d && d >= a && d <= z, m = memById(mid);
+  const dates = [...new Set(S.checkins.filter(c => c.member_id === mid && inY(c.date)).map(c => c.date))].sort();
+  if (!dates.length) return null;
+  const jn = joinedOf(m), from = [a, YR_APP_START, inY(jn) ? jn : a].sort().pop();
+  const months = Array(12).fill(0); dates.forEach(d => months[+d.slice(5, 7) - 1]++);
+  const m0 = +from.slice(5, 7) - 1, best = months.indexOf(Math.max(...months));
+  // barras: por mês; se só tem um mês de dados, por semana daquele mês
+  let bars = months.slice(m0).map((n, i) => ({ l: MESES[m0 + i], n, hi: m0 + i === best }));
+  if (bars.length === 1) { const wk = {}; dates.forEach(d => { const k = yrWeek(d); (wk[k] ||= []).push(d); }); const ks = []; for (let k = yrWeek(from); k <= yrWeek(z); k++) ks.push(k);
+    const mx = Math.max(...ks.map(k => (wk[k] || []).length)); bars = ks.map(k => ({ l: (() => { const d = new Date((k * 7 - 3) * 864e5); return `${d.getUTCDate()}/${d.getUTCMonth() + 1}`; })(), n: (wk[k] || []).length, hi: (wk[k] || []).length === mx })); }
+  let streak = 0, run = 0, prev = null; [...new Set(dates.map(yrWeek))].forEach(w => { run = prev != null && w === prev + 1 ? run + 1 : 1; prev = w; streak = Math.max(streak, run); });
+  const res = S.wod_results.map(r => ({ r, w: wodById(r.wod_id) })).filter(x => x.r.member_id === mid && x.w && inY(x.w.date));
+  const rx = res.filter(x => x.r.rx && x.w.score_type !== 'feito').length, duo = res.filter(x => String(x.r.partners || '').trim()).length;
+  // PR = marca do ano que foi o recorde pessoal na época (a primeira marca de um movimento também conta)
+  const prs = [], seen = new Set();
+  S.pr_results.filter(r => r.member_id === mid).forEach(r => { const mv = movById(resMov(r)); if (!mv) return; const key = isLoad(mv) ? seriesKey(r) : ''; const k = mv.id + '|' + key; if (seen.has(k)) return; seen.add(k);
+    const unit = seriesUnit(mv, key) || mv.unit; let bestV = null;
+    history(mid, mv.id, key || undefined).forEach(h => { const v = Number(h.value); if (!(v > 0)) return;
+      if ((bestV == null || isBetter(unit, v, bestV)) && inY(h.date)) prs.push({ mv, key, unit, v, prev: bestV, date: h.date, gain: bestV == null ? -1 : UNITS[unit]?.lower ? (bestV - v) / bestV : (v - bestV) / bestV });
+      if (bestV == null || isBetter(unit, v, bestV)) bestV = v; }); });
+  const isRm1 = x => x.unit === 'kg' && (!x.key || x.key === 'rm1') ? 1 : 0;
+  const top = prs.slice().sort((x, y) => y.gain - x.gain || isRm1(y) - isRm1(x) || (isRm1(x) && isRm1(y) ? y.v - x.v : 0) || y.date.localeCompare(x.date))[0] || null;
+  const achs = [], has = new Set(); S.achievements.filter(x => x.member_id === mid).concat(achAuto(mid)).forEach(x => { if (inY(x.date) && !has.has(x.skill)) { has.add(x.skill); achs.push(x); } });
+  return { Y, m, name: fName(m?.name) || firstName(m?.name), from, since: from > a ? yrDayTxt(from) : '', days: dates.length, best, bestN: months[best], bars, streak, rx, duo, prs: prs.length, top, achs };
+}
+const yrPrTxt = p => { const suf = isTime(p.unit) ? '' : ` ${unitSuf(p.unit)}`; return { name: p.mv.name.replace(/\s*\(.*\)\s*$/, ''), val: `${fmtVal(p.unit, p.v)}${suf}`, sub: [p.key && p.key !== 'rm1' ? seriesLabel(p.key) : '', p.prev != null ? `antes: ${fmtVal(p.unit, p.prev)}${suf}` : ''].filter(Boolean).join(' · ') }; };
+function yrSlides(st) {
+  const nm = esc(st.name), Y = st.Y, L = [], logo = '<img class="yr-logo" src="icons/logo.jpg" alt="MyCross">';
+  L.push(`<div class="yr-c">${logo}<div class="yr-ph"><img src="icons/logo.jpg" alt=""></div><h2 class="yr-t">${nm}, a família MyCross tem uma coisa para te mostrar.</h2><p class="yr-s">Olha o que você fez em <b>${Y}</b>. 👉</p></div>`);
+  const mx = Math.max(...st.bars.map(b => b.n), 1);
+  L.push(`<div class="yr-c"><p class="yr-k">${st.since ? `Desde ${st.since}, você treinou` : `Em ${Y}, você treinou`}</p><div class="yr-big">${st.days}</div><p class="yr-u">${st.days === 1 ? 'dia' : 'dias'}</p>
+    <div class="yr-bars">${st.bars.map(b => `<div class="yr-b${b.hi && b.n ? ' hi' : ''}"><span>${b.n || ''}</span><i style="height:${Math.max(3, Math.round(b.n / mx * 100))}%"></i><small>${b.l}</small></div>`).join('')}</div>
+    ${st.days >= 5 ? `<p class="yr-s">Seu melhor mês: <b class="yr-r">${MESES_LONGOS[st.best]}</b>, com ${plural(st.bestN, 'treino')}.</p>` : `<p class="yr-s">Todo começo conta. Em <b class="yr-r">${Y + 1}</b>, a gente te espera para ir ainda mais longe. 💪</p>`}</div>`);
+  if (st.streak >= 2) L.push(`<div class="yr-c"><p class="yr-k">Sua maior sequência</p><div class="yr-big">${st.streak}</div><p class="yr-u">semanas seguidas treinando 🔥</p><p class="yr-s">Constância é o que transforma.</p></div>`);
+  if (st.rx) L.push(`<div class="yr-c"><p class="yr-k">Você fez</p><div class="yr-big">${st.rx}</div><p class="yr-u">${st.rx === 1 ? 'treino' : 'treinos'} em RX 💪</p><p class="yr-s">Treino como está no quadro.</p></div>`);
+  if (st.duo) L.push(`<div class="yr-c"><p class="yr-k">Você treinou em dupla</p><div class="yr-big">${st.duo}</div><p class="yr-u">${st.duo === 1 ? 'vez' : 'vezes'} 🤝</p><p class="yr-s">Aqui ninguém treina sozinho.</p></div>`);
+  if (st.prs) { const t = yrPrTxt(st.top); L.push(`<div class="yr-c"><p class="yr-k">Você bateu</p><div class="yr-big">${st.prs}</div><p class="yr-u">${st.prs === 1 ? 'PR' : 'PRs'} 🏆</p>
+    <div class="yr-g yr-pr"><small>PR destaque</small><b>${esc(t.name)}</b><span class="yr-r">${esc(t.val)}</span><small>${esc(t.sub)}</small></div></div>`); }
+  if (st.achs.length) L.push(`<div class="yr-c"><p class="yr-k">Você desbloqueou</p><div class="yr-big">${st.achs.length}</div><p class="yr-u">${st.achs.length === 1 ? 'conquista' : 'conquistas'} 🏅</p>
+    <div class="yr-chips">${st.achs.slice(0, 6).map(x => { const s = skillOf(x.skill); return `<span>${s.emoji} ${esc(s.name)}</span>`; }).join('')}${st.achs.length > 6 ? `<span>+${st.achs.length - 6}</span>` : ''}</div></div>`);
+  const tiles = [st.streak >= 2 && [st.streak, 'semanas seguidas'], st.rx && [st.rx, 'treinos RX'], st.duo && [st.duo, 'treinos em dupla'], st.prs && [st.prs, st.prs === 1 ? 'PR batido' : 'PRs batidos'], st.achs.length && [st.achs.length, st.achs.length === 1 ? 'conquista' : 'conquistas']].filter(Boolean);
+  const t = st.top && yrPrTxt(st.top);
+  L.push(`<div class="yr-c yr-fin">${logo}<div class="yr-fh"><div><b>${esc(st.m?.name ? shortName(nameKey(st.m.name)) : st.name)}</b><span>Meu ${Y} na família MyCross</span></div></div>
+    <div class="yr-g yr-fd"><div class="yr-big">${st.days}</div><span>${st.days === 1 ? 'dia' : 'dias'} de treino${st.since ? ` desde ${st.since}` : ''}</span></div>
+    ${tiles.length ? `<div class="yr-tiles n${tiles.length}">${tiles.map(([n, l]) => `<div class="yr-g"><b>${n}</b><small>${l}</small></div>`).join('')}</div>` : ''}
+    ${t ? `<div class="yr-g yr-pr row"><small>🏆 PR destaque</small><b>${esc(t.name)} <span class="yr-r">${esc(t.val)}</span></b></div>` : ''}
+    <p class="yr-msg">Cada número desses tem um dia em que você podia ter ficado em casa e veio. A gente viu. Obrigado por fazer parte da família MyCross.</p>
+    <p class="yr-sig">Administração MyCross<br><b class="yr-r">Bora para ${Y + 1}?</b></p></div>`);
+  return L;
+}
+function yrOpen(mid, Y) {
+  const st = yrStats(mid, Y); if (!st) return toast('Sem treinos no ano: a retrospectiva não aparece.');
+  const L = yrSlides(st); let i = 0; document.getElementById('yr')?.remove();
+  const el = document.createElement('div'); el.id = 'yr'; el.className = 'yr'; document.body.appendChild(el); document.body.style.overflow = 'hidden';
+  const close = () => { el.remove(); document.body.style.overflow = ''; };
+  const show = () => { el.innerHTML = `<div class="yr-glow"></div>${i < L.length - 1 ? `<div class="yr-prog">${L.map((_, k) => `<i class="${k <= i ? 'on' : ''}"></i>`).join('')}</div><button class="yr-x" aria-label="Fechar">✕</button>` : ''}${L[i]}`; };
+  el.addEventListener('click', e => { if (e.target.closest('.yr-x')) return close(); if (i === L.length - 1) return close();
+    if (e.clientX < innerWidth / 3 && i > 0) i--; else i++; show(); });
+  show();
+  if (mid === S.me?.id) try { localStorage.setItem(`mycross-yr-${mid}-${Y}`, '1'); } catch {}
+}
+/** Abre sozinha uma vez, na primeira vez que o aluno abre o app depois da liberação. */
+function yrAuto() {
+  if (!YR_LIVE || !S.me || S.me.is_admin || document.getElementById('yr')) return; const Y = yrYear(); if (Y < 2026) return;
+  try { if (localStorage.getItem(`mycross-yr-${S.me.id}-${Y}`)) return; } catch { return; }
+  if (yrStats(S.me.id, Y)) yrOpen(S.me.id, Y);
+}
+function yrContaHTML() {
+  const Y = yrYear(); let h = '';
+  if (Y >= 2026 && (YR_LIVE || S.me.is_admin) && yrStats(S.me.id, Y)) h += `<button class="btn wide yr-btn" data-act="yr-open" data-id="${esc(S.me.id)}" data-y="${Y}">🎬 Seu ${Y} na família MyCross</button>`;
+  if (S.me.is_admin) {
+    const Yt = Math.max(2026, Y), xs = S.members.filter(m => m.active && !m.is_admin).map(m => ({ m, st: yrStats(m.id, Yt) }));
+    const w = xs.filter(x => x.st), pick = (f, s) => w.filter(f).sort(s)[0]?.m;
+    const cases = [['💪 Treinou muito', pick(() => true, (a, b) => b.st.days - a.st.days)], ['🌱 Treinou pouco', pick(() => true, (a, b) => a.st.days - b.st.days)],
+      ['📅 Entrou no meio do ano', pick(x => joinedOf(x.m) > YR_APP_START, (a, b) => joinedOf(b.m).localeCompare(joinedOf(a.m)))], ['🚫 Sem RX', pick(x => !x.st.rx, (a, b) => b.st.days - a.st.days)],
+      ['😴 Sem treinos', xs.find(x => !x.st)?.m]];
+    h += `<div class="group">🎬 Retrospectiva ${Yt} · modo de teste</div><div class="invite small">Só você vê. ${YR_LIVE ? 'Já liberada para os alunos.' : '<b>Ainda não liberada para os alunos.</b>'}
+      <div class="list" style="margin-top:10px">${cases.map(([l, m]) => m ? `<button class="card" data-act="yr-open" data-id="${esc(m.id)}" data-y="${Yt}"><div class="card-main"><div class="card-t">${l}</div><div class="card-s">${esc(m.name)}</div></div><div class="card-v">›</div></button>` : '').join('')}</div>
+      <label class="f" style="margin-top:10px">Ver de um aluno<select data-change="yr-pick" data-y="${Yt}"><option value="">Escolha…</option>${xs.slice().sort((a, b) => nameCmp(a.m, b.m)).map(x => `<option value="${esc(x.m.id)}">${esc(x.m.name)}${x.st ? ` · ${x.st.days} dias` : ' · sem treino'}</option>`).join('')}</select></label></div>`;
+  }
+  return h;
+}
+
+async function refresh() { S.ptRank = null; await loadAll(); if (S.me) { const seen = S.me.ach_seen; S.me = S.members.find(m => m.id === S.me.id) || S.me; if (seen && (S.me.ach_seen || []).length < seen.length) S.me.ach_seen = seen; } await loadCoachPhone(); S.rk = null; render(); setTimeout(achNotify, 400); setTimeout(yrAuto, 900); }
 async function guard(fn) { try { await fn(); } catch (err) { toast(err.message || String(err)); } }
 
 const ACT = {
@@ -4701,6 +4794,7 @@ const ACT = {
   'del-wod-score': el => guard(async () => { const r = S.wod_results.find(x => x.id === el.dataset.id); if (!r) return;
     if (!confirm(`Excluir o score de ${memById(r.member_id)?.name || 'aluno'}?`)) return;
     await DB.remove('wod_results', r.id); await refresh(); if (el.dataset.back) sheetScoresOf(el.dataset.back); toast('Score excluído'); }),
+  'yr-open': el => yrOpen(el.dataset.id, +el.dataset.y),
   'scores-of': el => sheetScoresOf(el.dataset.id, el.dataset.tab || ''),
   'del-wod-result': () => guard(async () => {
     if (!confirm('Apagar este score?')) return;
@@ -4717,6 +4811,7 @@ const CHANGE = {
   trialday: el => { const sel = el.form?.querySelector('[name=time]'); if (sel && el.value) sel.innerHTML = trialTimes(el.value, sel.value); },
   trialsrc: el => { const r = el.form?.querySelector('.trial-ref'); if (r) r.hidden = el.value !== 'indicacao'; },
     s2type: el => { const b = $('#s2box'); if (b) b.innerHTML = valueFields(el.value, null, 's2'); },
+    'yr-pick': el => { if (el.value) yrOpen(el.value, +el.dataset.y); el.value = ''; },
     wodrep: el => { const w = S.wods.find(x => x.id === el.value); if (w) sheetWod(null, w); },
     wodfmt: el => { const sc = FMT_SCORE[el.value], sel = el.form?.querySelector('[name=score_type]'); if (sc && sel) sel.value = sc; },
   compdate: el => { const fut = el.value > todayStr(); document.querySelectorAll('.comp-res').forEach(x => { x.hidden = fut; }); document.querySelectorAll('.comp-fut').forEach(x => { x.hidden = !fut; });
