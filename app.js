@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 223;
+const APP_VERSION = 224;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4414,7 +4414,7 @@ function sheetMember(m) {
 
 /* ================= ações ================= */
 /* ================= Retrospectiva do ano: "Seu [ano] na família MyCross" ================= */
-const YR_LIVE = false; // só o coach vê (modo de teste) até a aprovação
+const YR_LIVE = true; // liberada para os alunos
 const YR_APP_START = '2026-12-09'; // primeiro dia com check-in no app
 const brNow = () => { const d = new Date(Date.now() - 3 * 3600e3); return { y: d.getUTCFullYear(), md: `${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`, h: d.getUTCHours() }; };
 /** Último ano já liberado (libera dia 31/12 às 18h de Brasília). */
@@ -4425,7 +4425,7 @@ function yrStats(mid, Y) {
   const a = `${Y}-01-01`, z = `${Y}-12-31`, inY = d => d && d >= a && d <= z, m = memById(mid);
   const dates = [...new Set(S.checkins.filter(c => c.member_id === mid && inY(c.date)).map(c => c.date))].sort();
   if (!dates.length) return null;
-  const jn = joinedOf(m), from = [a, YR_APP_START, inY(jn) ? jn : a].sort().pop();
+  const jn = joinedOf(m), from0 = [a, YR_APP_START, inY(jn) ? jn : a].sort().pop(), from = dates[0] < from0 ? dates[0] : from0;
   const months = Array(12).fill(0); dates.forEach(d => months[+d.slice(5, 7) - 1]++);
   const m0 = +from.slice(5, 7) - 1, best = months.indexOf(Math.max(...months));
   // barras: por mês; se só tem um mês de dados, por semana daquele mês
@@ -4444,7 +4444,7 @@ function yrStats(mid, Y) {
       if (bestV == null || isBetter(unit, v, bestV)) bestV = v; }); });
   const isRm1 = x => x.unit === 'kg' && (!x.key || x.key === 'rm1') ? 1 : 0;
   const top = prs.slice().sort((x, y) => y.gain - x.gain || isRm1(y) - isRm1(x) || (isRm1(x) && isRm1(y) ? y.v - x.v : 0) || y.date.localeCompare(x.date))[0] || null;
-  const achs = [], has = new Set(); S.achievements.filter(x => x.member_id === mid).concat(achAuto(mid)).forEach(x => { if (inY(x.date) && !has.has(x.skill)) { has.add(x.skill); achs.push(x); } });
+  const achs = [], has = new Set(); S.achievements.filter(x => x.member_id === mid && !(x.date === '2026-12-13' || x.date === '2026-12-14')).concat(achAuto(mid)).forEach(x => { if (inY(x.date) && !has.has(x.skill)) { has.add(x.skill); achs.push(x); } });
   return { Y, m, name: fName(m?.name) || firstName(m?.name), from, since: from > a ? yrDayTxt(from) : '', days: dates.length, best, bestN: months[best], bars, streak, rx, duo, prs: prs.length, top, achs };
 }
 const yrPrTxt = p => { const suf = isTime(p.unit) ? '' : ` ${unitSuf(p.unit)}`; return { name: p.mv.name.replace(/\s*\(.*\)\s*$/, ''), val: `${fmtVal(p.unit, p.v)}${suf}`, sub: [p.key && p.key !== 'rm1' ? seriesLabel(p.key) : '', p.prev != null ? `antes: ${fmtVal(p.unit, p.prev)}${suf}` : ''].filter(Boolean).join(' · ') }; };
@@ -4486,12 +4486,15 @@ function yrOpen(mid, Y) {
   el.addEventListener('click', e => { if (e.target.closest('.yr-x')) return close(); if (i === L.length - 1) return close();
     if (e.clientX < innerWidth / 3 && i > 0) i--; else i++; show(); });
   show();
-  if (mid === S.me?.id) try { localStorage.setItem(`mycross-yr-${mid}-${Y}`, '1'); } catch {}
+  if (mid === S.me?.id && !S.me.is_admin) { try { localStorage.setItem(`mycross-yr-${mid}-${Y}`, '1'); } catch {} S.yrSeen = [...(S.yrSeen || []), Y]; DB.rpc('year_review_seen', { p_year: Y }).catch(() => {}); }
 }
 /** Abre sozinha uma vez, na primeira vez que o aluno abre o app depois da liberação. */
-function yrAuto() {
-  if (!YR_LIVE || !S.me || S.me.is_admin || document.getElementById('yr')) return; const Y = yrYear(); if (Y < 2026) return;
-  try { if (localStorage.getItem(`mycross-yr-${S.me.id}-${Y}`)) return; } catch { return; }
+async function yrAuto() {
+  if (!YR_LIVE || !S.me || S.me.is_admin || document.getElementById('yr') || document.querySelector('.pay-modal')) return; const Y = yrYear(); if (Y < 2026) return;
+  const fromPush = location.hash === '#yr'; if (fromPush) history.replaceState(null, '', location.pathname + location.search);
+  if (!fromPush) { try { if (localStorage.getItem(`mycross-yr-${S.me.id}-${Y}`)) return; } catch {}
+    if (S.yrSeen == null) { try { S.yrSeen = ((await DB.all('year_reviews')) || []).map(r => r.year); } catch { S.yrSeen = []; } }
+    if (S.yrSeen.includes(Y)) return; }
   if (yrStats(S.me.id, Y)) yrOpen(S.me.id, Y);
 }
 function yrContaHTML() {
@@ -5200,6 +5203,7 @@ async function afterLogin() {
   render();
   payModal();
   pushCheck();
+  setTimeout(yrAuto, 1200);
   coachPoll();
 }
 /** Coach com o app aberto: a cada 15 s confere se algum aluno tocou em "Fiz!" e já mostra para confirmar. */
