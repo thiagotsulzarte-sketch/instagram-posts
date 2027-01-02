@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 227;
+const APP_VERSION = 228;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -1594,8 +1594,20 @@ function sheetNewsEdit(n) {
       <button class="btn wide">${n ? 'Salvar' : 'Publicar notícia'}</button>
     </form>`, { newsEdit: n || null });
 }
+/** Próximo ciclo de desafios já cadastrado (começa depois de hoje). */
+const chNext = () => { const t = todayStr(), st = S.challenges.filter(c => c.start_date > t).reduce((m, c) => !m || c.start_date < m ? c.start_date : m, ''); return st ? S.challenges.filter(c => c.start_date === st).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')) : []; };
+const chStartTxt = st => { const d = daysTo(st); return `começa ${d === 1 ? 'amanhã' : `${WEEKDAYS[weekdayOf(st)].toLowerCase()} (${fmtShort(st).slice(0, 5)})`}`; };
+/** Desafios lançados antes de começar: dá para ver, mas só dá para fazer a partir do dia em que começam. */
+function chPreviewCard() {
+  const cs = chNext(), st = cs[0].start_date, mes = MESES_LONGOS[+st.slice(5, 7) - 1];
+  return `<div class="ch-card"><div class="row"><div><b class="ch-t">🎯 Desafios de ${mes}</b><div class="small">${chStartTxt(st)} · ${plural(cs.length, 'desafio')}</div></div></div>
+    <div class="ch-grid">${cs.map(c => `<button class="ch-mini" data-act="ch-open" data-id="${esc(c.id)}"><span class="ch-mi">${esc(c.emoji || '🎯')}</span><span class="ch-mt">${esc(c.title)}</span><span class="ch-mv">${c.unit === 'vez' ? '⚡ relâmpago' : `${nf(c.goal)} ${chU(c)}`}${c.weekday != null ? ` · ${WD_PL[c.weekday].slice(0, 3)}` : ''}</span></button>`).join('')}</div>
+    <div class="small ch-foot">👀 Já dá para ver. Para fazer e lançar, é a partir de ${fmtShort(st).slice(0, 5)}.</div>
+    ${coach() ? '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm ghost" data-act="ch-list">⚙️ Gerenciar</button></div>' : ''}</div>`;
+}
 function challengeCard() {
   const cs = chActive(), admin = coach();
+  if (!cs.length && chNext().length) return chPreviewCard();
   if (!cs.length) return admin ? `<button class="ch-empty" data-act="ch-gen">🎯 Nenhum desafio rolando agora · <b>gerar os 10 desafios do mês ›</b></button>` : '';
   const end = cs.reduce((m, c) => c.end_date < m ? c.end_date : m, cs[0].end_date), left = daysTo(end), n = cs.length, b = monthBoard();
   let h = `<div class="ch-card"><div class="row"><div><b class="ch-t">🎯 Desafios do mês</b><div class="small">${left === 0 ? 'último dia!' : `faltam ${plural(left, 'dia')}`}</div></div><span class="spacer"></span><button class="ch-rkbtn" data-act="ch-board">🏅 Ranking ›</button></div>`;
@@ -1713,6 +1725,9 @@ function sheetChBoard() {
   openSheet(h);
 }
 function sheetChallenge(c) {
+  if (c.start_date > todayStr()) { const ld = chLoadTxt(c, coach() ? null : S.me.id);
+    return openSheet(`${sheetHead(`${esc(c.emoji || '🎯')} ${esc(c.title)}`, `Meta: <b>${chGoalTxt(c)}</b>${ld ? ` · 🏋️ <b>${ld}</b>` : ''} (${fmtShort(c.start_date).slice(0, 5)} a ${fmtShort(c.end_date).slice(0, 5)})`)}
+      <div class="empty">🗓️ <b>Este desafio ${chStartTxt(c.start_date)}.</b><br>Já dá para se preparar! Para fazer e lançar, é a partir de ${fmtShort(c.start_date).slice(0, 5)}.</div>`, { ch: c }); }
   const admin = coach(), b = chBoard(c), left = daysTo(c.end_date), over = left < 0;
   const { es, ok, pend } = chMine(c, S.me.id), done = ok >= c.goal;
   const total = b.reduce((s, r) => s + r.ok, 0), finished = b.filter(r => r.ok >= c.goal).sort((p, q) => (q.member_id === S.me.id) - (p.member_id === S.me.id) || nameCmp(p, q));
