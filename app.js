@@ -4,7 +4,7 @@
 /* ================= básico ================= */
 const CFG = window.MYCROSS_CONFIG || {};
 const GYM = CFG.gymName || 'MyCross';
-const APP_VERSION = 226;
+const APP_VERSION = 227;
 const DEMO = !CFG.supabaseUrl || !CFG.supabaseKey || new URLSearchParams(location.search).has('demo');
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -4492,7 +4492,7 @@ function yrOpen(mid, Y) {
 }
 /** Abre sozinha uma vez, na primeira vez que o aluno abre o app depois da liberação. */
 async function yrAuto() {
-  if (!YR_LIVE || !S.me || document.getElementById('yr') || document.querySelector('.pay-modal')) return; const Y = yrYear(); if (Y < 2026 || !yrOn(Y)) return;
+  if (!YR_LIVE || !S.me || meLate() || document.getElementById('yr') || document.querySelector('.pay-modal')) return; const Y = yrYear(); if (Y < 2026 || !yrOn(Y)) return;
   const fromPush = location.hash === '#yr'; if (fromPush) history.replaceState(null, '', location.pathname + location.search);
   if (!fromPush) { try { if (localStorage.getItem(`mycross-yr-${S.me.id}-${Y}`)) return; } catch {}
     if (S.yrSeen == null) { try { S.yrSeen = ((await DB.all('year_reviews')) || []).filter(r => r.member_id === S.me.id).map(r => r.year); } catch { S.yrSeen = []; } }
@@ -4501,7 +4501,7 @@ async function yrAuto() {
 }
 function yrContaHTML() {
   const Y = yrYear(); let h = '';
-  if (Y >= 2026 && (S.me.is_admin || YR_LIVE && yrOn(Y)) && yrStats(S.me.id, Y)) h += `<button class="btn wide yr-btn" data-act="yr-open" data-id="${esc(S.me.id)}" data-y="${Y}">🎬 Seu ${Y} na família MyCross</button>`;
+  if (Y >= 2026 && (S.me.is_admin || YR_LIVE && yrOn(Y) && !meLate()) && yrStats(S.me.id, Y)) h += `<button class="btn wide yr-btn" data-act="yr-open" data-id="${esc(S.me.id)}" data-y="${Y}">🎬 Seu ${Y} na família MyCross</button>`;
   if (S.me.is_admin) {
     const Yt = Math.max(2026, Y), xs = S.members.filter(m => m.active && !m.is_admin).map(m => ({ m, st: yrStats(m.id, Yt) }));
     const w = xs.filter(x => x.st), pick = (f, s) => w.filter(f).sort(s)[0]?.m;
@@ -5158,7 +5158,7 @@ function loginScreen(mode, msg) {
   else if (mode === 'claim') body = `${head('Digite o código de convite que o coach te mandou.')}
     <form data-form="claim"><label class="f">Código<input name="code" autocapitalize="characters" autocomplete="off" required style="text-transform:uppercase;letter-spacing:.1em"></label>
     <button class="btn wide">Confirmar</button></form><button class="link" data-act="logout">Sair</button>`;
-  else if (mode === 'inactive') body = `${head('Seu acesso está desativado. Fale com o coach.')}<button class="btn ghost wide" data-act="logout">Sair</button>`;
+  else if (mode === 'inactive') body = `${head('Sentimos sua falta! 💛 Seu acesso está pausado. Fale com a administração do ' + GYM + ' para voltar a treinar.')}<button class="btn ghost wide" data-act="logout">Sair</button>`;
   else body = `${head('Seus recordes, sua evolução.')}
     <form data-form="login">${email}${pw('current-password')}<button class="btn wide">Entrar</button></form>
     <div class="row" style="justify-content:space-between"><button class="link" data-act="to-signup">Primeiro acesso</button><button class="link" data-act="to-reset">Esqueci a senha</button></div>`;
